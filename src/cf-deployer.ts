@@ -5,7 +5,7 @@ import type { DeployRequest, DeployResult, DeployStepLog, DeployTarget, Env, Upd
 const CF_API = 'https://api.cloudflare.com/client/v4';
 
 export const CF_AUTO_TOKEN_BASE =
-  'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22zone_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22zone_settings%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22ssl_and_certificates%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22cache%22%2C%22type%22%3A%22purge%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_analytics%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_api_tokens%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=';
+  'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=';
 
 export function buildAutoTokenUrl(): string {
   const prefixes = ['edge', 'cloud', 'node', 'mili', 'core', 'mesh', 'sync', 'net'];
@@ -270,6 +270,10 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       const bindings: Array<Record<string, unknown>> = [
         { type: 'plain_text', name: 'PANEL_PATH', text: bundle.panelPath },
         { type: 'plain_text', name: 'SUB_PATH', text: bundle.subPath },
+        { type: 'plain_text', name: 'CF_ACCOUNT_ID', text: accountId },
+        { type: 'plain_text', name: 'WORKER_NAME', text: bundle.projectName },
+        { type: 'plain_text', name: 'CF_DEPLOY_TARGET', text: 'worker' },
+        { type: 'secret_text', name: 'CF_API_TOKEN', text: apiToken },
         { type: 'secret_text', name: 'SESSION_SECRET', text: bundle.sessionSecret }
       ];
       if (d1Id) bindings.push({ type: 'd1', name: 'DB', id: d1Id });
@@ -325,6 +329,10 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
         env_vars: {
           PANEL_PATH: { type: 'plain_text', value: bundle.panelPath },
           SUB_PATH: { type: 'plain_text', value: bundle.subPath },
+          CF_ACCOUNT_ID: { type: 'plain_text', value: accountId },
+          WORKER_NAME: { type: 'plain_text', value: bundle.projectName },
+          CF_DEPLOY_TARGET: { type: 'plain_text', value: 'pages' },
+          CF_API_TOKEN: { type: 'secret_text', value: apiToken },
           SESSION_SECRET: { type: 'secret_text', value: bundle.sessionSecret }
         }
       };
