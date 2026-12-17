@@ -97,10 +97,10 @@ ${h(n.diagnosis)}`})}var Te="iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAB/lB
 <style>
 :root{
   color-scheme:dark;
-  --bg:#000000;--bg2:#040c07;--surface:rgba(6,17,10,.90);--surface2:rgba(10,25,16,.94);
-  --border:rgba(0,255,102,.18);--border-hi:rgba(0,255,102,.46);
+  --bg:#0b0d12;--bg2:#12151d;--surface:#12151d;--surface2:#181c26;
+  --border:rgba(255,255,255,.09);--border-hi:rgba(255,255,255,.18);
   --text:#eef7f1;--text2:#b8cfc0;--muted:#789482;
-  --neon:#00ff66;--cyan:#38bdf8;--danger:#ff4d6d;--warn:#f59e0b;
+  --neon:#10b981;--cyan:#38bdf8;--danger:#ff4d6d;--warn:#f59e0b;
   --r:18px;--r-sm:12px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace
 }
 [data-theme="light"]{
@@ -145,7 +145,7 @@ html.gfx-off #bgCanvas,html.gfx-off .cursor-fx{display:none!important}
 .topbar{
   position:sticky;top:8px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:10px 14px;border-radius:var(--r);background:rgba(2,10,5,.86);
-  backdrop-filter:blur(18px);border:1px solid var(--border)
+  border:0.5px solid var(--border)
 }
 [data-theme="light"] .topbar{background:rgba(255,255,255,.90)}
 .brand{display:flex;align-items:center;gap:10px}
@@ -166,9 +166,9 @@ html.gfx-off #bgCanvas,html.gfx-off .cursor-fx{display:none!important}
 
 /* Interactive Tilt Cards */
 .card{
-  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);
   padding:16px;display:flex;flex-direction:column;gap:12px;
-  backdrop-filter:blur(18px);transition:border-color .22s,transform .22s ease;
+  transition:border-color .22s,transform .22s ease;
   will-change:transform
 }
 .card:hover{border-color:var(--border-hi)}
@@ -192,7 +192,7 @@ html.gfx-off #bgCanvas,html.gfx-off .cursor-fx{display:none!important}
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
   height:42px;padding:0 14px;border-radius:var(--r-sm);
-  border:1px solid var(--border);background:var(--surface2);color:var(--text);
+  border:0.5px solid var(--border);background:var(--surface2);color:var(--text);
   font-family:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;
   transition:transform .16s,border-color .18s,background .18s
 }
@@ -201,25 +201,25 @@ html.gfx-off #bgCanvas,html.gfx-off .cursor-fx{display:none!important}
 .btn:disabled{opacity:.55;pointer-events:none}
 .btn-prim{
   background:linear-gradient(135deg,rgba(0,255,102,.22),rgba(16,185,129,.18));
-  border-color:rgba(0,255,102,.65);color:var(--text);animation:neonPulse 2.4s ease-in-out infinite
+  border-color:rgba(0,255,102,.65);color:var(--text);
 }
 [data-theme="light"] .btn-prim{background:#059669;color:#fff;border-color:#059669}
 .btn-cyan{
   background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(2,132,199,.18));
-  border-color:rgba(56,189,248,.65);color:var(--text);animation:cyanPulse 2.4s ease-in-out infinite
+  border-color:rgba(56,189,248,.65);color:var(--text);
 }
 .btn-sm{height:36px;font-size:12px;width:auto;padding:0 12px}
 
 .row{display:flex;gap:8px;align-items:center}
 input,select{
   width:100%;height:42px;padding:0 12px;border-radius:var(--r-sm);
-  border:1px solid var(--border);background:var(--bg2);color:var(--text);
+  border:0.5px solid var(--border);background:var(--bg2);color:var(--text);
   font-family:var(--mono);font-size:12.5px;outline:none;transition:border-color .18s,box-shadow .18s
 }
 select{font-family:'Vazirmatn',system-ui,sans-serif}
 input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,255,102,.14)}
 
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px;border-radius:14px;background:var(--bg2);border:1px solid var(--border)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px;border-radius:14px;background:var(--bg2);border:0.5px solid var(--border)}
 .seg button{
   height:36px;border:none;border-radius:10px;background:transparent;color:var(--muted);
   font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:.2s
@@ -228,7 +228,7 @@ input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,25
 
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pill-t{
-  padding:6px 11px;border-radius:99px;border:1px solid var(--border);background:var(--bg2);
+  padding:6px 11px;border-radius:99px;border:0.5px solid var(--border);background:var(--bg2);
   color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.18s
 }
 .pill-t.on{border-color:var(--neon);color:var(--neon);background:rgba(0,255,102,.12)}
@@ -242,7 +242,7 @@ input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,25
 
 .log{
   display:none;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-sm);
-  background:var(--bg2);border:1px solid var(--border);font-size:12px;font-family:var(--mono);direction:ltr;text-align:left
+  background:var(--bg2);border:0.5px solid var(--border);font-size:12px;font-family:var(--mono);direction:ltr;text-align:left
 }
 .log.show{display:flex}
 .st-ok{color:var(--neon)}.st-warn{color:var(--warn)}.st-fail{color:var(--danger)}
@@ -255,7 +255,7 @@ input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,25
 /* Fluid Liquid-Morph Modal */
 .modal-bg{
   position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;
-  background:rgba(0,0,0,.76);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .25s
+  background:rgba(0,0,0,.76);opacity:0;pointer-events:none;transition:opacity .25s
 }
 .modal-bg.open{opacity:1;pointer-events:auto}
 .modal-card{
@@ -303,9 +303,6 @@ input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,25
 </style>
 </head>
 <body>
-<canvas id="bgCanvas"></canvas>
-<div class="cursor-dot cursor-fx" id="cursorDot"></div>
-<div class="cursor-ring cursor-fx" id="cursorRing"></div>
 
 <div class="wrap">
   <header class="topbar">
@@ -313,7 +310,7 @@ input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,25
       <img src="${fe}" alt="MiLi">
       <div class="brand-t">
         <b>MiLiOS Deployer</b>
-        <span>v3.0 \xB7 100% FREE</span>
+        <span>v3.1 \xB7 M3E 2026</span>
       </div>
     </div>
     <div class="hdr-acts">
