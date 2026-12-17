@@ -1,8 +1,18 @@
 import { CURATED_PROXY_POOL } from './proxy-data';
 import { fetchAndPreparePanelBundle } from './sanitizer';
-import type { DeployRequest, DeployResult, DeployStepLog, DeployTarget, Env } from './types';
+import type { DeployRequest, DeployResult, DeployStepLog, DeployTarget, Env, UpdatePanelRequest } from './types';
 
 const CF_API = 'https://api.cloudflare.com/client/v4';
+
+export const CF_AUTO_TOKEN_BASE =
+  'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22zone_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22zone_settings%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22ssl_and_certificates%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22cache%22%2C%22type%22%3A%22purge%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_analytics%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_api_tokens%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=';
+
+export function buildAutoTokenUrl(): string {
+  const prefixes = ['edge', 'cloud', 'node', 'mili', 'core', 'mesh', 'sync', 'net'];
+  const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${CF_AUTO_TOKEN_BASE}${encodeURIComponent(`${p}-${rand}`)}`;
+}
 
 interface CfApiResponse<T = unknown> {
   success: boolean;
@@ -39,20 +49,23 @@ export async function verifyCloudflareCredentials(
 ): Promise<{ ok: boolean; accountId?: string; accountName?: string; subdomain?: string; error?: string }> {
   let accId = (accountId || '').trim();
   const token = apiToken.trim();
+  if (!token) return { ok: false, error: 'توکن کلودفلر وارد نشده است.' };
 
-  // Auto-discover Account ID if omitted
+  // Auto-discover Account ID from API Token (Token-Only flow)
   if (!accId) {
     const list = await cfFetch<Array<{ id: string; name?: string }>>('/accounts?per_page=5', token);
     if (list.success && Array.isArray(list.result) && list.result.length > 0) {
       accId = list.result[0].id;
+    } else {
+      return { ok: false, error: `امکان شناسایی اکانت با این توکن نبود: ${cfErrMsg(list)}` };
     }
   }
 
   if (!/^[a-f0-9]{32}$/i.test(accId)) {
-    return { ok: false, error: 'فرمت Account ID معتبر نیست (باید ۳۲ کاراکتر هگز باشد).' };
+    return { ok: false, error: 'فرمت Account ID معتبر نیست.' };
   }
 
-  // Support both User API Tokens (/user/tokens/verify) and Account-owned API Tokens cfat_* (/accounts/{id}/tokens/verify)
+  // Support both User API Tokens and Account API Tokens (cfat_*)
   const accVerify = await cfFetch<{ status?: string }>(`/accounts/${accId}/tokens/verify`, token);
   if (!accVerify.success) {
     const userVerify = await cfFetch<{ status?: string }>('/user/tokens/verify', token);
@@ -74,10 +87,44 @@ export async function verifyCloudflareCredentials(
   };
 }
 
-/**
- * Creates (or reuses) a D1 database, initializes MiLi-Panel tables atomically,
- * and seeds the 21-country ProxyIP pool in safe 45-row chunks (zero Error 1101 / zero D1 limit errors).
- */
+export async function listCloudflareDeployments(apiToken: string): Promise<{
+  ok: boolean;
+  accountId?: string;
+  subdomain?: string;
+  workers: Array<{ name: string; url: string; target: 'worker'; modifiedOn?: string }>;
+  pages: Array<{ name: string; url: string; target: 'pages'; modifiedOn?: string }>;
+  error?: string;
+}> {
+  const cred = await verifyCloudflareCredentials('', apiToken);
+  if (!cred.ok || !cred.accountId) {
+    return { ok: false, workers: [], pages: [], error: cred.error };
+  }
+  const accId = cred.accountId;
+  const sub = cred.subdomain || 'workers';
+  const [wRes, pRes] = await Promise.all([
+    cfFetch<Array<{ id: string; modified_on?: string }>>(`/accounts/${accId}/workers/scripts`, apiToken),
+    cfFetch<Array<{ name: string; subdomain?: string; created_on?: string }>>(`/accounts/${accId}/pages/projects`, apiToken)
+  ]);
+
+  const workers = (wRes.success && Array.isArray(wRes.result) ? wRes.result : [])
+    .filter((w) => !w.id.includes('mili-edge-bot'))
+    .map((w) => ({
+      name: w.id,
+      url: `https://${w.id}.${sub}.workers.dev`,
+      target: 'worker' as const,
+      modifiedOn: w.modified_on
+    }));
+
+  const pages = (pRes.success && Array.isArray(pRes.result) ? pRes.result : []).map((p) => ({
+    name: p.name,
+    url: `https://${p.subdomain || `${p.name}.pages.dev`}`,
+    target: 'pages' as const,
+    modifiedOn: p.created_on
+  }));
+
+  return { ok: true, accountId: accId, subdomain: sub, workers, pages };
+}
+
 export async function ensureAndSeedD1Atomic(
   accountId: string,
   apiToken: string,
@@ -99,10 +146,7 @@ export async function ensureAndSeedD1Atomic(
     const createRes = await cfFetch<{ uuid: string; name: string }>(
       `/accounts/${accountId}/d1/database`,
       apiToken,
-      {
-        method: 'POST',
-        body: JSON.stringify({ name: dbName })
-      }
+      { method: 'POST', body: JSON.stringify({ name: dbName }) }
     );
     if (!createRes.success || !createRes.result?.uuid) {
       return { ok: false, dbId: '', dbName, seeded: 0, error: cfErrMsg(createRes) };
@@ -110,7 +154,6 @@ export async function ensureAndSeedD1Atomic(
     dbId = createRes.result.uuid;
   }
 
-  // Atomic schema statements (100% identical to MiLi-Panel src/db.ts)
   const schemaSql = [
     `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS users (
@@ -145,10 +188,7 @@ export async function ensureAndSeedD1Atomic(
   const schemaRes = await cfFetch(
     `/accounts/${accountId}/d1/database/${dbId}/query`,
     apiToken,
-    {
-      method: 'POST',
-      body: JSON.stringify({ sql: schemaSql })
-    }
+    { method: 'POST', body: JSON.stringify({ sql: schemaSql }) }
   );
   if (!schemaRes.success) {
     return { ok: false, dbId, dbName, seeded: 0, error: `خطا در ساخت جداول D1: ${cfErrMsg(schemaRes)}` };
@@ -171,10 +211,7 @@ export async function ensureAndSeedD1Atomic(
       const chunkRes = await cfFetch(
         `/accounts/${accountId}/d1/database/${dbId}/query`,
         apiToken,
-        {
-          method: 'POST',
-          body: JSON.stringify({ sql })
-        }
+        { method: 'POST', body: JSON.stringify({ sql }) }
       );
       if (chunkRes.success) seeded += slice.length;
     }
@@ -190,31 +227,17 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
   const target: DeployTarget = req.target === 'pages' ? 'pages' : 'worker';
 
   try {
-    // Step 1: Verify CF credentials
     const cred = await verifyCloudflareCredentials(accountId, apiToken);
-    if (!cred.ok) {
+    if (!cred.ok || !cred.accountId) {
       steps.push({ step: 'احراز هویت کلودفلر', status: 'fail', detail: cred.error || 'نامعتبر' });
       return {
-        ok: false,
-        target,
-        projectName: req.projectName || '',
-        url: '',
-        panelUrl: '',
-        healthUrl: '',
-        panelPath: '',
-        subPath: '',
-        steps,
-        error: cred.error
+        ok: false, target, projectName: req.projectName || '', url: '', panelUrl: '',
+        healthUrl: '', panelPath: '', subPath: '', steps, error: cred.error
       };
     }
-    if (cred.accountId) accountId = cred.accountId;
-    steps.push({
-      step: 'احراز هویت کلودفلر',
-      status: 'ok',
-      detail: `اکانت ${cred.accountName} تأیید شد`
-    });
+    accountId = cred.accountId;
+    steps.push({ step: 'احراز هویت خودکار', status: 'ok', detail: `${cred.accountName} (${accountId.slice(0, 8)}...)` });
 
-    // Step 2: Fetch, minify, sanitize & randomize MiLi-Panel bundle
     const bundle = await fetchAndPreparePanelBundle(env, {
       customSourceUrl: req.panelSourceUrl,
       projectName: req.projectName,
@@ -222,12 +245,11 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       subPath: req.customSubPath
     });
     steps.push({
-      step: 'فشرده‌سازی و ایمن‌سازی ورکر',
+      step: 'بسته‌بندی ضد ۱۱۰۱',
       status: 'ok',
-      detail: `حجم ${bundle.sizeKb} KB | نام خنثی ${bundle.projectName} | امضای یکتا ${bundle.buildId}`
+      detail: `${bundle.sizeKb} KB | ${bundle.projectName}`
     });
 
-    // Step 3: Atomic D1 Provisioning & Chunked ProxyIP Seeding
     let d1Id = '';
     let d1Name = '';
     let seededProxies = 0;
@@ -237,110 +259,67 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       if (d1.ok) {
         d1Id = d1.dbId;
         seededProxies = d1.seeded;
-        steps.push({
-          step: 'ساخت و پرکردن اتمیک D1',
-          status: 'ok',
-          detail: `دیتابیس ${d1Name} آماده شد (${seededProxies} پروکسی آی‌پی در ۲۱ کشور)`
-        });
+        steps.push({ step: 'ساخت اتمیک D1', status: 'ok', detail: `${d1Name} (${seededProxies} ProxyIP)` });
       } else {
-        steps.push({
-          step: 'ساخت و پرکردن اتمیک D1',
-          status: 'warn',
-          detail: `استقرار بدون D1 ادامه یافت (حالت حافظه ضد ۱۱۰۱): ${d1.error}`
-        });
+        steps.push({ step: 'ساخت اتمیک D1', status: 'warn', detail: `ادامه با حافظه Edge: ${d1.error}` });
       }
     }
 
     let baseUrl = '';
-
     if (target === 'worker') {
-      // Step 4A: Deploy to Cloudflare Workers (ES Module)
       const bindings: Array<Record<string, unknown>> = [
         { type: 'plain_text', name: 'PANEL_PATH', text: bundle.panelPath },
         { type: 'plain_text', name: 'SUB_PATH', text: bundle.subPath },
         { type: 'secret_text', name: 'SESSION_SECRET', text: bundle.sessionSecret }
       ];
-      if (d1Id) {
-        bindings.push({ type: 'd1', name: 'DB', id: d1Id });
-      }
+      if (d1Id) bindings.push({ type: 'd1', name: 'DB', id: d1Id });
 
       const metadata: Record<string, unknown> = {
         main_module: 'worker.js',
         compatibility_date: '2025-02-01',
         bindings
       };
-      if (req.smartPlacement !== false) {
-        metadata.placement = { mode: 'smart' };
-      }
+      if (req.smartPlacement !== false) metadata.placement = { mode: 'smart' };
 
       const form = new FormData();
       form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
       form.append('worker.js', new Blob([bundle.code], { type: 'application/javascript+module' }), 'worker.js');
 
-      const uploadRes = await cfFetch(
-        `/accounts/${accountId}/workers/scripts/${bundle.projectName}`,
-        apiToken,
-        { method: 'PUT', body: form }
-      );
+      const uploadRes = await cfFetch(`/accounts/${accountId}/workers/scripts/${bundle.projectName}`, apiToken, {
+        method: 'PUT',
+        body: form
+      });
       if (!uploadRes.success) {
         const msg = cfErrMsg(uploadRes);
-        steps.push({ step: 'آپلود ورکر روی کلودفلر', status: 'fail', detail: msg });
+        steps.push({ step: 'آپلود Worker', status: 'fail', detail: msg });
         return {
-          ok: false,
-          target,
-          projectName: bundle.projectName,
-          url: '',
-          panelUrl: '',
-          healthUrl: '',
-          panelPath: bundle.panelPath,
-          subPath: bundle.subPath,
-          steps,
-          error: `خطا در آپلود ورکر: ${msg}`
+          ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
+          healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
         };
       }
-      steps.push({ step: 'آپلود ورکر روی کلودفلر', status: 'ok', detail: 'ماژول ES با موفقیت مستقر شد' });
+      steps.push({ step: 'آپلود Worker', status: 'ok', detail: 'ES Module مستقر شد' });
 
-      // Enable workers.dev subdomain
-      await cfFetch(
-        `/accounts/${accountId}/workers/scripts/${bundle.projectName}/subdomain`,
-        apiToken,
-        { method: 'POST', body: JSON.stringify({ enabled: true }) }
-      );
-      const sub = cred.subdomain || 'workers';
-      baseUrl = `https://${bundle.projectName}.${sub}.workers.dev`;
-      steps.push({ step: 'فعال‌سازی دامنه workers.dev', status: 'ok', detail: baseUrl });
+      await cfFetch(`/accounts/${accountId}/workers/scripts/${bundle.projectName}/subdomain`, apiToken, {
+        method: 'POST',
+        body: JSON.stringify({ enabled: true })
+      });
+      baseUrl = `https://${bundle.projectName}.${cred.subdomain || 'workers'}.workers.dev`;
+      steps.push({ step: 'دامنه workers.dev', status: 'ok', detail: baseUrl });
     } else {
-      // Step 4B: Deploy to Cloudflare Pages (Direct Upload with _worker.js)
-      const createProj = await cfFetch<{ subdomain?: string }>(
-        `/accounts/${accountId}/pages/projects`,
-        apiToken,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            name: bundle.projectName,
-            production_branch: 'main'
-          })
-        }
-      );
+      const createProj = await cfFetch<{ subdomain?: string }>(`/accounts/${accountId}/pages/projects`, apiToken, {
+        method: 'POST',
+        body: JSON.stringify({ name: bundle.projectName, production_branch: 'main' })
+      });
       const projExists = createProj.errors?.some((e) => e.code === 8000002 || /already exists/i.test(e.message));
       if (!createProj.success && !projExists) {
         const msg = cfErrMsg(createProj);
-        steps.push({ step: 'ساخت پروژه Cloudflare Pages', status: 'fail', detail: msg });
+        steps.push({ step: 'ساخت پروژه Pages', status: 'fail', detail: msg });
         return {
-          ok: false,
-          target,
-          projectName: bundle.projectName,
-          url: '',
-          panelUrl: '',
-          healthUrl: '',
-          panelPath: bundle.panelPath,
-          subPath: bundle.subPath,
-          steps,
-          error: `خطا در ساخت پروژه Pages: ${msg}`
+          ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
+          healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
         };
       }
 
-      // Bind D1 & randomized env vars to Pages production config
       const prodConfig: Record<string, unknown> = {
         compatibility_date: '2025-02-01',
         env_vars: {
@@ -349,15 +328,12 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
           SESSION_SECRET: { type: 'secret_text', value: bundle.sessionSecret }
         }
       };
-      if (d1Id) {
-        prodConfig.d1_databases = { DB: { id: d1Id } };
-      }
+      if (d1Id) prodConfig.d1_databases = { DB: { id: d1Id } };
       await cfFetch(`/accounts/${accountId}/pages/projects/${bundle.projectName}`, apiToken, {
         method: 'PATCH',
         body: JSON.stringify({ deployment_configs: { production: prodConfig } })
       });
 
-      // Direct Upload deployment with _worker.js
       const form = new FormData();
       form.append('manifest', JSON.stringify({}));
       form.append('_worker.js', new Blob([bundle.code], { type: 'application/javascript+module' }), '_worker.js');
@@ -369,78 +345,137 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       );
       if (!depRes.success) {
         const msg = cfErrMsg(depRes);
-        steps.push({ step: 'آپلود _worker.js روی Pages', status: 'fail', detail: msg });
+        steps.push({ step: 'آپلود Pages', status: 'fail', detail: msg });
         return {
-          ok: false,
-          target,
-          projectName: bundle.projectName,
-          url: '',
-          panelUrl: '',
-          healthUrl: '',
-          panelPath: bundle.panelPath,
-          subPath: bundle.subPath,
-          steps,
-          error: `خطا در استقرار Pages: ${msg}`
+          ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
+          healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
         };
       }
       baseUrl = `https://${bundle.projectName}.pages.dev`;
-      steps.push({ step: 'آپلود _worker.js روی Pages', status: 'ok', detail: baseUrl });
+      steps.push({ step: 'آپلود Pages', status: 'ok', detail: baseUrl });
     }
 
     const panelUrl = `${baseUrl}${bundle.panelPath}`;
     const healthUrl = `${baseUrl}/api/health`;
-
-    // Step 5: Live Health Probe (verify zero Error 1101)
     try {
-      const probe = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/1.0' } });
-      if (probe.ok) {
-        steps.push({ step: 'تست سلامت ضد ۱۱۰۱', status: 'ok', detail: 'پاسخ ۲۰۰ و سلامت کامل تایید شد' });
-      } else {
-        steps.push({
-          step: 'تست سلامت ضد ۱۱۰۱',
-          status: 'warn',
-          detail: `کد وضعیت ${probe.status} (ممکن است انتشار DNS چند ثانیه زمان ببرد)`
-        });
-      }
-    } catch {
+      const probe = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/2.0' } });
       steps.push({
-        step: 'تست سلامت ضد ۱۱۰۱',
-        status: 'warn',
-        detail: 'در حال انتشار روی لبه کلودفلر؛ تا ۱۰ ثانیه دیگر فعال می‌شود'
+        step: 'تست سلامت ۱۱۰۱',
+        status: probe.ok ? 'ok' : 'warn',
+        detail: probe.ok ? 'HTTP 200 OK' : `HTTP ${probe.status} (در حال انتشار)`
       });
+    } catch {
+      steps.push({ step: 'تست سلامت ۱۱۰۱', status: 'warn', detail: 'در حال انتشار Edge' });
     }
 
     return {
-      ok: true,
-      target,
-      projectName: bundle.projectName,
-      url: baseUrl,
-      panelUrl,
-      healthUrl,
-      panelPath: bundle.panelPath,
-      subPath: bundle.subPath,
-      d1DatabaseId: d1Id || undefined,
-      d1DatabaseName: d1Name || undefined,
-      seededProxies,
-      bundleSizeKb: bundle.sizeKb,
-      steps
+      ok: true, target, projectName: bundle.projectName, accountId, url: baseUrl, panelUrl,
+      healthUrl, panelPath: bundle.panelPath, subPath: bundle.subPath, d1DatabaseId: d1Id || undefined,
+      d1DatabaseName: d1Name || undefined, seededProxies, bundleSizeKb: bundle.sizeKb, steps
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'خطای غیرمنتظره در استقرار';
     steps.push({ step: 'استقرار', status: 'fail', detail: msg });
     return {
-      ok: false,
-      target,
-      projectName: req.projectName || '',
-      url: '',
-      panelUrl: '',
-      healthUrl: '',
-      panelPath: '',
-      subPath: '',
-      steps,
-      error: msg
+      ok: false, target, projectName: req.projectName || '', url: '', panelUrl: '',
+      healthUrl: '', panelPath: '', subPath: '', steps, error: msg
     };
   }
+}
+
+/**
+ * In-place update of an existing deployed MiLi Panel (Workers or Pages)
+ * preserving all existing D1 bindings, env vars, and user data!
+ */
+export async function updateExistingPanel(
+  env: Env,
+  req: UpdatePanelRequest
+): Promise<{
+  ok: boolean;
+  target: DeployTarget;
+  projectName: string;
+  url: string;
+  sizeKb?: number;
+  steps: DeployStepLog[];
+  error?: string;
+}> {
+  const steps: DeployStepLog[] = [];
+  const target: DeployTarget = req.target === 'pages' ? 'pages' : 'worker';
+  const apiToken = req.cfApiToken.trim();
+  const projectName = req.projectName.trim();
+
+  if (!projectName) {
+    return { ok: false, target, projectName: '', url: '', steps, error: 'نام پروژه مشخص نشده است.' };
+  }
+
+  const cred = await verifyCloudflareCredentials(req.cfAccountId || '', apiToken);
+  if (!cred.ok || !cred.accountId) {
+    return { ok: false, target, projectName, url: '', steps, error: cred.error || 'توکن نامعتبر است.' };
+  }
+  const accountId = cred.accountId;
+  steps.push({ step: 'تأیید توکن', status: 'ok', detail: cred.accountName || accountId });
+
+  const bundle = await fetchAndPreparePanelBundle(env, {
+    customSourceUrl: req.panelSourceUrl,
+    projectName
+  });
+  steps.push({ step: 'دریافت آخرین نسخه MiLi', status: 'ok', detail: `${bundle.sizeKb} KB` });
+
+  let baseUrl = '';
+  if (target === 'worker') {
+    // Preserve existing bindings from Worker settings!
+    const settingsRes = await cfFetch<{ bindings?: Array<Record<string, unknown>>; compatibility_date?: string }>(
+      `/accounts/${accountId}/workers/scripts/${projectName}/settings`,
+      apiToken
+    );
+    const existingBindings = Array.isArray(settingsRes.result?.bindings)
+      ? settingsRes.result!.bindings.filter((b) => b.type !== 'secret_text')
+      : [];
+
+    const metadata: Record<string, unknown> = {
+      main_module: 'worker.js',
+      compatibility_date: settingsRes.result?.compatibility_date || '2025-02-01',
+      keep_bindings: ['secret_text', 'd1', 'kv_namespace', 'plain_text']
+    };
+    if (existingBindings.length > 0) {
+      metadata.bindings = existingBindings;
+    }
+
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    form.append('worker.js', new Blob([bundle.code], { type: 'application/javascript+module' }), 'worker.js');
+
+    const upRes = await cfFetch(`/accounts/${accountId}/workers/scripts/${projectName}`, apiToken, {
+      method: 'PUT',
+      body: form
+    });
+    if (!upRes.success) {
+      const msg = cfErrMsg(upRes);
+      steps.push({ step: 'آپدیت Worker', status: 'fail', detail: msg });
+      return { ok: false, target, projectName, url: '', steps, error: msg };
+    }
+    baseUrl = `https://${projectName}.${cred.subdomain || 'workers'}.workers.dev`;
+    steps.push({ step: 'آپدیت Worker', status: 'ok', detail: 'بروزرسانی با حفظ کامل D1 و کاربران انجام شد' });
+  } else {
+    const form = new FormData();
+    form.append('manifest', JSON.stringify({}));
+    form.append('_worker.js', new Blob([bundle.code], { type: 'application/javascript+module' }), '_worker.js');
+
+    const depRes = await cfFetch<{ url?: string }>(
+      `/accounts/${accountId}/pages/projects/${projectName}/deployments`,
+      apiToken,
+      { method: 'POST', body: form }
+    );
+    if (!depRes.success) {
+      const msg = cfErrMsg(depRes);
+      steps.push({ step: 'آپدیت Pages', status: 'fail', detail: msg });
+      return { ok: false, target, projectName, url: '', steps, error: msg };
+    }
+    baseUrl = `https://${projectName}.pages.dev`;
+    steps.push({ step: 'آپدیت Pages', status: 'ok', detail: 'نسخه جدید روی Pages مستقر شد' });
+  }
+
+  return { ok: true, target, projectName, url: baseUrl, sizeKb: bundle.sizeKb, steps };
 }
 
 export async function diagnosePanel1101(rawUrl: string): Promise<{
@@ -457,52 +492,30 @@ export async function diagnosePanel1101(rawUrl: string): Promise<{
   const healthUrl = `${cleanBase}/api/health`;
   const t0 = Date.now();
   try {
-    const res = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/1.0' } });
+    const res = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/2.0' } });
     const latencyMs = Date.now() - t0;
     const text = await res.text();
     const has1101 = res.status === 500 && /1101|Worker threw exception/i.test(text);
     if (res.ok) {
       try {
-        const j = JSON.parse(text) as { storage?: string; colo?: string; db_ok?: boolean };
+        const j = JSON.parse(text) as { storage?: string; colo?: string };
         return {
-          ok: true,
-          url: cleanBase,
-          httpStatus: res.status,
-          latencyMs,
-          has1101: false,
-          storage: j.storage || 'unknown',
-          colo: j.colo || 'EDGE',
-          diagnosis: `سالم و آنلاین | دیتابیس: ${j.storage || 'ok'} | دیتاسنتر: ${j.colo || 'EDGE'} | تاخیر: ${latencyMs}ms`
+          ok: true, url: cleanBase, httpStatus: res.status, latencyMs, has1101: false,
+          storage: j.storage || 'unknown', colo: j.colo || 'EDGE',
+          diagnosis: `سالم | ${j.storage || 'ok'} | ${j.colo || 'EDGE'} | ${latencyMs}ms`
         };
       } catch {
-        return {
-          ok: true,
-          url: cleanBase,
-          httpStatus: res.status,
-          latencyMs,
-          has1101: false,
-          diagnosis: `پاسخ ۲۰۰ دریافت شد (${latencyMs}ms)`
-        };
+        return { ok: true, url: cleanBase, httpStatus: res.status, latencyMs, has1101: false, diagnosis: `HTTP 200 (${latencyMs}ms)` };
       }
     }
     return {
-      ok: false,
-      url: cleanBase,
-      httpStatus: res.status,
-      latencyMs,
-      has1101,
-      diagnosis: has1101
-        ? 'خطای 1101 شناسایی شد! از بخش استقرار مجدد با نسخه فشرده MiLi و D1 اتمیک آن را ترمیم کنید.'
-        : `وضعیت HTTP ${res.status} (${latencyMs}ms) — بررسی دامنه یا اتصال D1 توصیه می‌شود.`
+      ok: false, url: cleanBase, httpStatus: res.status, latencyMs, has1101,
+      diagnosis: has1101 ? 'خطای 1101 شناسایی شد! از بخش آپدیت ترمیم کنید.' : `HTTP ${res.status} (${latencyMs}ms)`
     };
   } catch (err) {
     return {
-      ok: false,
-      url: cleanBase,
-      httpStatus: 0,
-      latencyMs: Date.now() - t0,
-      has1101: false,
-      diagnosis: `دسترسی به دامنه ممکن نشد: ${err instanceof Error ? err.message : 'Network error'}`
+      ok: false, url: cleanBase, httpStatus: 0, latencyMs: Date.now() - t0, has1101: false,
+      diagnosis: `خطای شبکه: ${err instanceof Error ? err.message : 'Network error'}`
     };
   }
 }
@@ -513,15 +526,12 @@ export async function updateWorkerPlacement(
   scriptName: string,
   mode: 'smart' | 'off'
 ): Promise<{ ok: boolean; error?: string }> {
+  const cred = await verifyCloudflareCredentials(accountId, apiToken);
+  if (!cred.ok || !cred.accountId) return { ok: false, error: cred.error };
   const res = await cfFetch(
-    `/accounts/${accountId.trim()}/workers/scripts/${scriptName.trim()}/settings`,
+    `/accounts/${cred.accountId}/workers/scripts/${scriptName.trim()}/settings`,
     apiToken,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({
-        placement: mode === 'smart' ? { mode: 'smart' } : {}
-      })
-    }
+    { method: 'PATCH', body: JSON.stringify({ placement: mode === 'smart' ? { mode: 'smart' } : {} }) }
   );
   return res.success ? { ok: true } : { ok: false, error: cfErrMsg(res) };
 }
@@ -532,10 +542,12 @@ export async function deleteCloudflareDeployment(
   target: DeployTarget,
   projectName: string
 ): Promise<{ ok: boolean; error?: string }> {
+  const cred = await verifyCloudflareCredentials(accountId, apiToken);
+  if (!cred.ok || !cred.accountId) return { ok: false, error: cred.error };
   const path =
     target === 'pages'
-      ? `/accounts/${accountId.trim()}/pages/projects/${projectName.trim()}`
-      : `/accounts/${accountId.trim()}/workers/scripts/${projectName.trim()}`;
+      ? `/accounts/${cred.accountId}/pages/projects/${projectName.trim()}`
+      : `/accounts/${cred.accountId}/workers/scripts/${projectName.trim()}`;
   const res = await cfFetch(path, apiToken, { method: 'DELETE' });
   return res.success ? { ok: true } : { ok: false, error: cfErrMsg(res) };
 }

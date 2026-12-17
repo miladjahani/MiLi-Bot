@@ -47,16 +47,25 @@ assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
-// 3b. Mini App renders Android 17/18 RTL UI with Telegram WebApp SDK
+// 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
 const appRes = await worker.fetch(new Request('https://bot.mili.dev/webapp'), env, ctx);
 assert.equal(appRes.status, 200);
 const appHtml = await appRes.text();
 assert.ok(appHtml.includes('telegram-web-app.js'), 'Missing Telegram WebApp SDK');
-assert.ok(appHtml.includes('MiLi Cloud Deployer'), 'Missing MiLi Mini App branding');
+assert.ok(appHtml.includes('MiLiOS Deployer'), 'Missing MiLiOS Mini App branding');
+assert.ok(appHtml.includes('dash.cloudflare.com/profile/api-tokens?permissionGroupKeys='), 'Missing Auto-Token URL');
+assert.ok(appHtml.includes('/api/miniapp/update'), 'Missing Panel Update API hook');
 assert.ok(appHtml.includes('Cloudflare Pages') && appHtml.includes('Cloudflare Workers'), 'Missing deploy targets');
-console.log('[PASS] /webapp renders Android 17/18 Material 3 Expressive Telegram Mini App');
+console.log('[PASS] /webapp renders Single-Page MiLiOS Mini App with Auto-Token & Panel Update');
 
-// 3c. ProxyIP API returns 21-country curated entries
+// 3c. /auto-token redirects to Cloudflare with unique random name
+const tokRes = await worker.fetch(new Request('https://bot.mili.dev/auto-token'), env, ctx);
+assert.equal(tokRes.status, 302);
+const loc = tokRes.headers.get('Location') || '';
+assert.ok(loc.includes('permissionGroupKeys=') && loc.includes('&name='), 'Invalid auto-token redirect');
+console.log('[PASS] /auto-token 302 redirect verified:', loc.slice(-28));
+
+// 3d. ProxyIP API returns 21-country curated entries
 const proxyRes = await worker.fetch(new Request('https://bot.mili.dev/api/miniapp/proxies?country=DE'), env, ctx);
 assert.equal(proxyRes.status, 200);
 const proxyJson = await proxyRes.json();
@@ -64,7 +73,7 @@ assert.equal(proxyJson.ok, true);
 assert.ok(proxyJson.count >= 15, 'Expected DE proxy list');
 console.log(`[PASS] /api/miniapp/proxies verified (${proxyJson.regions.length} regions, DE count: ${proxyJson.count})`);
 
-// 3d. Webhook rejects invalid secret with 403
+// 3e. Webhook rejects invalid secret with 403
 const badWh = await worker.fetch(
   new Request('https://bot.mili.dev/webhook/wrong-secret', {
     method: 'POST',
@@ -77,9 +86,9 @@ const badWh = await worker.fetch(
 assert.equal(badWh.status, 403);
 console.log('[PASS] Webhook HMAC secret guard rejects unauthorized requests (403)');
 
-// 3e. Root landing page returns 200
+// 3f. Root landing page returns 200
 const rootRes = await worker.fetch(new Request('https://bot.mili.dev/'), env, ctx);
 assert.equal(rootRes.status, 200);
 console.log('[PASS] Landing page `/` returns 200 OK');
 
-console.log('\nALL MILI-BOT TESTS PASSED.');
+console.log('\nALL MILI-BOT v2.0 TESTS PASSED.');

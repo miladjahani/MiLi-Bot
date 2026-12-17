@@ -9,7 +9,7 @@ export interface Env {
 export type DeployTarget = 'worker' | 'pages';
 
 export interface DeployRequest {
-  cfAccountId: string;
+  cfAccountId?: string;
   cfApiToken: string;
   target: DeployTarget;
   projectName?: string;
@@ -18,6 +18,14 @@ export interface DeployRequest {
   smartPlacement?: boolean;
   customPanelPath?: string;
   customSubPath?: string;
+  panelSourceUrl?: string;
+}
+
+export interface UpdatePanelRequest {
+  cfAccountId?: string;
+  cfApiToken: string;
+  target: DeployTarget;
+  projectName: string;
   panelSourceUrl?: string;
 }
 
@@ -31,6 +39,7 @@ export interface DeployResult {
   ok: boolean;
   target: DeployTarget;
   projectName: string;
+  accountId?: string;
   url: string;
   panelUrl: string;
   healthUrl: string;
