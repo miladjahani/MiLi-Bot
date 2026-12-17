@@ -36,20 +36,39 @@ function cfErrMsg(resp: CfApiResponse): string {
 export async function verifyCloudflareCredentials(
   accountId: string,
   apiToken: string
-): Promise<{ ok: boolean; accountName?: string; subdomain?: string; error?: string }> {
-  const accId = accountId.trim();
+): Promise<{ ok: boolean; accountId?: string; accountName?: string; subdomain?: string; error?: string }> {
+  let accId = (accountId || '').trim();
   const token = apiToken.trim();
+
+  // Auto-discover Account ID if omitted
+  if (!accId) {
+    const list = await cfFetch<Array<{ id: string; name?: string }>>('/accounts?per_page=5', token);
+    if (list.success && Array.isArray(list.result) && list.result.length > 0) {
+      accId = list.result[0].id;
+    }
+  }
+
   if (!/^[a-f0-9]{32}$/i.test(accId)) {
     return { ok: false, error: 'فرمت Account ID معتبر نیست (باید ۳۲ کاراکتر هگز باشد).' };
   }
-  const verify = await cfFetch<{ status?: string }>('/user/tokens/verify', token);
-  if (!verify.success) {
-    return { ok: false, error: `توکن کلودفلر نامعتبر است: ${cfErrMsg(verify)}` };
+
+  // Support both User API Tokens (/user/tokens/verify) and Account-owned API Tokens cfat_* (/accounts/{id}/tokens/verify)
+  const accVerify = await cfFetch<{ status?: string }>(`/accounts/${accId}/tokens/verify`, token);
+  if (!accVerify.success) {
+    const userVerify = await cfFetch<{ status?: string }>('/user/tokens/verify', token);
+    if (!userVerify.success) {
+      const accCheck = await cfFetch<{ id?: string; name?: string }>(`/accounts/${accId}`, token);
+      if (!accCheck.success) {
+        return { ok: false, error: `توکن کلودفلر نامعتبر است: ${cfErrMsg(userVerify)}` };
+      }
+    }
   }
+
   const acc = await cfFetch<{ name?: string }>(`/accounts/${accId}`, token);
   const sub = await cfFetch<{ subdomain?: string }>(`/accounts/${accId}/workers/subdomain`, token);
   return {
     ok: true,
+    accountId: accId,
     accountName: acc.result?.name || 'Cloudflare Account',
     subdomain: sub.result?.subdomain || ''
   };
@@ -163,7 +182,7 @@ export async function ensureAndSeedD1Atomic(
 
 export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<DeployResult> {
   const steps: DeployStepLog[] = [];
-  const accountId = req.cfAccountId.trim();
+  let accountId = (req.cfAccountId || '').trim();
   const apiToken = req.cfApiToken.trim();
   const target: DeployTarget = req.target === 'pages' ? 'pages' : 'worker';
 
@@ -185,6 +204,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
         error: cred.error
       };
     }
+    if (cred.accountId) accountId = cred.accountId;
     steps.push({
       step: 'احراز هویت کلودفلر',
       status: 'ok',
