@@ -237,15 +237,28 @@ input:focus,textarea:focus{border-color:var(--em)}
     </div>
   </section>
 
-  <!-- TAB 2: UPDATE & REPAIR -->
+  <!-- TAB 2: MY PANELS, UPDATE & REPAIR -->
   <section class="pane" id="pane-manage">
     <div class="card">
       <div class="c-head">
         <div class="c-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-          <span>بروزرسانی و تعمیر پنل‌ها</span>
+          <svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>
+          <span>پنل‌های مستقرشده من</span>
         </div>
-        <button class="btn sm btn-sky" type="button" onclick="loadCfProjects()">دریافت لیست</button>
+        <button class="btn sm btn-em" type="button" onclick="loadSavedPanels()">بروزرسانی</button>
+      </div>
+      <div class="list" id="myPanelsList">
+        <div style="text-align:center;color:var(--mu);padding:12px;font-size:12px">در حال بارگذاری پنل‌ها...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>پروژه‌های کلودفلر (آپدیت و تعمیر)</span>
+        </div>
+        <button class="btn sm btn-sky" type="button" onclick="loadCfProjects()">دریافت از کلودفلر</button>
       </div>
       <div style="font-size:12px;color:var(--mu)">با استفاده از توکن کلودفلر، تمام پروژه‌های Worker و Pages شما شناسایی شده و بدون حذف کاربران آپدیت یا تعمیر می‌شوند.</div>
       <div class="list" id="cfProjectsList">
@@ -429,7 +442,16 @@ function toast(msg){
   el.textContent = msg; el.classList.add('show');
   clearTimeout(window.__t); window.__t = setTimeout(() => el.classList.remove('show'), 2500);
 }
+let SAVED_PANELS = [];
 function cp(txt){ navigator.clipboard.writeText(txt).then(() => { haptic('light'); toast('کپی شد'); }); }
+function openExternalUrl(url){
+  if (!url) return;
+  haptic('light');
+  try {
+    if (tg && typeof tg.openLink === 'function') { tg.openLink(url); return; }
+  } catch {}
+  window.open(url, '_blank', 'noopener');
+}
 
 async function api(path, opts = {}){
   const r = await fetch(path, {
@@ -443,6 +465,8 @@ function goTab(tab){
   haptic('light');
   document.querySelectorAll('.nb').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  if (tab === 'manage') loadSavedPanels();
+  if (tab === 'tools') loadSavedPanels();
   if (tab === 'admin' && IS_ADMIN) loadAdminStats();
 }
 
@@ -564,6 +588,10 @@ async function loadCfProjects(){
         <b class="mono" style="font-size:12.5px">\${p.name}</b>
         <span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${p.target.toUpperCase()}</span>
       </div>
+      <div class="row2" style="margin-bottom:4px">
+        <button class="btn sm btn-sky" type="button" onclick="openExternalUrl('\${(SAVED_PANELS.find(x => x.project_name === p.name) ? (SAVED_PANELS.find(x => x.project_name === p.name).url + SAVED_PANELS.find(x => x.project_name === p.name).panel_path) : p.url)}')">باز کردن پنل</button>
+        <button class="btn sm" type="button" onclick="cp('\${(SAVED_PANELS.find(x => x.project_name === p.name) ? (SAVED_PANELS.find(x => x.project_name === p.name).url + SAVED_PANELS.find(x => x.project_name === p.name).panel_path) : p.url)}')">کپی لینک</button>
+      </div>
       <div class="row3">
         <button class="btn sm btn-em" type="button" onclick="updateProj('\${p.target}','\${p.name}')">آپدیت</button>
         <button class="btn sm btn-amb" type="button" onclick="repairProj('\${p.target}','\${p.name}','\${p.url}')">تعمیر ۱۱۰۱</button>
@@ -634,20 +662,37 @@ async function downloadMiniBackup(){
 }
 
 async function loadSavedPanels(){
-  const box = document.getElementById('savedPanelsList');
-  box.style.display = 'flex';
+  const mainBox = document.getElementById('myPanelsList');
+  const toolBox = document.getElementById('savedPanelsList');
+  if (toolBox) toolBox.style.display = 'flex';
   const r = await api('/api/miniapp/panels');
   const list = r.panels || [];
-  if (!list.length) { box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:8px">هنوز پنلی ذخیره نشده است</div>'; return; }
-  box.innerHTML = list.map(p => \`
-    <div class="item">
-      <div class="mono" style="overflow:hidden;text-overflow:ellipsis">\${p.project_name}</div>
-      <div style="display:flex;gap:5px">
-        <button class="btn sm" type="button" onclick="document.getElementById('testUrl').value='\${p.url}';runAnimatedPing()">تست</button>
-        <a class="btn sm btn-em" href="\${p.url}\${p.panel_path}" target="_blank">باز</a>
+  SAVED_PANELS = list;
+  const emptyHtml = '<div style="text-align:center;color:var(--mu);padding:10px;font-size:12px">هنوز پنلی ذخیره نشده است — از تب استقرار یک پنل بسازید یا لیست کلودفلر را دریافت کنید.</div>';
+  if (!list.length) {
+    if (mainBox) mainBox.innerHTML = emptyHtml;
+    if (toolBox) toolBox.innerHTML = emptyHtml;
+    return;
+  }
+  const richHtml = list.map(p => {
+    const fullUrl = (p.url || '').replace(/\\/+$/, '') + (p.panel_path || '');
+    return \`
+      <div class="sub-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <b class="mono" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis">\${p.project_name}</b>
+          <span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${(p.target || 'worker').toUpperCase()}</span>
+        </div>
+        <div class="mono" style="font-size:10.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left">\${fullUrl}</div>
+        <div class="row3">
+          <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${fullUrl}')">باز کردن</button>
+          <button class="btn sm btn-sky" type="button" onclick="cp('\${fullUrl}')">کپی لینک</button>
+          <button class="btn sm btn-amb" type="button" onclick="goTab('tools');document.getElementById('testUrl').value='\${p.url}';runAnimatedPing()">تست پینگ</button>
+        </div>
       </div>
-    </div>
-  \`).join('');
+    \`;
+  }).join('');
+  if (mainBox) mainBox.innerHTML = richHtml;
+  if (toolBox) toolBox.innerHTML = richHtml;
 }
 
 /* Custom In-UI Proxy Country Dropdown */
@@ -747,6 +792,7 @@ async function saveGroupId(){
   renderProxyDD();
   pickProxyCc('DE');
   checkMembership(false);
+  loadSavedPanels();
 })();
 </script>
 </body>
