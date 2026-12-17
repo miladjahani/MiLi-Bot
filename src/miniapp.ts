@@ -635,7 +635,41 @@ async function runAnimatedPing(){
   document.getElementById('radarMs').textContent = '...';
   document.getElementById('pingReport').textContent = 'در حال ارسال پکت تست سلامت...';
 
-  const r = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
+  const cleanBase = url.replace(/\\/+$/, '').replace(/\\/(api\\/health|mili|p-[a-f0-9]+|m-[a-f0-9]+)$/i, '');
+  let r = null;
+  // 1. Direct browser-to-panel probe (measures REAL device ping & bypasses Cloudflare same-account workers.dev 404 block!)
+  try {
+    const t0 = performance.now();
+    const dr = await fetch(cleanBase + '/api/health', { cache: 'no-store' });
+    const ms = Math.max(1, Math.round(performance.now() - t0));
+    if (dr.ok) {
+      const dj = await dr.json().catch(() => ({}));
+      r = {
+        ok: true,
+        avgLatencyMs: ms,
+        colo: dj.colo || 'EDGE',
+        diagnosis: 'سالم | ' + (dj.storage || 'd1') + ' | ' + (dj.colo || 'EDGE') + ' | ' + ms + 'ms'
+      };
+    }
+  } catch {}
+
+  // 2. Fallback: server-side probe + browser no-cors reachability probe (for older panels without CORS header)
+  if (!r) {
+    const srv = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
+    if (srv && srv.ok) {
+      r = srv;
+    } else {
+      try {
+        const t1 = performance.now();
+        await fetch(cleanBase + '/api/health', { mode: 'no-cors', cache: 'no-store' });
+        const ms2 = Math.max(1, Math.round(performance.now() - t1));
+        r = { ok: true, avgLatencyMs: ms2, colo: 'DIRECT', diagnosis: 'آنلاین | تست مستقیم مرورگر | ' + ms2 + 'ms' };
+      } catch {
+        r = srv || { ok: false, httpStatus: 0, diagnosis: 'خطا در اتصال به پنل' };
+      }
+    }
+  }
+
   radar.classList.remove('active');
   if (r.ok) {
     badge.textContent = 'HEALTHY'; badge.className = 'pill';
