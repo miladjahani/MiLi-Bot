@@ -1,0 +1,18 @@
+{
+  "name": "mili-bot",
+  "version": "1.0.0",
+  "description": "MiLi Serverless Telegram Bot & Android 17/18 Mini App on Cloudflare Workers — One-Click Worker & Pages Deployer with Atomic D1 & Anti-1101 Protection",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "test": "node test/verify.mjs",
+    "dev": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250204.0",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+if (!globalThis.crypto) {
+  globalThis.crypto = webcrypto;
+}
+
+// 1. Verify dist bundles exist & stay well under Cloudflare's 1 MB free limit
+for (const file of ['dist/worker.js', 'dist/_worker.js']) {
+  assert.ok(fs.existsSync(file), `Missing ${file}`);
+  const size = fs.statSync(file).size;
+  assert.ok(size > 5000 && size < 500_000, `${file} unexpected size: ${size}`);
+  console.log(`[PASS] ${file}: ${(size / 1024).toFixed(2)} KB`);
+}
+
+// 2. Verify ZERO trace of legacy branding anywhere
+function scanNoLegacy(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (['node_modules', '.git'].includes(entry.name)) continue;
+      scanNoLegacy(full);
+    } else if (/\.(ts|js|json|md|toml|yml|html)$/.test(entry.name)) {
+      const content = fs.readFileSync(full, 'utf8');
+      assert.ok(!/z[\-_]?e[\-_]?u[\-_]?s/i.test(content), `Forbidden legacy token found in ${full}`);
+    }
+  }
+}
+scanNoLegacy('.');
+console.log('[PASS] Brand purity check passed (zero legacy references)');
+
+// 3. Functional tests against compiled Worker bundle
+const mod = await import(pathToFileURL(path.resolve('dist/worker.js')).href);
+const worker = mod.default;
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };
+const env = { BOT_TOKEN: '123456789:TEST_TOKEN_FOR_LOCAL_VERIFICATION_ONLY' };
+
+// 3a. Health endpoint (memory fallback, no D1 bound -> zero Error 1101)
+const healthRes = await worker.fetch(new Request('https://bot.mili.dev/health'), env, ctx);
+assert.equal(healthRes.status, 200);
+const healthJson = await healthRes.json();
+assert.equal(healthJson.ok, true);
+assert.equal(healthJson.bot_configured, true);
+assert.equal(healthJson.regions, 21);
+console.log('[PASS] /health OK:', JSON.stringify(healthJson));
+
+// 3b. Mini App renders Android 17/18 RTL UI with Telegram WebApp SDK
+const appRes = await worker.fetch(new Request('https://bot.mili.dev/webapp'), env, ctx);
+assert.equal(appRes.status, 200);
+const appHtml = await appRes.text();
+assert.ok(appHtml.includes('telegram-web-app.js'), 'Missing Telegram WebApp SDK');
+assert.ok(appHtml.includes('MiLi Cloud Deployer'), 'Missing MiLi Mini App branding');
+assert.ok(appHtml.includes('Cloudflare Pages') && appHtml.includes('Cloudflare Workers'), 'Missing deploy targets');
+console.log('[PASS] /webapp renders Android 17/18 Material 3 Expressive Telegram Mini App');
+
+// 3c. ProxyIP API returns 21-country curated entries
+const proxyRes = await worker.fetch(new Request('https://bot.mili.dev/api/miniapp/proxies?country=DE'), env, ctx);
+assert.equal(proxyRes.status, 200);
+const proxyJson = await proxyRes.json();
+assert.equal(proxyJson.ok, true);
+assert.ok(proxyJson.count >= 15, 'Expected DE proxy list');
+console.log(`[PASS] /api/miniapp/proxies verified (${proxyJson.regions.length} regions, DE count: ${proxyJson.count})`);
+
+// 3d. Webhook rejects invalid secret with 403
+const badWh = await worker.fetch(
+  new Request('https://bot.mili.dev/webhook/wrong-secret', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ update_id: 1 })
+  }),
+  env,
+  ctx
+);
+assert.equal(badWh.status, 403);
+console.log('[PASS] Webhook HMAC secret guard rejects unauthorized requests (403)');
+
+// 3e. Root landing page returns 200
+const rootRes = await worker.fetch(new Request('https://bot.mili.dev/'), env, ctx);
+assert.equal(rootRes.status, 200);
+console.log('[PASS] Landing page `/` returns 200 OK');
+
+console.log('\nALL MILI-BOT TESTS PASSED.');

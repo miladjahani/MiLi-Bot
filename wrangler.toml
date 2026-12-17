@@ -1,0 +1,21 @@
+name = "mili-bot"
+main = "dist/worker.js"
+compatibility_date = "2025-02-01"
+workers_dev = true
+
+[placement]
+mode = "smart"
+
+[vars]
+PANEL_REPO_RAW = "https://raw.githubusercontent.com/miladjahani/MiLi-Panel/main/dist/worker.js"
+
+# Optional D1 binding (bot works 100% without it via stateless/memory fallback):
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "mili-bot-db"
+# database_id = "YOUR_D1_DATABASE_ID"
+
+# Required secret (set via Dashboard or `wrangler secret put BOT_TOKEN`):
+# BOT_TOKEN = "123456:ABC..."
+# Optional admin Telegram numeric ID:
+# ADMIN_ID = "123456789"
