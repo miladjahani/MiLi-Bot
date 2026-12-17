@@ -110,32 +110,35 @@ export async function ensureAndSeedD1Atomic(
     dbId = createRes.result.uuid;
   }
 
-  // Atomic schema statements (matching MiLi-Panel src/db.ts)
+  // Atomic schema statements (100% identical to MiLi-Panel src/db.ts)
   const schemaSql = [
     `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS users (
-      uuid TEXT PRIMARY KEY,
-      username TEXT NOT NULL,
-      protocol TEXT NOT NULL DEFAULT 'both',
-      trojan_password TEXT NOT NULL,
-      limit_bytes INTEGER NOT NULL DEFAULT 0,
-      used_bytes INTEGER NOT NULL DEFAULT 0,
-      expiry_ts INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      proxy_country TEXT NOT NULL DEFAULT 'AUTO',
-      custom_proxy_ip TEXT NOT NULL DEFAULT '',
-      note TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT UNIQUE NOT NULL,
+      uuid TEXT UNIQUE NOT NULL,
+      protocol TEXT DEFAULT 'both',
+      limit_gb REAL DEFAULT 50,
+      used_bytes INTEGER DEFAULT 0,
+      expiry_ts INTEGER DEFAULT 0,
+      is_active INTEGER DEFAULT 1,
+      proxy_country TEXT DEFAULT 'AUTO',
+      custom_proxy_ip TEXT DEFAULT '',
+      clean_ips TEXT DEFAULT '',
+      ports TEXT DEFAULT '443,8443,2053,2083',
+      fragment_enabled INTEGER DEFAULT 1,
+      ech_enabled INTEGER DEFAULT 0,
+      note TEXT DEFAULT '',
+      created_at INTEGER DEFAULT 0,
+      last_seen INTEGER DEFAULT 0
     )`,
     `CREATE TABLE IF NOT EXISTS proxy_pool (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      address TEXT NOT NULL,
-      port INTEGER NOT NULL DEFAULT 443,
-      country TEXT NOT NULL DEFAULT 'AUTO',
-      tag TEXT NOT NULL DEFAULT '',
-      is_healthy INTEGER NOT NULL DEFAULT 1,
-      latency_ms INTEGER NOT NULL DEFAULT 0,
-      UNIQUE(address, port)
+      address TEXT UNIQUE NOT NULL,
+      country TEXT NOT NULL,
+      latency_ms INTEGER DEFAULT 0,
+      is_healthy INTEGER DEFAULT 1,
+      updated_at INTEGER DEFAULT 0
     )`
   ].join('; ');
 
@@ -156,15 +159,15 @@ export async function ensureAndSeedD1Atomic(
     const CHUNK = 45;
     for (let i = 0; i < CURATED_PROXY_POOL.length; i += CHUNK) {
       const slice = CURATED_PROXY_POOL.slice(i, i + CHUNK);
+      const now = Date.now();
       const values = slice
         .map((p) => {
-          const addr = p.ip.replace(/'/g, '');
+          const addr = `${p.ip}:${p.port}`.replace(/'/g, '');
           const country = p.country.replace(/'/g, '');
-          const tag = p.tag.replace(/'/g, '');
-          return `('${addr}',${p.port},'${country}','${tag}',1,0)`;
+          return `('${addr}','${country}',0,1,${now})`;
         })
         .join(',');
-      const sql = `INSERT OR IGNORE INTO proxy_pool (address, port, country, tag, is_healthy, latency_ms) VALUES ${values};`;
+      const sql = `INSERT OR IGNORE INTO proxy_pool (address, country, latency_ms, is_healthy, updated_at) VALUES ${values};`;
       const chunkRes = await cfFetch(
         `/accounts/${accountId}/d1/database/${dbId}/query`,
         apiToken,
