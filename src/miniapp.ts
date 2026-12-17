@@ -2,429 +2,570 @@ import { CF_AUTO_TOKEN_BASE } from './cf-deployer';
 import { MILI_LOGO_DATA_URI } from './logo';
 
 /**
- * MiLiOS v2.0 — Single-Page (تک‌صفحه) SVG-First Telegram Mini App
- * 100% Free | Auto-Token Generator (unique random name) | Token-Only Deploy (Workers & Pages) | In-Place Panel Updater | 1101 Doctor
+ * MiLiOS v3.0 — Single-Page AMOLED Neon Telegram Mini App
+ * Zero Emojis | Bilingual FA/EN | Pulsing Neon Buttons | Physics Cursor & Touch Ripples | Synced Browser & Telegram Chrome
  */
 export function renderMiniAppHtml(): string {
-  return `<!DOCTYPE html>
+  return `<!doctype html>
 <html lang="fa" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000" id="themeMeta">
 <title>MiLiOS Cloud Deployer</title>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
-  --bg:#060c0b;--surface:#0c1715;--surface2:#11221f;--border:rgba(45,212,191,.18);
-  --text:#e6f4f0;--muted:#7fa098;--accent:#2dd4bf;--accent2:#818cf8;
-  --grad:linear-gradient(135deg,#2dd4bf,#818cf8);--danger:#f43f5e;--ok:#10b981;--warn:#f59e0b;
-  --r:20px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace
+  color-scheme:dark;
+  --bg:#000000;--bg2:#040c07;--surface:rgba(6,17,10,.90);--surface2:rgba(10,25,16,.94);
+  --border:rgba(0,255,102,.18);--border-hi:rgba(0,255,102,.46);
+  --text:#eef7f1;--text2:#b8cfc0;--muted:#789482;
+  --neon:#00ff66;--cyan:#38bdf8;--danger:#ff4d6d;--warn:#f59e0b;
+  --r:18px;--r-sm:12px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace
 }
 [data-theme="light"]{
-  --bg:#eef5f3;--surface:#ffffff;--surface2:#f3faf8;--border:rgba(15,118,110,.16);
-  --text:#0b1f1c;--muted:#52716a
+  color-scheme:light;
+  --bg:#f2f7f4;--bg2:#e5efe9;--surface:rgba(255,255,255,.94);--surface2:rgba(243,249,245,.98);
+  --border:rgba(5,150,105,.18);--border-hi:rgba(5,150,105,.46);
+  --text:#0a1f13;--text2:#2e4d3a;--muted:#587563;
+  --neon:#059669;--cyan:#0284c7
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{
-  font-family:'Vazirmatn',system-ui,sans-serif;background:var(--bg);color:var(--text);
-  min-height:100vh;padding:12px 12px 28px;overflow-x:hidden;position:relative
+html,body{
+  min-height:100%;background:var(--bg);color:var(--text);
+  font-family:'Vazirmatn',system-ui,sans-serif;font-size:13.5px;line-height:1.6;
+  overflow-x:hidden;scrollbar-color:rgba(0,255,102,.32) transparent;scrollbar-width:thin
 }
-#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.55}
-.wrap{position:relative;z-index:2;max-width:460px;margin:0 auto;display:grid;gap:12px}
+::selection{background:rgba(0,255,102,.28);color:#fff}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:rgba(0,255,102,.32);border-radius:99px}
 
-/* OS Window Frame */
-.win{
-  background:color-mix(in srgb,var(--surface) 88%,transparent);
-  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-  border:1px solid var(--border);border-radius:var(--r);overflow:hidden;
-  box-shadow:0 14px 36px rgba(0,0,0,.35)
+#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.75;transition:opacity .3s}
+html.gfx-off #bgCanvas,html.gfx-off .cursor-fx{display:none!important}
+
+.cursor-dot{
+  position:fixed;width:7px;height:7px;border-radius:50%;background:var(--neon);
+  box-shadow:0 0 12px var(--neon);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);opacity:0
 }
-.win-bar{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:11px 14px;border-bottom:1px solid var(--border);
-  background:rgba(45,212,191,.04)
+.cursor-ring{
+  position:fixed;width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(0,255,102,.45);
+  pointer-events:none;z-index:9998;transform:translate(-50%,-50%);opacity:0
 }
-.dots{display:flex;gap:6px}
-.dots i{width:9px;height:9px;border-radius:50%;display:block}
-.dots i:nth-child(1){background:#ff5f57}.dots i:nth-child(2){background:#febc2e}.dots i:nth-child(3){background:#28c840}
-.brand{display:flex;align-items:center;gap:9px}
-.brand img{width:30px;height:30px;border-radius:10px;border:1px solid var(--border);object-fit:cover}
-.brand b{font-size:14px;letter-spacing:.3px}
+@media(pointer:coarse){.cursor-dot,.cursor-ring{display:none!important}}
+.ripple{
+  position:fixed;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--neon);
+  pointer-events:none;z-index:9997;transform:translate(-50%,-50%) scale(.4);opacity:.9;
+  animation:rip .52s cubic-bezier(.16,1,.3,1) forwards
+}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(4.6);opacity:0}}
+
+.wrap{position:relative;z-index:2;max-width:480px;margin:0 auto;padding:12px 12px 32px;display:flex;flex-direction:column;gap:14px}
+
+/* Glass AMOLED Header — Zero Borders on Icon Buttons */
+.topbar{
+  position:sticky;top:8px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 14px;border-radius:var(--r);background:rgba(2,10,5,.86);
+  backdrop-filter:blur(18px);border:1px solid var(--border)
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.90)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:34px;height:34px;border-radius:10px;object-fit:cover;box-shadow:0 0 14px rgba(0,255,102,.28)}
+.brand-t{display:flex;flex-direction:column;line-height:1.2}
+.brand-t b{font-size:14.5px;font-weight:700}
+.brand-t span{font-size:11px;color:var(--neon);font-family:var(--mono)}
+.hdr-acts{display:flex;align-items:center;gap:2px}
+.hdr-ico{
+  width:34px;height:34px;border:none!important;background:transparent!important;box-shadow:none!important;
+  color:var(--text2);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;text-decoration:none;transition:color .18s,transform .18s,filter .18s
+}
+.hdr-ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
+.hdr-ico:hover{color:var(--neon);transform:translateY(-1px);filter:drop-shadow(0 0 8px rgba(0,255,102,.55))}
+.hdr-ico:active{transform:scale(.9)}
+.lang-txt{font-size:11px;font-weight:700;font-family:var(--mono);color:var(--neon)}
+
+/* Interactive Tilt Cards */
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:16px;display:flex;flex-direction:column;gap:12px;
+  backdrop-filter:blur(18px);transition:border-color .22s,transform .22s ease;
+  will-change:transform
+}
+.card:hover{border-color:var(--border-hi)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sec-title{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--text)}
+.sec-title svg{width:17px;height:17px;stroke:var(--neon);fill:none;stroke-width:1.8}
 .badge{
-  font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;
-  background:rgba(16,185,129,.14);color:#34d399;border:1px solid rgba(16,185,129,.3)
+  padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;font-family:var(--mono);
+  background:rgba(0,255,102,.12);border:1px solid rgba(0,255,102,.32);color:var(--neon)
 }
-.top-acts{display:flex;gap:6px}
-.ico-btn{
-  width:34px;height:34px;border-radius:50%;border:1px solid var(--border);
-  background:var(--surface2);color:var(--text);display:grid;place-items:center;cursor:pointer
+
+@keyframes neonPulse{
+  0%,100%{box-shadow:0 0 10px rgba(0,255,102,.34),inset 0 0 0 1px rgba(0,255,102,.55)}
+  50%{box-shadow:0 0 22px rgba(0,255,102,.72),inset 0 0 0 1px rgba(0,255,102,.92)}
 }
-.ico-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-
-.body{padding:14px;display:grid;gap:12px}
-.step-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.step-title{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--accent)}
-.step-title svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
-
-/* Auto-Token Hero Button */
-.btn-token{
-  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
-  padding:13px 14px;border-radius:14px;border:1px solid rgba(45,212,191,.4);
-  background:linear-gradient(135deg,rgba(45,212,191,.16),rgba(129,140,248,.16));
-  color:var(--text);font-family:inherit;font-size:13px;font-weight:700;
-  text-decoration:none;cursor:pointer;transition:.2s
+@keyframes cyanPulse{
+  0%,100%{box-shadow:0 0 10px rgba(56,189,248,.32),inset 0 0 0 1px rgba(56,189,248,.55)}
+  50%{box-shadow:0 0 22px rgba(56,189,248,.70),inset 0 0 0 1px rgba(56,189,248,.92)}
 }
-.btn-token:active{transform:scale(.98)}
-.btn-token svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:2}
 
-.inp-wrap{position:relative;display:flex;gap:6px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  height:42px;padding:0 14px;border-radius:var(--r-sm);
+  border:1px solid var(--border);background:var(--surface2);color:var(--text);
+  font-family:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;
+  transition:transform .16s,border-color .18s,background .18s
+}
+.btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;flex-shrink:0}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.55;pointer-events:none}
+.btn-prim{
+  background:linear-gradient(135deg,rgba(0,255,102,.22),rgba(16,185,129,.18));
+  border-color:rgba(0,255,102,.65);color:var(--text);animation:neonPulse 2.4s ease-in-out infinite
+}
+[data-theme="light"] .btn-prim{background:#059669;color:#fff;border-color:#059669}
+.btn-cyan{
+  background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(2,132,199,.18));
+  border-color:rgba(56,189,248,.65);color:var(--text);animation:cyanPulse 2.4s ease-in-out infinite
+}
+.btn-sm{height:36px;font-size:12px;width:auto;padding:0 12px}
+
+.row{display:flex;gap:8px;align-items:center}
 input,select{
-  width:100%;padding:11px 13px;border-radius:13px;border:1px solid var(--border);
-  background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px;outline:none
+  width:100%;height:42px;padding:0 12px;border-radius:var(--r-sm);
+  border:1px solid var(--border);background:var(--bg2);color:var(--text);
+  font-family:var(--mono);font-size:12.5px;outline:none;transition:border-color .18s,box-shadow .18s
 }
-input:focus,select:focus{border-color:var(--accent)}
-select{font-family:'Vazirmatn',sans-serif}
+select{font-family:'Vazirmatn',system-ui,sans-serif}
+input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,255,102,.14)}
 
-/* Segmented Target Switch */
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px;border-radius:14px;background:var(--surface2);border:1px solid var(--border)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px;border-radius:14px;background:var(--bg2);border:1px solid var(--border)}
 .seg button{
-  display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;border-radius:11px;
-  border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer
+  height:36px;border:none;border-radius:10px;background:transparent;color:var(--muted);
+  font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:.2s
 }
-.seg button.active{background:var(--grad);color:#041210;box-shadow:0 4px 14px rgba(45,212,191,.3)}
-.seg button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.seg button.on{background:rgba(0,255,102,.18);color:var(--neon);box-shadow:inset 0 0 0 1px rgba(0,255,102,.45)}
 
-/* Toggle Pills */
-.pills{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-.pill{
-  display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 6px;border-radius:11px;
-  border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill-t{
+  padding:6px 11px;border-radius:99px;border:1px solid var(--border);background:var(--bg2);
+  color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.18s
 }
-.pill.on{border-color:var(--accent);color:var(--accent);background:rgba(45,212,191,.1)}
-.pill svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.pill-t.on{border-color:var(--neon);color:var(--neon);background:rgba(0,255,102,.12)}
 
-/* Primary & Secondary Action Buttons */
-.btn-main{
-  width:100%;padding:13px;border-radius:14px;border:none;background:var(--grad);
-  color:#041210;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  box-shadow:0 8px 22px rgba(45,212,191,.28)
+.acc-box{
+  display:none;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 12px;border-radius:var(--r-sm);background:rgba(0,255,102,.08);
+  border:1px solid rgba(0,255,102,.32);font-size:12px
 }
-.btn-main:disabled{opacity:.5;cursor:not-allowed}
-.btn-main svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}
+.acc-box.show{display:flex}
 
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.btn-sec{
-  padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);
-  color:var(--text);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;gap:6px
-}
-.btn-sec svg{width:15px;height:15px;stroke:var(--accent);fill:none;stroke-width:2}
-
-/* Live Log & Result Card */
 .log{
-  display:none;background:var(--surface2);border:1px solid var(--border);border-radius:13px;
-  padding:11px;font-size:12px;line-height:1.7
+  display:none;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-sm);
+  background:var(--bg2);border:1px solid var(--border);font-size:12px;font-family:var(--mono);direction:ltr;text-align:left
 }
-.log.show{display:block}
-.st-ok{color:var(--ok)}.st-warn{color:var(--warn)}.st-fail{color:var(--danger)}
+.log.show{display:flex}
+.st-ok{color:var(--neon)}.st-warn{color:var(--warn)}.st-fail{color:var(--danger)}
 .res-link{
-  display:block;margin-top:8px;padding:10px 12px;border-radius:11px;background:rgba(16,185,129,.12);
-  border:1px solid rgba(16,185,129,.35);color:#34d399;text-decoration:none;font-weight:700;
-  font-family:var(--mono);font-size:12px;word-break:break-all;text-align:center
+  display:block;margin-top:8px;padding:10px 12px;border-radius:10px;text-align:center;
+  background:rgba(0,255,102,.14);border:1px solid var(--neon);color:var(--text);
+  text-decoration:none;font-family:'Vazirmatn',sans-serif;font-weight:700;word-break:break-all
 }
-.hint{font-size:11px;color:var(--muted);text-align:center}
-.acc-pill{
-  display:none;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:11px;
-  background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);font-size:11px;color:#34d399
+
+/* Fluid Liquid-Morph Modal */
+.modal-bg{
+  position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;
+  background:rgba(0,0,0,.76);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .25s
 }
-.acc-pill.show{display:flex}
-.divider{height:1px;background:var(--border);margin:2px 0}
+.modal-bg.open{opacity:1;pointer-events:auto}
+.modal-card{
+  width:min(440px,100%);background:#000000;border:1px solid var(--border-hi);border-radius:22px;
+  padding:18px;display:flex;flex-direction:column;gap:12px;
+  transform:translate(var(--ox,0px),var(--oy,0px)) scale(.18);opacity:0;
+  transition:transform .42s cubic-bezier(.22,1.24,.36,1),opacity .26s
+}
+.modal-bg.open .modal-card{transform:translate(0,0) scale(1);opacity:1}
+
+.toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(18px);z-index:200;
+  padding:9px 16px;border-radius:99px;background:#031209;border:1px solid var(--neon);color:#eef7f1;
+  font-size:12px;font-weight:600;opacity:0;pointer-events:none;transition:.24s
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Material 3 Expressive (M3E) Tokens, Shape Morphing & Connected Segments */
+:root{
+  --shape-sm:8px;--shape-md:12px;--shape-xl:26px;--shape-full:999px;
+  --m3e-spring-fast:340ms cubic-bezier(.34,1.56,.64,1);
+  --m3e-spring:430ms cubic-bezier(.34,1.4,.64,1);
+}
+.topbar,.card,.modal-card{border-radius:var(--shape-xl)}
+.btn{
+  border-radius:var(--shape-full);
+  transition:transform var(--m3e-spring-fast),border-radius var(--m3e-spring-fast),border-color .16s,background .16s,box-shadow .16s
+}
+.btn:active{transform:scale(.96);border-radius:var(--shape-md)}
+.seg{gap:3px;border-radius:var(--shape-full)}
+.seg button{
+  border-radius:var(--shape-sm);
+  transition:border-radius var(--m3e-spring-fast),background .18s,color .18s,transform var(--m3e-spring-fast)
+}
+.seg button:first-child{border-start-start-radius:var(--shape-full);border-end-start-radius:var(--shape-full)}
+.seg button:last-child{border-start-end-radius:var(--shape-full);border-end-end-radius:var(--shape-full)}
+.seg button.on{border-radius:var(--shape-full)}
+.seg button:active{border-radius:var(--shape-md);transform:scale(.96)}
+.pill-t{border-radius:var(--shape-md);transition:border-radius var(--m3e-spring-fast),border-color .16s,background .16s,color .16s,transform var(--m3e-spring-fast)}
+.pill-t.on{border-radius:var(--shape-full)}
+.pill-t:active{border-radius:var(--shape-sm);transform:scale(.95)}
+.modal-card{transition:transform var(--m3e-spring),opacity .24s cubic-bezier(.2,0,0,1)}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#bgCanvas{display:none!important}}
+
 </style>
 </head>
 <body>
 <canvas id="bgCanvas"></canvas>
+<div class="cursor-dot cursor-fx" id="cursorDot"></div>
+<div class="cursor-ring cursor-fx" id="cursorRing"></div>
 
 <div class="wrap">
-  <!-- Single-Page MiLiOS Window -->
-  <div class="win">
-    <div class="win-bar">
-      <div class="brand">
-        <img src="${MILI_LOGO_DATA_URI}" alt="MiLi">
-        <div>
-          <b>MiLiOS Deployer</b>
-          <div style="font-size:10px;color:var(--muted)">Workers &amp; Pages • 100% Free</div>
-        </div>
-      </div>
-      <div class="top-acts">
-        <span class="badge">FREE</span>
-        <button class="ico-btn" id="btnBg" title="پس‌زمینه متحرک"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/></svg></button>
-        <button class="ico-btn" id="btnTheme" title="تم روشن/تاریک"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/></svg></button>
+  <header class="topbar">
+    <div class="brand">
+      <img src="${MILI_LOGO_DATA_URI}" alt="MiLi">
+      <div class="brand-t">
+        <b>MiLiOS Deployer</b>
+        <span>v3.0 · 100% FREE</span>
       </div>
     </div>
-
-    <div class="body">
-      <!-- 1. Auto-Token Generator -->
-      <div class="step-row">
-        <span class="step-title">
-          <svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-          ۱. توکن کلودفلر (فقط همین توکن!)
-        </span>
-        <span class="hint" id="randTag"></span>
-      </div>
-
-      <a class="btn-token" id="autoTokenLink" href="#" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.9 4.9l2.8 2.8m8.6 8.6l2.8 2.8M2 12h4m12 0h4"/></svg>
-        ساخت خودکار توکن کلودفلر (با نام رندوم)
+    <div class="hdr-acts">
+      <button class="hdr-ico lang-txt" type="button" id="langBtn" onclick="toggleLang()">EN</button>
+      <a class="hdr-ico" href="https://t.me/miliconfig" target="_blank" rel="noopener" title="@miliconfig">
+        <svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </a>
-
-      <div class="inp-wrap">
-        <input id="cfToken" type="password" dir="ltr" placeholder="Cloudflare API Token (cfat_... / User Token)" autocomplete="off">
-        <button class="ico-btn" id="btnVerify" title="بررسی توکن" style="width:42px;height:42px;border-radius:12px">
-          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
-      </div>
-      <div class="acc-pill" id="accPill">
-        <span id="accName">اکانت تأیید شد</span>
-        <span id="accSub" style="font-family:var(--mono)"></span>
-      </div>
-
-      <!-- 2. Target & Options -->
-      <div class="seg">
-        <button id="tWorker" class="active" type="button">
-          <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          Cloudflare Workers
-        </button>
-        <button id="tPages" type="button">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/></svg>
-          Cloudflare Pages
-        </button>
-      </div>
-
-      <div class="pills">
-        <button class="pill on" id="pD1" type="button"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></svg>D1 اتمیک</button>
-        <button class="pill on" id="pProxy" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></svg>ProxyIP</button>
-        <button class="pill on" id="pSmart" type="button"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>ضد ۱۱۰۱</button>
-      </div>
-
-      <button class="btn-main" id="btnDeploy" type="button">
-        <svg viewBox="0 0 24 24"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
-        استقرار آنی پنل جدید MiLiOS
+      <button class="hdr-ico" type="button" onclick="toggleGfx()" title="Motion FX">
+        <svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M3 12h18"/><path d="M5.6 5.6l12.8 12.8"/><path d="M18.4 5.6L5.6 18.4"/></svg>
       </button>
-
-      <div class="log" id="deployLog"></div>
-
-      <div class="divider"></div>
-
-      <!-- 3. Update Existing Panel (Same Page) -->
-      <div class="step-row">
-        <span class="step-title">
-          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
-          ۲. آپدیت پنل موجود (حفظ D1 و کاربران)
-        </span>
-      </div>
-
-      <div class="row2">
-        <select id="projSelect"><option value="">ابتدا لیست پنل‌ها را بگیرید</option></select>
-        <button class="btn-sec" id="btnLoadProjs" type="button">
-          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
-          دریافت پنل‌ها
-        </button>
-      </div>
-
-      <div class="row2">
-        <button class="btn-sec" id="btnUpdate" type="button">
-          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          آپدیت پنل انتخابی
-        </button>
-        <button class="btn-sec" id="btnDoctor" type="button">
-          <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          تست سلامت ۱۱۰۱
-        </button>
-      </div>
-
-      <div class="log" id="updateLog"></div>
+      <button class="hdr-ico" type="button" onclick="toggleTheme()" title="Theme">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+      </button>
+      <button class="hdr-ico" type="button" onclick="openGuide(event)" title="Guide">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
+      </button>
     </div>
+  </header>
+
+  <!-- STEP 1: AUTO-TOKEN & VERIFY -->
+  <section class="card tilt">
+    <div class="sec-head">
+      <div class="sec-title">
+        <svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        <span data-i18n="s1_title">۱. ساخت خودکار توکن کلودفلر</span>
+      </div>
+      <span class="badge">7 PERMS</span>
+    </div>
+    <a class="btn btn-cyan" id="btnAutoToken" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
+      <span data-i18n="s1_btn">ساخت خودکار توکن کم‌دسترسی کلودفلر</span>
+    </a>
+    <div class="row">
+      <input type="password" id="cfToken" placeholder="Cloudflare API Token..." autocomplete="off">
+      <button class="btn btn-sm btn-prim" type="button" id="btnVerify" data-i18n="verify">تأیید</button>
+    </div>
+    <div class="acc-box" id="accPill">
+      <b id="accName">—</b>
+      <span id="accSub" style="font-family:var(--mono);color:var(--neon)">—</span>
+    </div>
+  </section>
+
+  <!-- STEP 2: TOKEN-ONLY DEPLOY -->
+  <section class="card tilt">
+    <div class="sec-head">
+      <div class="sec-title">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg>
+        <span data-i18n="s2_title">۲. استقرار تک‌کلیکه پنل MiLiOS</span>
+      </div>
+      <span class="badge">TOKEN ONLY</span>
+    </div>
+    <div class="seg">
+      <button type="button" id="tWorker" class="on">Cloudflare Workers</button>
+      <button type="button" id="tPages">Cloudflare Pages</button>
+    </div>
+    <div class="pills">
+      <button type="button" class="pill-t on" id="pD1">D1 Database</button>
+      <button type="button" class="pill-t on" id="pProxy">ProxyIP Pool</button>
+      <button type="button" class="pill-t on" id="pSmart">Smart Placement</button>
+    </div>
+    <button class="btn btn-prim" type="button" id="btnDeploy">
+      <svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+      <span data-i18n="s2_btn">استقرار خودکار پنل MiLiOS v4.0</span>
+    </button>
+    <div class="log" id="deployLog"></div>
+  </section>
+
+  <!-- STEP 3: IN-PLACE PANEL UPDATER & DOCTOR -->
+  <section class="card tilt">
+    <div class="sec-head">
+      <div class="sec-title">
+        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        <span data-i18n="s3_title">۳. آپدیت پنل و تست سلامت</span>
+      </div>
+      <button class="btn btn-sm" type="button" id="btnLoadProjs" data-i18n="load_list">لیست پروژه‌ها</button>
+    </div>
+    <select id="projSelect"><option value="">—</option></select>
+    <div class="row">
+      <button class="btn btn-prim" type="button" id="btnUpdate" data-i18n="s3_upd">آپدیت هسته پنل</button>
+      <button class="btn" type="button" id="btnDoctor" data-i18n="s3_doc">تست سلامت ۱۱۰۱</button>
+    </div>
+    <div class="log" id="updateLog"></div>
+  </section>
+</div>
+
+<!-- FLUID LIQUID GUIDE MODAL -->
+<div class="modal-bg" id="guideModal" onclick="if(event.target.id==='guideModal')closeGuide()">
+  <div class="modal-card">
+    <div class="sec-head">
+      <div class="sec-title">
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
+        <span data-i18n="g_title">راهنمای سریع MiLiOS</span>
+      </div>
+      <button class="hdr-ico" type="button" onclick="closeGuide()">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p style="font-size:12.5px;color:var(--text2)" data-i18n="g_body">۱. روی دکمه ساخت خودکار توکن بزنید و در صفحه کلودفلر Continue to summary و Create Token را بزنید. ۲. توکن را اینجا وارد و تأیید کنید. ۳. بدون نیاز به Account ID، پنل خود را با یک کلیک مستقر یا آپدیت کنید.</p>
+    <a class="btn btn-cyan" href="https://t.me/miliconfig" target="_blank" rel="noopener">@miliconfig</a>
   </div>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
-
-const TOKEN_BASE = ${JSON.stringify(CF_AUTO_TOKEN_BASE)};
-function genTokenUrl() {
-  const p = ['edge','cloud','node','mili','core','mesh','sync'][Math.floor(Math.random()*7)];
-  const r = Math.random().toString(36).slice(2,8);
-  const name = p + '-' + r;
-  document.getElementById('randTag').textContent = name;
-  document.getElementById('autoTokenLink').href = TOKEN_BASE + encodeURIComponent(name);
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); } catch {}
 }
-genTokenUrl();
-document.getElementById('autoTokenLink').addEventListener('click', () => setTimeout(genTokenUrl, 600));
+function haptic(){ try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch {} }
 
-let target = 'worker', optD1 = true, optProxy = true, optSmart = true, bgOn = true;
-const headers = () => ({ 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg?.initData || '' });
+const CF_BASE = ${JSON.stringify(CF_AUTO_TOKEN_BASE)};
+document.getElementById('btnAutoToken').href = CF_BASE + '&name=' + encodeURIComponent('MiLiOS-' + Math.random().toString(36).slice(2, 7).toUpperCase());
 
-// Theme & Animated Orbital Canvas
-document.getElementById('btnTheme').onclick = () => {
-  const cur = document.documentElement.getAttribute('data-theme');
-  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+const I18N = {
+  fa: {
+    s1_title:'۱. ساخت خودکار توکن کلودفلر', s1_btn:'ساخت خودکار توکن کم‌دسترسی کلودفلر', verify:'تأیید',
+    s2_title:'۲. استقرار تک‌کلیکه پنل MiLiOS', s2_btn:'استقرار خودکار پنل MiLiOS v4.0',
+    s3_title:'۳. آپدیت پنل و تست سلامت', load_list:'لیست پروژه‌ها', s3_upd:'آپدیت هسته پنل', s3_doc:'تست سلامت ۱۱۰۱',
+    g_title:'راهنمای سریع MiLiOS',
+    g_body:'۱. روی دکمه ساخت خودکار توکن بزنید و در کلودفلر Create Token را بزنید. ۲. توکن را اینجا وارد و تأیید کنید. ۳. بدون نیاز به Account ID پنل خود را مستقر یا آپدیت کنید.'
+  },
+  en: {
+    s1_title:'1. Auto-Generate Cloudflare Token', s1_btn:'Generate Minimal-Scope CF Token', verify:'Verify',
+    s2_title:'2. One-Click MiLiOS Deploy', s2_btn:'Deploy MiLiOS v4.0 Panel',
+    s3_title:'3. Panel Updater & Health Doctor', load_list:'Load Projects', s3_upd:'Update Panel Core', s3_doc:'Run 1101 Doctor',
+    g_title:'MiLiOS Quick Guide',
+    g_body:'1. Tap Generate Token and click Create Token in Cloudflare. 2. Paste and verify your token here. 3. Deploy or update your panel in one tap with zero manual Account ID.'
+  }
 };
-document.getElementById('btnBg').onclick = () => {
-  bgOn = !bgOn;
-  document.getElementById('bgCanvas').style.display = bgOn ? 'block' : 'none';
-};
+let LANG = localStorage.getItem('mili_mini_lang') || 'fa';
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'fa' ? 'rtl' : 'ltr';
+  document.getElementById('langBtn').textContent = LANG === 'fa' ? 'EN' : 'FA';
+  document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (I18N[LANG][k]) el.textContent = I18N[LANG][k]; });
+}
+function toggleLang(){ haptic(); LANG = LANG === 'fa' ? 'en' : 'fa'; localStorage.setItem('mili_mini_lang', LANG); applyLang(); }
+applyLang();
 
-// Target & Pills
-const setTarget = (t) => {
-  target = t;
-  document.getElementById('tWorker').classList.toggle('active', t === 'worker');
-  document.getElementById('tPages').classList.toggle('active', t === 'pages');
-};
-document.getElementById('tWorker').onclick = () => setTarget('worker');
-document.getElementById('tPages').onclick = () => setTarget('pages');
+function toast(m){
+  const el = document.getElementById('toast'); el.textContent = m; el.classList.add('show');
+  clearTimeout(window.__t); window.__t = setTimeout(() => el.classList.remove('show'), 2300);
+}
+function toggleTheme(){
+  haptic();
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  const bg = next === 'dark' ? '#000000' : '#f2f7f4';
+  document.getElementById('themeMeta').setAttribute('content', bg);
+  try { tg && tg.setHeaderColor(bg); tg && tg.setBackgroundColor(bg); } catch {}
+}
+function toggleGfx(){ haptic(); document.documentElement.classList.toggle('gfx-off'); }
 
-const bindPill = (id, get, set) => {
-  const el = document.getElementById(id);
-  el.onclick = () => { const v = !get(); set(v); el.classList.toggle('on', v); };
-};
-bindPill('pD1', () => optD1, (v) => optD1 = v);
-bindPill('pProxy', () => optProxy, (v) => optProxy = v);
-bindPill('pSmart', () => optSmart, (v) => optSmart = v);
+function openGuide(ev){
+  haptic();
+  const bg = document.getElementById('guideModal');
+  const card = bg.querySelector('.modal-card');
+  if (ev && ev.currentTarget) {
+    const r = ev.currentTarget.getBoundingClientRect();
+    card.style.setProperty('--ox', Math.round(r.left + r.width/2 - innerWidth/2) + 'px');
+    card.style.setProperty('--oy', Math.round(r.top + r.height/2 - innerHeight/2) + 'px');
+  }
+  requestAnimationFrame(() => bg.classList.add('open'));
+}
+function closeGuide(){ document.getElementById('guideModal').classList.remove('open'); }
 
-// Persist token locally in sessionStorage for convenience
+const headers = () => ({ 'Content-Type': 'application/json', 'X-Telegram-Init-Data': (tg && tg.initData) || '' });
+let target = 'worker', optD1 = true, optProxy = true, optSmart = true;
+document.getElementById('tWorker').onclick = () => { haptic(); target = 'worker'; document.getElementById('tWorker').classList.add('on'); document.getElementById('tPages').classList.remove('on'); };
+document.getElementById('tPages').onclick = () => { haptic(); target = 'pages'; document.getElementById('tPages').classList.add('on'); document.getElementById('tWorker').classList.remove('on'); };
+function bindPill(id, get, set){ const el = document.getElementById(id); el.onclick = () => { haptic(); set(!get()); el.classList.toggle('on', get()); }; }
+bindPill('pD1', () => optD1, v => optD1 = v);
+bindPill('pProxy', () => optProxy, v => optProxy = v);
+bindPill('pSmart', () => optSmart, v => optSmart = v);
+
 const tokenInput = document.getElementById('cfToken');
 tokenInput.value = sessionStorage.getItem('mili_cf_token') || '';
 tokenInput.addEventListener('input', () => sessionStorage.setItem('mili_cf_token', tokenInput.value.trim()));
 
-async function verifyToken() {
+async function verifyToken(){
+  haptic();
   const cfApiToken = tokenInput.value.trim();
-  if (!cfApiToken) return alert('ابتدا توکن کلودفلر را وارد کنید.');
+  if (!cfApiToken) return toast(LANG === 'fa' ? 'ابتدا توکن را وارد کنید' : 'Enter token first');
   const res = await fetch('/api/miniapp/verify-cf', { method: 'POST', headers: headers(), body: JSON.stringify({ cfApiToken }) });
   const j = await res.json();
   const pill = document.getElementById('accPill');
   if (j.ok) {
-    document.getElementById('accName').textContent = '✓ ' + (j.accountName || 'تأیید شد');
-    document.getElementById('accSub').textContent = j.subdomain ? j.subdomain + '.workers.dev' : j.accountId.slice(0,8);
+    document.getElementById('accName').textContent = j.accountName || 'Verified';
+    document.getElementById('accSub').textContent = j.subdomain ? j.subdomain + '.workers.dev' : (j.accountId || '').slice(0, 8);
     pill.classList.add('show');
     loadProjects(true);
+    toast(LANG === 'fa' ? 'توکن تأیید شد' : 'Token verified');
   } else {
     pill.classList.remove('show');
-    alert(j.error || 'توکن نامعتبر است');
+    toast(j.error || 'Invalid token');
   }
 }
 document.getElementById('btnVerify').onclick = verifyToken;
 
-async function loadProjects(silent) {
+async function loadProjects(silent){
   const cfApiToken = tokenInput.value.trim();
-  if (!cfApiToken) { if (!silent) alert('ابتدا توکن کلودفلر را وارد کنید.'); return; }
+  if (!cfApiToken) { if (!silent) toast('Enter token first'); return; }
   const sel = document.getElementById('projSelect');
-  sel.innerHTML = '<option value="">در حال دریافت...</option>';
+  sel.innerHTML = '<option value="">Loading...</option>';
   const res = await fetch('/api/miniapp/list-cf', { method: 'POST', headers: headers(), body: JSON.stringify({ cfApiToken }) });
   const j = await res.json();
-  if (!j.ok) {
-    sel.innerHTML = '<option value="">خطا در دریافت لیست</option>';
-    if (!silent) alert(j.error || 'خطا');
-    return;
-  }
+  if (!j.ok) { sel.innerHTML = '<option value="">Error</option>'; return; }
   const all = [...(j.workers || []), ...(j.pages || [])];
-  if (!all.length) {
-    sel.innerHTML = '<option value="">پروژه‌ای یافت نشد</option>';
-    return;
-  }
-  sel.innerHTML = all.map(p => '<option value="' + p.target + '|' + p.name + '|' + p.url + '">' + (p.target === 'pages' ? '[Pages] ' : '[Worker] ') + p.name + '</option>').join('');
+  sel.innerHTML = all.length
+    ? all.map(p => '<option value="' + p.target + '|' + p.name + '|' + p.url + '">[' + p.target.toUpperCase() + '] ' + p.name + '</option>').join('')
+    : '<option value="">No projects found</option>';
 }
-document.getElementById('btnLoadProjs').onclick = () => loadProjects(false);
+document.getElementById('btnLoadProjs').onclick = () => { haptic(); loadProjects(false); };
 
 document.getElementById('btnDeploy').onclick = async () => {
+  haptic();
   const cfApiToken = tokenInput.value.trim();
-  if (!cfApiToken) return alert('لطفاً توکن کلودفلر را وارد کنید یا از دکمه ساخت خودکار بسازید.');
+  if (!cfApiToken) return toast('Enter Cloudflare API token');
   const btn = document.getElementById('btnDeploy');
   const log = document.getElementById('deployLog');
-  btn.disabled = true;
-  log.className = 'log show';
-  log.innerHTML = 'در حال شناسایی اکانت، ساخت D1 اتمیک و استقرار پنل MiLiOS...';
+  btn.disabled = true; log.className = 'log show';
+  log.innerHTML = 'Deploying MiLiOS v4.0 to Cloudflare Edge...';
   try {
     const res = await fetch('/api/miniapp/deploy', {
-      method: 'POST',
-      headers: headers(),
+      method: 'POST', headers: headers(),
       body: JSON.stringify({ cfApiToken, target, enableD1: optD1, seedProxyIps: optProxy, smartPlacement: optSmart })
     });
     const j = await res.json();
-    const lines = (j.steps || []).map(s => '<div class="st-' + s.status + '">' + (s.status==='ok'?'✓ ':s.status==='warn'?'! ':'× ') + s.step + ': ' + s.detail + '</div>').join('');
+    const lines = (j.steps || []).map(s => '<div class="st-' + s.status + '">[' + s.status.toUpperCase() + '] ' + s.step + ': ' + s.detail + '</div>').join('');
     if (j.ok) {
-      log.innerHTML = lines + '<a class="res-link" href="' + j.panelUrl + '" target="_blank">ورود به پنل MiLiOS ↗<br>' + j.panelUrl + '</a>';
+      log.innerHTML = lines + '<a class="res-link" href="' + j.panelUrl + '" target="_blank">Open MiLiOS Panel<br>' + j.panelUrl + '</a>';
       loadProjects(true);
     } else {
-      log.innerHTML = lines + '<div class="st-fail">خطا: ' + (j.error || 'ناموفق') + '</div>';
+      log.innerHTML = lines + '<div class="st-fail">Error: ' + (j.error || 'Failed') + '</div>';
     }
-  } catch (e) {
-    log.innerHTML = '<div class="st-fail">خطای ارتباط با سرور</div>';
-  } finally {
-    btn.disabled = false;
-  }
+  } catch { log.innerHTML = '<div class="st-fail">Network error</div>'; }
+  finally { btn.disabled = false; }
 };
 
 document.getElementById('btnUpdate').onclick = async () => {
+  haptic();
   const cfApiToken = tokenInput.value.trim();
   const val = document.getElementById('projSelect').value;
-  if (!cfApiToken || !val) return alert('توکن را وارد کرده و یک پروژه از لیست انتخاب کنید.');
+  if (!cfApiToken || !val) return toast('Select a project first');
   const [t, name] = val.split('|');
   const log = document.getElementById('updateLog');
-  log.className = 'log show';
-  log.innerHTML = 'در حال آپدیت ' + name + ' به آخرین نسخه MiLiOS...';
+  log.className = 'log show'; log.innerHTML = 'Updating ' + name + '...';
   const res = await fetch('/api/miniapp/update', {
-    method: 'POST',
-    headers: headers(),
+    method: 'POST', headers: headers(),
     body: JSON.stringify({ cfApiToken, target: t, projectName: name })
   });
   const j = await res.json();
-  const lines = (j.steps || []).map(s => '<div class="st-' + s.status + '">' + (s.status==='ok'?'✓ ':'× ') + s.step + ': ' + s.detail + '</div>').join('');
+  const lines = (j.steps || []).map(s => '<div class="st-' + s.status + '">[' + s.status.toUpperCase() + '] ' + s.step + ': ' + s.detail + '</div>').join('');
   log.innerHTML = j.ok
-    ? lines + '<div class="st-ok" style="margin-top:6px;font-weight:700">✓ آپدیت انجام شد (' + j.sizeKb + ' KB)</div>'
-    : lines + '<div class="st-fail">خطا: ' + (j.error || 'ناموفق') + '</div>';
+    ? lines + '<div class="st-ok" style="margin-top:4px;font-weight:700">Updated (' + j.sizeKb + ' KB)</div>'
+    : lines + '<div class="st-fail">Error: ' + (j.error || 'Failed') + '</div>';
 };
 
 document.getElementById('btnDoctor').onclick = async () => {
+  haptic();
   const val = document.getElementById('projSelect').value;
-  const defaultUrl = val ? val.split('|')[2] : '';
-  const url = defaultUrl || prompt('آدرس پنل MiLi را وارد کنید:');
+  const url = (val && val.split('|')[2]) || prompt('Panel URL:');
   if (!url) return;
   const log = document.getElementById('updateLog');
-  log.className = 'log show';
-  log.innerHTML = 'در حال تست سلامت ۱۱۰۱...';
+  log.className = 'log show'; log.innerHTML = 'Running 1101 health check...';
   const res = await fetch('/api/miniapp/doctor', { method: 'POST', headers: headers(), body: JSON.stringify({ url }) });
   const j = await res.json();
-  log.innerHTML = '<div class="' + (j.ok ? 'st-ok' : 'st-fail') + '">' + (j.ok ? '✓ ' : '× ') + j.diagnosis + '</div>';
+  log.innerHTML = '<div class="' + (j.ok ? 'st-ok' : 'st-fail') + '">' + j.diagnosis + '</div>';
 };
 
-// Lightweight Orbital Canvas Animation
+/* Neon Wave Canvas + Physics Cursor + Touch Ripple + Subtle 3D Card Tilt */
 (function(){
   const c = document.getElementById('bgCanvas'), ctx = c.getContext('2d');
-  let w, h, t = 0;
+  let w = 0, h = 0, t = 0;
   function resize(){ w = c.width = innerWidth; h = c.height = innerHeight; }
   resize(); addEventListener('resize', resize);
-  const pts = Array.from({length: 26}, () => ({ r: 60 + Math.random()*220, a: Math.random()*6.28, s: (Math.random()-.5)*.005, z: 1 + Math.random()*1.8 }));
+  const pts = Array.from({length: 22}, () => ({ x: Math.random(), y: Math.random(), vx: (Math.random()-.5)*.0006, vy: (Math.random()-.5)*.0006 }));
   function draw(){
-    if (bgOn) {
-      ctx.clearRect(0,0,w,h); t += .004;
-      const cx = w/2, cy = h*.35;
-      ctx.strokeStyle = 'rgba(45,212,191,0.08)';
-      [90,165,240].forEach(r => { ctx.beginPath(); ctx.ellipse(cx,cy,r,r*.45,t*.2,0,Math.PI*2); ctx.stroke(); });
+    if (!document.documentElement.classList.contains('gfx-off')) {
+      ctx.clearRect(0, 0, w, h); t += 0.015;
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      ctx.strokeStyle = isLight ? 'rgba(5,150,105,0.14)' : 'rgba(0,255,102,0.15)';
+      ctx.lineWidth = 1;
+      for (let r = 0; r < 7; r++) {
+        ctx.beginPath();
+        const by = h * 0.22 + (r / 7) * h * 0.72;
+        for (let x = 0; x <= w; x += 26) {
+          const y = by + Math.sin(x * 0.01 + t + r * 0.7) * 16;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = isLight ? 'rgba(2,132,199,0.35)' : 'rgba(56,189,248,0.45)';
       pts.forEach(p => {
-        p.a += p.s;
-        const x = cx + Math.cos(p.a)*p.r, y = cy + Math.sin(p.a)*p.r*.45;
-        ctx.fillStyle = 'rgba(129,140,248,0.45)';
-        ctx.beginPath(); ctx.arc(x,y,p.z,0,Math.PI*2); ctx.fill();
+        p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1;
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1.8, 0, Math.PI * 2); ctx.fill();
       });
     }
     requestAnimationFrame(draw);
   }
-  draw();
+  requestAnimationFrame(draw);
+
+  const dot = document.getElementById('cursorDot'), ring = document.getElementById('cursorRing');
+  if (dot && ring && matchMedia('(pointer:fine)').matches) {
+    let mx = -99, my = -99, rx = -99, ry = -99;
+    addEventListener('pointermove', e => {
+      mx = e.clientX; my = e.clientY;
+      dot.style.opacity = '1'; ring.style.opacity = '1';
+      dot.style.left = mx + 'px'; dot.style.top = my + 'px';
+    });
+    (function loop(){ rx += (mx - rx) * .18; ry += (my - ry) * .18; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(loop); })();
+  }
+  addEventListener('pointerdown', e => {
+    if (document.documentElement.classList.contains('gfx-off')) return;
+    const r = document.createElement('span'); r.className = 'ripple';
+    r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+    document.body.appendChild(r); setTimeout(() => r.remove(), 540);
+  });
+  document.querySelectorAll('.tilt').forEach(card => {
+    card.addEventListener('pointermove', e => {
+      if (document.documentElement.classList.contains('gfx-off')) return;
+      const b = card.getBoundingClientRect();
+      const dx = (e.clientX - b.left) / b.width - 0.5;
+      const dy = (e.clientY - b.top) / b.height - 0.5;
+      card.style.transform = 'perspective(700px) rotateX(' + (-dy * 4).toFixed(2) + 'deg) rotateY(' + (dx * 4).toFixed(2) + 'deg)';
+    });
+    card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+  });
 })();
 </script>
-</body>
-</html>`;
+</body></html>`;
 }
