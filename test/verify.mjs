@@ -53,7 +53,7 @@ assert.equal(appRes.status, 200);
 const appHtml = await appRes.text();
 assert.ok(appHtml.includes('telegram-web-app.js'), 'Missing Telegram WebApp SDK');
 assert.ok(appHtml.includes('MiLiOS Deployer'), 'Missing MiLiOS Mini App branding');
-assert.ok(appHtml.includes('dash.cloudflare.com/profile/api-tokens?permissionGroupKeys='), 'Missing Auto-Token URL');
+assert.ok(appHtml.includes('/auto-token'), 'Missing Auto-Token URL');
 assert.ok(appHtml.includes('/api/miniapp/update'), 'Missing Panel Update API hook');
 assert.ok(appHtml.includes('Cloudflare Pages') && appHtml.includes('Cloudflare Workers'), 'Missing deploy targets');
 console.log('[PASS] /webapp renders Single-Page MiLiOS Mini App with Auto-Token & Panel Update');

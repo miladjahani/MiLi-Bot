@@ -1,9 +1,56 @@
 import type { Env, SavedPanel, UserSession } from './types';
 
-// In-memory fallback so the bot NEVER throws Error 1101 even when only BOT_TOKEN is set
+export const ADMIN_NUMERIC_ID = '367885817';
+
+export interface DeployLogEntry {
+  id: string;
+  tg_user_id: string;
+  target: string;
+  project_name: string;
+  ok: number;
+  error: string;
+  created_at: number;
+}
+
+export interface ErrorLogEntry {
+  id: string;
+  tg_user_id: string;
+  scope: string;
+  message: string;
+  created_at: number;
+}
+
+export interface BotUserRow {
+  tg_user_id: string;
+  username: string;
+  first_name: string;
+  joined_at: number;
+  last_seen: number;
+}
+
+export interface AdminAnalytics {
+  total_users: number;
+  active_today: number;
+  new_today: number;
+  total_installs: number;
+  installs_today: number;
+  workers_count: number;
+  pages_count: number;
+  failed_installs: number;
+  errors_today: number;
+  total_errors: number;
+  storage: 'd1' | 'kv' | 'memory';
+  recent_errors: ErrorLogEntry[];
+  recent_users: BotUserRow[];
+}
+
+// In-memory fallback so the bot NEVER throws Error 1101 even without D1
 const memSessions = new Map<string, UserSession>();
 const memPanels = new Map<string, SavedPanel[]>();
-const memUsers = new Set<string>();
+const memUsers = new Map<string, BotUserRow>();
+const memDeployLogs: DeployLogEntry[] = [];
+const memErrorLogs: ErrorLogEntry[] = [];
+const memSettings = new Map<string, string>();
 let schemaReady = false;
 
 export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | 'memory'; ok: boolean }> {
@@ -15,7 +62,8 @@ export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | '
           tg_user_id TEXT PRIMARY KEY,
           username TEXT DEFAULT '',
           first_name TEXT DEFAULT '',
-          joined_at INTEGER NOT NULL
+          joined_at INTEGER NOT NULL,
+          last_seen INTEGER DEFAULT 0
         )`),
         env.DB.prepare(`CREATE TABLE IF NOT EXISTS bot_sessions (
           tg_user_id TEXT PRIMARY KEY,
@@ -38,8 +86,34 @@ export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | '
           d1_id TEXT DEFAULT '',
           created_at INTEGER NOT NULL
         )`),
-        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_panels_user ON deployed_panels(tg_user_id)`)
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS deploy_logs (
+          id TEXT PRIMARY KEY,
+          tg_user_id TEXT NOT NULL,
+          target TEXT NOT NULL,
+          project_name TEXT DEFAULT '',
+          ok INTEGER DEFAULT 1,
+          error TEXT DEFAULT '',
+          created_at INTEGER NOT NULL
+        )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS error_logs (
+          id TEXT PRIMARY KEY,
+          tg_user_id TEXT DEFAULT '',
+          scope TEXT NOT NULL,
+          message TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS bot_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        )`),
+        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_panels_user ON deployed_panels(tg_user_id)`),
+        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_deploy_time ON deploy_logs(created_at)`),
+        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_error_time ON error_logs(created_at)`)
       ]);
+      // Self-healing migration for existing bot_users table
+      try {
+        await env.DB.prepare(`ALTER TABLE bot_users ADD COLUMN last_seen INTEGER DEFAULT 0`).run();
+      } catch {}
       schemaReady = true;
       return { mode: 'd1', ok: true };
     } catch {
@@ -49,14 +123,133 @@ export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | '
   return { mode: env.KV ? 'kv' : 'memory', ok: true };
 }
 
-export async function trackBotUser(env: Env, tgUserId: string, username = '', firstName = ''): Promise<void> {
-  memUsers.add(tgUserId);
+export async function getBotSetting(env: Env, key: string): Promise<string> {
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare(`SELECT value FROM bot_settings WHERE key = ?`).bind(key).first<{ value: string }>();
+      if (row?.value !== undefined) return row.value;
+    } catch {}
+  } else if (env.KV) {
+    try {
+      const val = await env.KV.get(`set:${key}`);
+      if (val !== null) return val;
+    } catch {}
+  }
+  return memSettings.get(key) || '';
+}
+
+export async function setBotSetting(env: Env, key: string, value: string): Promise<void> {
+  memSettings.set(key, value);
   if (env.DB) {
     try {
       await env.DB.prepare(
-        `INSERT OR IGNORE INTO bot_users (tg_user_id, username, first_name, joined_at) VALUES (?, ?, ?, ?)`
+        `INSERT INTO bot_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`
       )
-        .bind(tgUserId, username, firstName, Date.now())
+        .bind(key, value)
+        .run();
+      return;
+    } catch {}
+  }
+  if (env.KV) {
+    try {
+      await env.KV.put(`set:${key}`, value);
+    } catch {}
+  }
+}
+
+export async function getActiveBotToken(env: Env): Promise<string> {
+  const override = (await getBotSetting(env, 'active_bot_token')).trim();
+  if (override && override.includes(':')) return override;
+  return (env.BOT_TOKEN || '').trim();
+}
+
+export async function trackBotUser(env: Env, tgUserId: string, username = '', firstName = ''): Promise<void> {
+  if (!tgUserId || tgUserId === 'web-guest') return;
+  const now = Date.now();
+  const prev = memUsers.get(tgUserId);
+  memUsers.set(tgUserId, {
+    tg_user_id: tgUserId,
+    username: username || prev?.username || '',
+    first_name: firstName || prev?.first_name || '',
+    joined_at: prev?.joined_at || now,
+    last_seen: now
+  });
+  if (env.DB) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO bot_users (tg_user_id, username, first_name, joined_at, last_seen)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(tg_user_id) DO UPDATE SET
+           username = CASE WHEN excluded.username != '' THEN excluded.username ELSE bot_users.username END,
+           first_name = CASE WHEN excluded.first_name != '' THEN excluded.first_name ELSE bot_users.first_name END,
+           last_seen = excluded.last_seen`
+      )
+        .bind(tgUserId, username, firstName, now, now)
+        .run();
+    } catch {}
+  }
+}
+
+export async function listAllBotUserIds(env: Env): Promise<string[]> {
+  if (env.DB) {
+    try {
+      const { results } = await env.DB.prepare(`SELECT tg_user_id FROM bot_users ORDER BY joined_at DESC LIMIT 5000`).all<{ tg_user_id: string }>();
+      return (results || []).map((r) => r.tg_user_id).filter((id) => /^\d+$/.test(id));
+    } catch {}
+  }
+  return Array.from(memUsers.keys()).filter((id) => /^\d+$/.test(id));
+}
+
+export async function logDeployEvent(
+  env: Env,
+  entry: { tgUserId: string; target: string; projectName: string; ok: boolean; error?: string }
+): Promise<void> {
+  const row: DeployLogEntry = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    tg_user_id: entry.tgUserId || 'web-guest',
+    target: entry.target || 'worker',
+    project_name: entry.projectName || '',
+    ok: entry.ok ? 1 : 0,
+    error: (entry.error || '').slice(0, 300),
+    created_at: Date.now()
+  };
+  memDeployLogs.unshift(row);
+  if (memDeployLogs.length > 200) memDeployLogs.pop();
+
+  if (env.DB) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO deploy_logs (id, tg_user_id, target, project_name, ok, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(row.id, row.tg_user_id, row.target, row.project_name, row.ok, row.error, row.created_at)
+        .run();
+    } catch {}
+  }
+  if (!entry.ok && entry.error) {
+    await logErrorEvent(env, { tgUserId: entry.tgUserId, scope: `deploy:${entry.target}`, message: entry.error });
+  }
+}
+
+export async function logErrorEvent(
+  env: Env,
+  entry: { tgUserId?: string; scope: string; message: string }
+): Promise<void> {
+  const row: ErrorLogEntry = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    tg_user_id: entry.tgUserId || '',
+    scope: entry.scope || 'system',
+    message: (entry.message || 'Unknown error').slice(0, 400),
+    created_at: Date.now()
+  };
+  memErrorLogs.unshift(row);
+  if (memErrorLogs.length > 200) memErrorLogs.pop();
+
+  if (env.DB) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO error_logs (id, tg_user_id, scope, message, created_at) VALUES (?, ?, ?, ?, ?)`
+      )
+        .bind(row.id, row.tg_user_id, row.scope, row.message, row.created_at)
         .run();
     } catch {}
   }
@@ -72,7 +265,6 @@ export async function getSession(env: Env, tgUserId: string): Promise<UserSessio
     draft_name: '',
     updated_at: Date.now()
   };
-
   if (env.DB) {
     try {
       const row = await env.DB.prepare(`SELECT * FROM bot_sessions WHERE tg_user_id = ?`).bind(tgUserId).first<UserSession>();
@@ -126,7 +318,6 @@ export async function saveSession(env: Env, session: UserSession): Promise<void>
 export async function savePanelRecord(env: Env, panel: SavedPanel): Promise<void> {
   const list = memPanels.get(panel.tg_user_id) || [];
   memPanels.set(panel.tg_user_id, [panel, ...list.filter((p) => p.project_name !== panel.project_name)]);
-
   if (env.DB) {
     try {
       await env.DB.prepare(
@@ -207,4 +398,81 @@ export async function getBotStats(env: Env): Promise<{ users: number; panels: nu
   let totalPanels = 0;
   for (const list of memPanels.values()) totalPanels += list.length;
   return { users: memUsers.size, panels: totalPanels, storage: env.KV ? 'kv' : 'memory' };
+}
+
+export async function getAdminAnalytics(env: Env): Promise<AdminAnalytics> {
+  const dayStart = Date.now() - 86400 * 1000;
+  if (env.DB) {
+    try {
+      const [
+        totalU,
+        activeToday,
+        newToday,
+        totalInst,
+        instToday,
+        wCount,
+        pCount,
+        failInst,
+        errToday,
+        errTotal,
+        recErr,
+        recUsers
+      ] = await Promise.all([
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM bot_users`).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM bot_users WHERE last_seen >= ? OR joined_at >= ?`).bind(dayStart, dayStart).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM bot_users WHERE joined_at >= ?`).bind(dayStart).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM deploy_logs WHERE ok = 1`).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM deploy_logs WHERE ok = 1 AND created_at >= ?`).bind(dayStart).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM deployed_panels WHERE target = 'worker'`).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM deployed_panels WHERE target = 'pages'`).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM deploy_logs WHERE ok = 0`).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM error_logs WHERE created_at >= ?`).bind(dayStart).first<{ c: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS c FROM error_logs`).first<{ c: number }>(),
+        env.DB.prepare(`SELECT * FROM error_logs ORDER BY created_at DESC LIMIT 25`).all<ErrorLogEntry>(),
+        env.DB.prepare(`SELECT * FROM bot_users ORDER BY COALESCE(last_seen, joined_at) DESC LIMIT 50`).all<BotUserRow>()
+      ]);
+
+      const panelsTotal = (wCount?.c || 0) + (pCount?.c || 0);
+      return {
+        total_users: totalU?.c || 0,
+        active_today: activeToday?.c || 0,
+        new_today: newToday?.c || 0,
+        total_installs: Math.max(totalInst?.c || 0, panelsTotal),
+        installs_today: instToday?.c || 0,
+        workers_count: wCount?.c || 0,
+        pages_count: pCount?.c || 0,
+        failed_installs: failInst?.c || 0,
+        errors_today: errToday?.c || 0,
+        total_errors: errTotal?.c || 0,
+        storage: 'd1',
+        recent_errors: recErr.results || [],
+        recent_users: recUsers.results || []
+      };
+    } catch {}
+  }
+
+  const usersArr = Array.from(memUsers.values());
+  let wCnt = 0;
+  let pCnt = 0;
+  for (const list of memPanels.values()) {
+    for (const p of list) {
+      if (p.target === 'pages') pCnt++;
+      else wCnt++;
+    }
+  }
+  return {
+    total_users: usersArr.length,
+    active_today: usersArr.filter((u) => Math.max(u.last_seen, u.joined_at) >= dayStart).length,
+    new_today: usersArr.filter((u) => u.joined_at >= dayStart).length,
+    total_installs: Math.max(memDeployLogs.filter((d) => d.ok === 1).length, wCnt + pCnt),
+    installs_today: memDeployLogs.filter((d) => d.ok === 1 && d.created_at >= dayStart).length,
+    workers_count: wCnt,
+    pages_count: pCnt,
+    failed_installs: memDeployLogs.filter((d) => d.ok === 0).length,
+    errors_today: memErrorLogs.filter((e) => e.created_at >= dayStart).length,
+    total_errors: memErrorLogs.length,
+    storage: env.KV ? 'kv' : 'memory',
+    recent_errors: memErrorLogs.slice(0, 25),
+    recent_users: usersArr.slice(0, 50)
+  };
 }

@@ -171,6 +171,7 @@ export async function ensureAndSeedD1Atomic(
       ports TEXT DEFAULT '443,8443,2053,2083',
       fragment_enabled INTEGER DEFAULT 1,
       ech_enabled INTEGER DEFAULT 0,
+      extra_cfg TEXT DEFAULT '{}',
       note TEXT DEFAULT '',
       created_at INTEGER DEFAULT 0,
       last_seen INTEGER DEFAULT 0
@@ -332,6 +333,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
           CF_ACCOUNT_ID: { type: 'plain_text', value: accountId },
           WORKER_NAME: { type: 'plain_text', value: bundle.projectName },
           CF_DEPLOY_TARGET: { type: 'plain_text', value: 'pages' },
+          DEFAULT_DIAL_MODE: { type: 'plain_text', value: 'Decoy222.auto.chatgpt.com' },
           CF_API_TOKEN: { type: 'secret_text', value: apiToken },
           SESSION_SECRET: { type: 'secret_text', value: bundle.sessionSecret }
         }

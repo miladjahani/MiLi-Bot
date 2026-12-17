@@ -9,17 +9,35 @@ import {
 import { deriveWebhookSecret, generateNeutralProjectName, generateUUID, randomHex } from './crypto';
 import { CURATED_PROXY_POOL, PROXY_REGIONS } from './proxy-data';
 import {
+  ADMIN_NUMERIC_ID,
   ensureBotSchema,
-  getBotStats,
+  getActiveBotToken,
+  getAdminAnalytics,
+  getBotSetting,
   getSession,
+  listAllBotUserIds,
   listUserPanels,
+  logDeployEvent,
+  logErrorEvent,
   savePanelRecord,
   saveSession,
+  setBotSetting,
   trackBotUser
 } from './storage';
 import type { Env, TgCallbackQuery, TgMessage, TgUpdate } from './types';
 
-async function tgCall(
+export const FORCE_CHANNEL = '@miliconfig';
+export const FORCE_CHANNEL_URL = 'https://t.me/miliconfig';
+export const FORCE_GROUP_URL = 'https://t.me/+OEOVd3KcJtxmYTE0';
+
+export function isAdminUser(env: Env, userId: string): boolean {
+  const uid = String(userId || '').trim();
+  if (uid === ADMIN_NUMERIC_ID) return true;
+  if (env.ADMIN_ID && String(env.ADMIN_ID).trim() === uid) return true;
+  return false;
+}
+
+export async function tgCall(
   botToken: string,
   method: string,
   body: Record<string, unknown>
@@ -36,9 +54,121 @@ async function tgCall(
   }
 }
 
+export interface MembershipStatus {
+  ok: boolean;
+  isAdmin: boolean;
+  channelOk: boolean;
+  groupOk: boolean;
+  groupChecked: boolean;
+  channelUrl: string;
+  groupUrl: string;
+}
+
+export async function checkUserMembership(
+  env: Env,
+  token: string,
+  tgUserId: string
+): Promise<MembershipStatus> {
+  if (isAdminUser(env, tgUserId)) {
+    return {
+      ok: true,
+      isAdmin: true,
+      channelOk: true,
+      groupOk: true,
+      groupChecked: true,
+      channelUrl: FORCE_CHANNEL_URL,
+      groupUrl: FORCE_GROUP_URL
+    };
+  }
+  if (!token || !/^\d+$/.test(tgUserId)) {
+    return {
+      ok: false,
+      isAdmin: false,
+      channelOk: false,
+      groupOk: false,
+      groupChecked: false,
+      channelUrl: FORCE_CHANNEL_URL,
+      groupUrl: FORCE_GROUP_URL
+    };
+  }
+
+  const validStatuses = new Set(['member', 'administrator', 'creator', 'restricted']);
+  let channelOk = false;
+  try {
+    const ch = await tgCall(token, 'getChatMember', { chat_id: FORCE_CHANNEL, user_id: Number(tgUserId) });
+    const st = (ch.result as { status?: string } | undefined)?.status || '';
+    channelOk = Boolean(ch.ok && validStatuses.has(st));
+  } catch {
+    channelOk = false;
+  }
+
+  let groupOk = true;
+  let groupChecked = false;
+  const groupChatId = (await getBotSetting(env, 'force_group_chat_id')).trim();
+  if (groupChatId) {
+    groupChecked = true;
+    try {
+      const gr = await tgCall(token, 'getChatMember', { chat_id: groupChatId, user_id: Number(tgUserId) });
+      const st = (gr.result as { status?: string } | undefined)?.status || '';
+      groupOk = Boolean(gr.ok && validStatuses.has(st));
+    } catch {
+      groupOk = false;
+    }
+  }
+
+  return {
+    ok: channelOk && groupOk,
+    isAdmin: false,
+    channelOk,
+    groupOk,
+    groupChecked,
+    channelUrl: FORCE_CHANNEL_URL,
+    groupUrl: FORCE_GROUP_URL
+  };
+}
+
+function forceJoinKeyboard() {
+  return {
+    inline_keyboard: [
+      [{ text: 'عضویت در کانال @miliconfig', url: FORCE_CHANNEL_URL, style: 'primary' }],
+      [{ text: 'عضویت در گروه پشتیبانی MiLi', url: FORCE_GROUP_URL, style: 'primary' }],
+      [{ text: 'عضو شدم — بررسی و ورود', callback_data: 'check_join', style: 'success' }]
+    ]
+  };
+}
+
+export async function broadcastToAllUsers(
+  env: Env,
+  token: string,
+  text: string
+): Promise<{ total: number; sent: number; failed: number }> {
+  const ids = await listAllBotUserIds(env);
+  let sent = 0;
+  let failed = 0;
+  const BATCH = 15;
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const slice = ids.slice(i, i + BATCH);
+    const results = await Promise.all(
+      slice.map((cid) =>
+        tgCall(token, 'sendMessage', {
+          chat_id: Number(cid),
+          parse_mode: 'HTML',
+          text
+        })
+      )
+    );
+    for (const r of results) {
+      if (r.ok) sent++;
+      else failed++;
+    }
+  }
+  return { total: ids.length, sent, failed };
+}
+
 export async function setupTelegramBot(
   env: Env,
-  origin: string
+  origin: string,
+  explicitToken?: string
 ): Promise<{
   ok: boolean;
   botUsername?: string;
@@ -47,15 +177,15 @@ export async function setupTelegramBot(
   storageMode: string;
   error?: string;
 }> {
-  const token = (env.BOT_TOKEN || '').trim();
+  const schema = await ensureBotSchema(env);
+  const token = (explicitToken || (await getActiveBotToken(env))).trim();
   if (!token) {
     return {
-      ok: false, webhookUrl: '', miniAppUrl: '', storageMode: 'none',
-      error: 'متغیر BOT_TOKEN در تنظیمات کلودفلر تعریف نشده است.'
+      ok: false, webhookUrl: '', miniAppUrl: '', storageMode: schema.mode,
+      error: 'توکن ربات تنظیم نشده است.'
     };
   }
 
-  const schema = await ensureBotSchema(env);
   const me = await tgCall(token, 'getMe', {});
   if (!me.ok) {
     return {
@@ -81,10 +211,14 @@ export async function setupTelegramBot(
     };
   }
 
+  if (explicitToken) {
+    await setBotSetting(env, 'active_bot_token', token);
+  }
+
   await tgCall(token, 'setMyCommands', {
     commands: [
       { command: 'start', description: 'منوی اصلی و باز کردن مینی‌اپ MiLiOS' },
-      { command: 'token', description: 'ساخت خودکار توکن کلودفلر (نام رندوم)' },
+      { command: 'token', description: 'ساخت خودکار توکن کلودفلر (۱ کلیک)' },
       { command: 'deploy', description: 'استقرار رایگان پنل MiLi فقط با توکن' },
       { command: 'update', description: 'آپدیت پنل‌های مستقرشده به آخرین نسخه' },
       { command: 'panels', description: 'لیست پنل‌های من' },
@@ -97,7 +231,7 @@ export async function setupTelegramBot(
   await tgCall(token, 'setChatMenuButton', {
     menu_button: {
       type: 'web_app',
-      text: 'MiLiOS',
+      text: 'MiLiOS App',
       web_app: { url: miniAppUrl }
     }
   });
@@ -112,45 +246,58 @@ export async function setupTelegramBot(
   };
 }
 
-function mainKeyboard(origin: string) {
-  return {
-    inline_keyboard: [
-      [
-        {
-          text: 'باز کردن مینی‌اپ تک‌صفحه MiLiOS',
-          web_app: { url: `${origin}/webapp` }
-        }
-      ],
-      [
-        {
-          text: 'ساخت خودکار توکن کلودفلر (۱ کلیک)',
-          url: buildAutoTokenUrl()
-        }
-      ],
-      [
-        { text: 'استقرار روی Worker', callback_data: 'deploy:worker' },
-        { text: 'استقرار روی Pages', callback_data: 'deploy:pages' }
-      ],
-      [
-        { text: 'آپدیت پنل موجود', callback_data: 'menu:update' },
-        { text: 'پنل‌های من', callback_data: 'menu:panels' }
-      ],
-      [
-        { text: 'پروکسی آی‌پی ۲۱ کشور', callback_data: 'menu:proxies' },
-        { text: 'پزشک ۱۱۰۱', callback_data: 'menu:doctor' }
-      ]
+function mainKeyboard(origin: string, admin = false) {
+  const rows: Array<Array<Record<string, unknown>>> = [
+    [
+      {
+        text: 'باز کردن اپلیکیشن MiLiOS',
+        web_app: { url: `${origin}/webapp` },
+        style: 'primary'
+      }
+    ],
+    [
+      {
+        text: 'ساخت خودکار توکن کلودفلر (۱ کلیک)',
+        url: buildAutoTokenUrl(),
+        style: 'success'
+      }
+    ],
+    [
+      { text: 'استقرار روی Worker', callback_data: 'deploy:worker', style: 'primary' },
+      { text: 'استقرار روی Pages', callback_data: 'deploy:pages', style: 'primary' }
+    ],
+    [
+      { text: 'آپدیت و تعمیر پنل', callback_data: 'menu:update', style: 'success' },
+      { text: 'پنل‌های من', callback_data: 'menu:panels' }
+    ],
+    [
+      { text: 'پروکسی آی‌پی ۲۱ کشور', callback_data: 'menu:proxies' },
+      { text: 'پزشک ۱۱۰۱', callback_data: 'menu:doctor', style: 'danger' }
     ]
-  };
+  ];
+  if (admin) {
+    rows.push([{ text: 'داشبورد مدیریت ادمین', callback_data: 'admin:stats', style: 'danger' }]);
+  }
+  return { inline_keyboard: rows };
 }
 
 function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export async function handleTelegramUpdate(env: Env, update: TgUpdate, origin: string): Promise<void> {
-  const token = (env.BOT_TOKEN || '').trim();
-  if (!token) return;
   await ensureBotSchema(env);
+  const token = await getActiveBotToken(env);
+  if (!token) return;
+
+  // Auto-capture group chat ID whenever the bot sees any message in a group/supergroup
+  if (update.message && (update.message.chat.type === 'group' || update.message.chat.type === 'supergroup')) {
+    const existing = await getBotSetting(env, 'force_group_chat_id');
+    if (!existing) {
+      await setBotSetting(env, 'force_group_chat_id', String(update.message.chat.id));
+    }
+    return;
+  }
 
   if (update.callback_query) {
     await handleCallback(env, token, update.callback_query, origin);
@@ -165,8 +312,27 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
   const chatId = msg.chat.id;
   const userId = String(msg.from?.id || chatId);
   const text = (msg.text || '').trim();
+  const admin = isAdminUser(env, userId);
 
   await trackBotUser(env, userId, msg.from?.username || '', msg.from?.first_name || '');
+
+  // Mandatory Force-Join Gate for non-admin users
+  if (!admin) {
+    const mem = await checkUserMembership(env, token, userId);
+    if (!mem.ok) {
+      await tgCall(token, 'sendMessage', {
+        chat_id: chatId,
+        parse_mode: 'HTML',
+        text: [
+          '<b>عضویت اجباری برای استفاده از ربات MiLiOS</b>',
+          '',
+          'برای استفاده رایگان از ربات و مینی‌اپ، لطفاً ابتدا در <b>کانال @miliconfig</b> و <b>گروه پشتیبانی</b> عضو شوید و سپس دکمه بررسی عضویت را بزنید:'
+        ].join('\n'),
+        reply_markup: forceJoinKeyboard()
+      });
+      return;
+    }
+  }
 
   if (text.startsWith('/start')) {
     const sess = await getSession(env, userId);
@@ -177,15 +343,47 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       chat_id: chatId,
       parse_mode: 'HTML',
       text: [
-        '<b>MiLiOS Cloud Deployer — کاملاً رایگان</b>',
+        '<b>MiLiOS Cloud Deployer v4.0</b>',
         '',
-        '• ساخت خودکار توکن کلودفلر با دسترسی کامل و نام رندوم',
-        '• استقرار فقط با <b>یک توکن</b> (بدون نیاز به Account ID)',
-        '• پشتیبانی همزمان از <b>Workers</b> و <b>Pages</b> + D1 اتمیک ضد ۱۱۰۱',
-        '• آپدیت ۱ کلیکی پنل با حفظ کاربران و دیتابیس'
+        '• ساخت خودکار توکن کلودفلر با دسترسی محدود و نام تصادفی',
+        '• استقرار ۱ کلیکی روی <b>Workers</b> و <b>Pages</b> + D1 اتمیک ضد ۱۱۰۱',
+        '• آپدیت، تعمیر، تست زنده و بکاپ کامل درون مینی‌اپ'
       ].join('\n'),
-      reply_markup: mainKeyboard(origin)
+      reply_markup: mainKeyboard(origin, admin)
     });
+    return;
+  }
+
+  if (text.startsWith('/broadcast')) {
+    if (!admin) {
+      await tgCall(token, 'sendMessage', { chat_id: chatId, text: 'دسترسی فقط برای ادمین مجاز است.' });
+      return;
+    }
+    const payload = text.replace(/^\/broadcast\s*/i, '').trim();
+    if (!payload) {
+      await tgCall(token, 'sendMessage', {
+        chat_id: chatId,
+        parse_mode: 'HTML',
+        text: 'فرمت ارسال همگانی:\n<code>/broadcast متن پیام شما</code>'
+      });
+      return;
+    }
+    await tgCall(token, 'sendMessage', { chat_id: chatId, text: 'در حال ارسال پیام همگانی به همه کاربران...' });
+    const res = await broadcastToAllUsers(env, token, payload);
+    await tgCall(token, 'sendMessage', {
+      chat_id: chatId,
+      parse_mode: 'HTML',
+      text: `<b>پخش همگانی تکمیل شد</b>\nکل کاربران: <b>${res.total}</b>\nموفق: <b>${res.sent}</b>\nناموفق: <b>${res.failed}</b>`
+    });
+    return;
+  }
+
+  if (text.startsWith('/admin')) {
+    if (!admin) {
+      await tgCall(token, 'sendMessage', { chat_id: chatId, text: 'دسترسی مدیریت فقط برای ادمین مجاز است.' });
+      return;
+    }
+    await sendAdminStatsReply(env, token, chatId, origin);
     return;
   }
 
@@ -193,11 +391,11 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     await tgCall(token, 'sendMessage', {
       chat_id: chatId,
       parse_mode: 'HTML',
-      text: 'روی دکمه زیر بزنید؛ تمام دسترسی‌های لازم به صورت خودکار انتخاب شده و یک نام رندوم اختصاصی برای شما ساخته می‌شود. سپس فقط دکمه <b>Create Token</b> را بزنید و توکن را کپی کنید:',
+      text: 'روی دکمه زیر بزنید؛ دسترسی‌های موردنیاز به‌صورت خودکار انتخاب شده است. سپس <b>Create Token</b> را بزنید و توکن را کپی کنید:',
       reply_markup: {
         inline_keyboard: [
-          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl() }],
-          [{ text: 'باز کردن مینی‌اپ تک‌صفحه', web_app: { url: `${origin}/webapp` } }]
+          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl(), style: 'success' }],
+          [{ text: 'باز کردن اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }]
         ]
       }
     });
@@ -211,12 +409,12 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       text: '<b>استقرار رایگان پنل MiLiOS (فقط با توکن)</b>\nبستر استقرار را انتخاب کنید:',
       reply_markup: {
         inline_keyboard: [
-          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl() }],
+          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl(), style: 'success' }],
           [
-            { text: 'Cloudflare Workers', callback_data: 'deploy:worker' },
-            { text: 'Cloudflare Pages', callback_data: 'deploy:pages' }
+            { text: 'Cloudflare Workers', callback_data: 'deploy:worker', style: 'primary' },
+            { text: 'Cloudflare Pages', callback_data: 'deploy:pages', style: 'primary' }
           ],
-          [{ text: 'استقرار در مینی‌اپ تک‌صفحه', web_app: { url: `${origin}/webapp` } }]
+          [{ text: 'استقرار در اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }]
         ]
       }
     });
@@ -230,16 +428,16 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     await tgCall(token, 'sendMessage', {
       chat_id: chatId,
       parse_mode: 'HTML',
-      text: '<b>آپدیت پنل MiLi به آخرین نسخه</b>\n\nتوکن کلودفلر خود را ارسال کنید تا لیست پنل‌های Worker و Pages شما نمایش داده شود و با یک کلیک آپدیت کنید:',
+      text: '<b>آپدیت پنل MiLi به آخرین نسخه</b>\n\nتوکن کلودفلر خود را ارسال کنید تا لیست پنل‌های Worker و Pages شما نمایش داده شود:',
       reply_markup: {
-        inline_keyboard: [[{ text: 'آپدیت گرافیکی در مینی‌اپ', web_app: { url: `${origin}/webapp` } }]]
+        inline_keyboard: [[{ text: 'آپدیت گرافیکی در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'primary' }]]
       }
     });
     return;
   }
 
   if (text.startsWith('/panels')) {
-    await sendPanelsList(env, token, chatId, userId, origin);
+    await sendPanelsList(env, token, chatId, userId, origin, admin);
     return;
   }
 
@@ -270,20 +468,6 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     return;
   }
 
-  if (text.startsWith('/admin')) {
-    if (env.ADMIN_ID && String(env.ADMIN_ID).trim() !== userId) {
-      await tgCall(token, 'sendMessage', { chat_id: chatId, text: 'دسترسی مدیریت فقط برای ادمین مجاز است.' });
-      return;
-    }
-    const stats = await getBotStats(env);
-    await tgCall(token, 'sendMessage', {
-      chat_id: chatId,
-      parse_mode: 'HTML',
-      text: `<b>آمار MiLi-Bot v2.0</b>\nکاربران: <b>${stats.users}</b>\nپنل‌ها: <b>${stats.panels}</b>\nدیتابیس: <code>${stats.storage}</code>`
-    });
-    return;
-  }
-
   // Interactive session steps
   const sess = await getSession(env, userId);
 
@@ -306,6 +490,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
 
     const list = await listCloudflareDeployments(apiToken);
     if (!list.ok) {
+      await logErrorEvent(env, { tgUserId: userId, scope: 'bot:list-cf', message: list.error || 'Token check failed' });
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
         parse_mode: 'HTML',
@@ -319,7 +504,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       return;
     }
     const rows = all.map((p) => [
-      { text: `${p.target === 'pages' ? 'Pages' : 'Worker'}: ${p.name}`, callback_data: `upd:${p.target}:${p.name}` }
+      { text: `${p.target === 'pages' ? 'Pages' : 'Worker'}: ${p.name}`, callback_data: `upd:${p.target}:${p.name}`, style: 'success' }
     ]);
     await tgCall(token, 'sendMessage', {
       chat_id: chatId,
@@ -330,7 +515,6 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     return;
   }
 
-  // Token-Only Deploy (NO Account ID step!)
   if (sess.step === 'await_cf_token') {
     const apiToken = text.trim();
     if (apiToken.length < 20) {
@@ -349,11 +533,12 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
 
     const cred = await verifyCloudflareCredentials('', apiToken);
     if (!cred.ok || !cred.accountId) {
+      await logErrorEvent(env, { tgUserId: userId, scope: 'bot:verify-cf', message: cred.error || 'Verify failed' });
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
         parse_mode: 'HTML',
         text: `<b>تأیید توکن ناموفق بود:</b>\n${escapeHtml(cred.error || '')}`,
-        reply_markup: mainKeyboard(origin)
+        reply_markup: mainKeyboard(origin, admin)
       });
       return;
     }
@@ -367,6 +552,14 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       enableD1: true,
       seedProxyIps: true,
       smartPlacement: true
+    });
+
+    await logDeployEvent(env, {
+      tgUserId: userId,
+      target: result.target,
+      projectName: result.projectName,
+      ok: result.ok,
+      error: result.error
     });
 
     if (result.ok) {
@@ -384,7 +577,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       });
 
       const stepLines = result.steps
-        .map((s) => `${s.status === 'ok' ? '✓' : s.status === 'warn' ? '!' : '×'} <b>${escapeHtml(s.step)}:</b> ${escapeHtml(s.detail)}`)
+        .map((s) => `${s.status === 'ok' ? '[OK]' : s.status === 'warn' ? '[!]' : '[X]'} <b>${escapeHtml(s.step)}:</b> ${escapeHtml(s.detail)}`)
         .join('\n');
 
       await tgCall(token, 'sendMessage', {
@@ -402,8 +595,8 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
         ].join('\n'),
         reply_markup: {
           inline_keyboard: [
-            [{ text: 'ورود به پنل MiLiOS', url: result.panelUrl }],
-            [{ text: 'مینی‌اپ تک‌صفحه MiLiOS', web_app: { url: `${origin}/webapp` } }]
+            [{ text: 'ورود به پنل MiLiOS', url: result.panelUrl, style: 'success' }],
+            [{ text: 'اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }]
           ]
         }
       });
@@ -412,7 +605,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
         chat_id: chatId,
         parse_mode: 'HTML',
         text: `<b>استقرار ناموفق بود:</b>\n${escapeHtml(result.error || 'خطای نامشخص')}`,
-        reply_markup: mainKeyboard(origin)
+        reply_markup: mainKeyboard(origin, admin)
       });
     }
     return;
@@ -421,8 +614,8 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
   await tgCall(token, 'sendMessage', {
     chat_id: chatId,
     parse_mode: 'HTML',
-    text: 'از منوی زیر یا مینی‌اپ تک‌صفحه MiLiOS استفاده کنید:',
-    reply_markup: mainKeyboard(origin)
+    text: 'از منوی زیر یا اپلیکیشن MiLiOS استفاده کنید:',
+    reply_markup: mainKeyboard(origin, admin)
   });
 }
 
@@ -435,8 +628,50 @@ async function handleCallback(
   const chatId = cb.message?.chat.id || cb.from.id;
   const userId = String(cb.from.id);
   const data = cb.data || '';
+  const admin = isAdminUser(env, userId);
+
+  await trackBotUser(env, userId, cb.from.username || '', cb.from.first_name || '');
+
+  if (data === 'check_join') {
+    const mem = await checkUserMembership(env, token, userId);
+    if (!mem.ok) {
+      await tgCall(token, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: 'هنوز در کانال و گروه عضو نشده‌اید!',
+        show_alert: true
+      });
+      return;
+    }
+    await tgCall(token, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'عضویت شما تأیید شد!' });
+    await tgCall(token, 'sendMessage', {
+      chat_id: chatId,
+      parse_mode: 'HTML',
+      text: '<b>خوش آمدید!</b> عضویت شما تأیید شد. از منوی زیر یا اپلیکیشن MiLiOS استفاده کنید:',
+      reply_markup: mainKeyboard(origin, admin)
+    });
+    return;
+  }
 
   await tgCall(token, 'answerCallbackQuery', { callback_query_id: cb.id });
+
+  if (!admin) {
+    const mem = await checkUserMembership(env, token, userId);
+    if (!mem.ok) {
+      await tgCall(token, 'sendMessage', {
+        chat_id: chatId,
+        parse_mode: 'HTML',
+        text: 'برای استفاده از این بخش، ابتدا عضو کانال @miliconfig و گروه پشتیبانی شوید:',
+        reply_markup: forceJoinKeyboard()
+      });
+      return;
+    }
+  }
+
+  if (data === 'admin:stats') {
+    if (!admin) return;
+    await sendAdminStatsReply(env, token, chatId, origin);
+    return;
+  }
 
   if (data === 'deploy:worker' || data === 'deploy:pages') {
     const target = data === 'deploy:pages' ? 'pages' : 'worker';
@@ -451,13 +686,13 @@ async function handleCallback(
       text: [
         `<b>استقرار تک‌مرحله‌ای روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>`,
         '',
-        'فقط <b>Cloudflare API Token</b> خود را ارسال کنید (Account ID به صورت خودکار شناسایی می‌شود).',
+        'فقط <b>Cloudflare API Token</b> خود را ارسال کنید (Account ID به‌صورت خودکار شناسایی می‌شود).',
         'اگر توکن ندارید، دکمه <b>ساخت خودکار توکن</b> زیر را بزنید:'
       ].join('\n'),
       reply_markup: {
         inline_keyboard: [
-          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl() }],
-          [{ text: 'استقرار در مینی‌اپ تک‌صفحه', web_app: { url: `${origin}/webapp` } }]
+          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl(), style: 'success' }],
+          [{ text: 'استقرار در اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }]
         ]
       }
     });
@@ -473,7 +708,7 @@ async function handleCallback(
       parse_mode: 'HTML',
       text: 'توکن کلودفلر خود را ارسال کنید تا لیست پنل‌ها برای آپدیت نمایش داده شود:',
       reply_markup: {
-        inline_keyboard: [[{ text: 'آپدیت در مینی‌اپ', web_app: { url: `${origin}/webapp` } }]]
+        inline_keyboard: [[{ text: 'آپدیت در اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }]]
       }
     });
     return;
@@ -492,11 +727,7 @@ async function handleCallback(
       parse_mode: 'HTML',
       text: `در حال آپدیت <code>${escapeHtml(projectName)}</code> به آخرین نسخه MiLiOS...`
     });
-    const res = await updateExistingPanel(env, {
-      cfApiToken: sess.cf_api_token,
-      target,
-      projectName
-    });
+    const res = await updateExistingPanel(env, { cfApiToken: sess.cf_api_token, target, projectName });
     if (res.ok) {
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
@@ -504,6 +735,7 @@ async function handleCallback(
         text: `<b>آپدیت با موفقیت انجام شد!</b>\nپروژه: <code>${escapeHtml(res.projectName)}</code>\nآدرس: <code>${escapeHtml(res.url)}</code>\nحجم: ${res.sizeKb} KB`
       });
     } else {
+      await logErrorEvent(env, { tgUserId: userId, scope: 'bot:update', message: res.error || 'Update failed' });
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
         parse_mode: 'HTML',
@@ -514,15 +746,13 @@ async function handleCallback(
   }
 
   if (data === 'menu:panels') {
-    await sendPanelsList(env, token, chatId, userId, origin);
+    await sendPanelsList(env, token, chatId, userId, origin, admin);
     return;
   }
-
   if (data === 'menu:proxies') {
     await sendProxyRegionsMenu(token, chatId);
     return;
   }
-
   if (data.startsWith('proxy:')) {
     const cc = data.slice(6);
     const list = CURATED_PROXY_POOL.filter((p) => p.country === cc).slice(0, 15);
@@ -535,7 +765,6 @@ async function handleCallback(
     });
     return;
   }
-
   if (data === 'menu:doctor') {
     const sess = await getSession(env, userId);
     sess.step = 'await_doctor_url';
@@ -547,12 +776,10 @@ async function handleCallback(
     });
     return;
   }
-
   if (data === 'menu:tools') {
     await sendToolsMenu(token, chatId);
     return;
   }
-
   if (data === 'tool:uuid') {
     await tgCall(token, 'sendMessage', { chat_id: chatId, parse_mode: 'HTML', text: `<code>${generateUUID()}</code>` });
   } else if (data === 'tool:trojan') {
@@ -565,14 +792,36 @@ async function handleCallback(
   }
 }
 
-async function sendPanelsList(env: Env, token: string, chatId: number, userId: string, origin: string): Promise<void> {
+async function sendAdminStatsReply(env: Env, token: string, chatId: number, origin: string): Promise<void> {
+  const st = await getAdminAnalytics(env);
+  await tgCall(token, 'sendMessage', {
+    chat_id: chatId,
+    parse_mode: 'HTML',
+    text: [
+      '<b>داشبورد مدیریت MiLi-Bot v4.0</b>',
+      '',
+      `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
+      `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,
+      `Workers: <b>${st.workers_count}</b> | Pages: <b>${st.pages_count}</b>`,
+      `خطاهای امروز: <b>${st.errors_today}</b> (کل خطاها: ${st.total_errors})`,
+      `دیتابیس: <code>${st.storage}</code>`,
+      '',
+      'برای ارسال همگانی: <code>/broadcast متن پیام</code>'
+    ].join('\n'),
+    reply_markup: {
+      inline_keyboard: [[{ text: 'باز کردن پنل مدیریت در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'danger' }]]
+    }
+  });
+}
+
+async function sendPanelsList(env: Env, token: string, chatId: number, userId: string, origin: string, admin: boolean): Promise<void> {
   const panels = await listUserPanels(env, userId);
   if (panels.length === 0) {
     await tgCall(token, 'sendMessage', {
       chat_id: chatId,
       parse_mode: 'HTML',
       text: 'هنوز پنلی ثبت نکرده‌اید.',
-      reply_markup: mainKeyboard(origin)
+      reply_markup: mainKeyboard(origin, admin)
     });
     return;
   }
@@ -584,7 +833,7 @@ async function sendPanelsList(env: Env, token: string, chatId: number, userId: s
     chat_id: chatId,
     parse_mode: 'HTML',
     text: `<b>پنل‌های شما (${panels.length})</b>\n\n${lines}`,
-    reply_markup: { inline_keyboard: [[{ text: 'مینی‌اپ MiLiOS', web_app: { url: `${origin}/webapp` } }]] }
+    reply_markup: { inline_keyboard: [[{ text: 'مدیریت در اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }]] }
   });
 }
 

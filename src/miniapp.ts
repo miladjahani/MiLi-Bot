@@ -1,568 +1,754 @@
-import { CF_AUTO_TOKEN_BASE } from './cf-deployer';
-import { MILI_LOGO_DATA_URI } from './logo';
+import { MILI_LOGO_PNG_B64 } from './logo';
 
-/**
- * MiLiOS v3.0 — Single-Page AMOLED Neon Telegram Mini App
- * Zero Emojis | Bilingual FA/EN | Pulsing Neon Buttons | Physics Cursor & Touch Ripples | Synced Browser & Telegram Chrome
- */
 export function renderMiniAppHtml(): string {
-  return `<!doctype html>
-<html lang="fa" dir="rtl" data-theme="dark">
+  return `<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="obsidian">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#000000" id="themeMeta">
-<title>MiLiOS Cloud Deployer</title>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0b0d12">
+<title>MiLiOS Mini App v4.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  color-scheme:dark;
-  --bg:#0b0d12;--bg2:#12151d;--surface:#12151d;--surface2:#181c26;
-  --border:rgba(255,255,255,.09);--border-hi:rgba(255,255,255,.18);
-  --text:#eef7f1;--text2:#b8cfc0;--muted:#789482;
-  --neon:#10b981;--cyan:#38bdf8;--danger:#ff4d6d;--warn:#f59e0b;
-  --r:18px;--r-sm:12px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace
+  --bg:#0b0d12;--s1:#12151d;--s2:#181c26;--s3:#202634;
+  --bd:rgba(255,255,255,0.08);--bd-hi:rgba(255,255,255,0.18);
+  --tx:#f1f5f9;--tx2:#cbd5e1;--mu:#8492a6;
+  --em:#10b981;--em-s:rgba(16,185,129,0.14);--em-on:#042f2e;
+  --sky:#38bdf8;--sky-s:rgba(56,189,248,0.14);
+  --amb:#f59e0b;--amb-s:rgba(245,158,11,0.15);
+  --vio:#a78bfa;--vio-s:rgba(167,139,250,0.15);
+  --rose:#fb7185;--rose-s:rgba(251,113,133,0.14);
+  --r:20px;--r-in:12px;--font:'Vazirmatn',system-ui,-apple-system,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sp:240ms cubic-bezier(0.34,1.45,0.64,1);
 }
-[data-theme="light"]{
-  color-scheme:light;
-  --bg:#f2f7f4;--bg2:#e5efe9;--surface:rgba(255,255,255,.94);--surface2:rgba(243,249,245,.98);
-  --border:rgba(5,150,105,.18);--border-hi:rgba(5,150,105,.46);
-  --text:#0a1f13;--text2:#2e4d3a;--muted:#587563;
-  --neon:#059669;--cyan:#0284c7
-}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{
-  min-height:100%;background:var(--bg);color:var(--text);
-  font-family:'Vazirmatn',system-ui,sans-serif;font-size:13.5px;line-height:1.6;
-  overflow-x:hidden;scrollbar-color:rgba(0,255,102,.32) transparent;scrollbar-width:thin
-}
-::selection{background:rgba(0,255,102,.28);color:#fff}
-::-webkit-scrollbar{width:5px;height:5px}
-::-webkit-scrollbar-thumb{background:rgba(0,255,102,.32);border-radius:99px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:var(--font);font-size:13.5px;line-height:1.55;overflow-x:hidden}
+.app{max-width:520px;margin:0 auto;padding:10px 10px 84px;display:flex;flex-direction:column;gap:11px}
 
-#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.75;transition:opacity .3s}
-html.gfx-off #bgCanvas,html.gfx-off .cursor-fx{display:none!important}
+/* Top Bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:var(--r);background:var(--s1);border:0.5px solid var(--bd)}
+.brand{display:flex;align-items:center;gap:9px}
+.logo{width:34px;height:34px;border-radius:11px;overflow:hidden;display:grid;place-items:center;background:var(--s2);border:0.5px solid var(--bd)}
+.logo svg{width:28px;height:28px}
+.b-name{font-size:14px;font-weight:700;display:block;line-height:1.15}
+.b-sub{font-size:10.5px;color:var(--mu);font-family:var(--mono)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;font-family:var(--mono);background:var(--em-s);color:var(--em)}
+.pill.sky{background:var(--sky-s);color:var(--sky)}
+.pill.amb{background:var(--amb-s);color:var(--amb)}
+.pill.rose{background:var(--rose-s);color:var(--rose)}
+.pill.vio{background:var(--vio-s);color:var(--vio)}
 
-.cursor-dot{
-  position:fixed;width:7px;height:7px;border-radius:50%;background:var(--neon);
-  box-shadow:0 0 12px var(--neon);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);opacity:0
-}
-.cursor-ring{
-  position:fixed;width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(0,255,102,.45);
-  pointer-events:none;z-index:9998;transform:translate(-50%,-50%);opacity:0
-}
-@media(pointer:coarse){.cursor-dot,.cursor-ring{display:none!important}}
-.ripple{
-  position:fixed;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--neon);
-  pointer-events:none;z-index:9997;transform:translate(-50%,-50%) scale(.4);opacity:.9;
-  animation:rip .52s cubic-bezier(.16,1,.3,1) forwards
-}
-@keyframes rip{to{transform:translate(-50%,-50%) scale(4.6);opacity:0}}
+/* Cards */
+.card{background:var(--s1);border:0.5px solid var(--bd);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:11px}
+.c-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.c-title{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700}
+.c-title svg{width:17px;height:17px;stroke-width:1.9;color:var(--em)}
+.sub-card{background:var(--s2);border:0.5px solid var(--bd);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
 
-.wrap{position:relative;z-index:2;max-width:480px;margin:0 auto;padding:12px 12px 32px;display:flex;flex-direction:column;gap:14px}
-
-/* Glass AMOLED Header — Zero Borders on Icon Buttons */
-.topbar{
-  position:sticky;top:8px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:10px 14px;border-radius:var(--r);background:rgba(2,10,5,.86);
-  border:0.5px solid var(--border)
-}
-[data-theme="light"] .topbar{background:rgba(255,255,255,.90)}
-.brand{display:flex;align-items:center;gap:10px}
-.brand img{width:34px;height:34px;border-radius:10px;object-fit:cover;box-shadow:0 0 14px rgba(0,255,102,.28)}
-.brand-t{display:flex;flex-direction:column;line-height:1.2}
-.brand-t b{font-size:14.5px;font-weight:700}
-.brand-t span{font-size:11px;color:var(--neon);font-family:var(--mono)}
-.hdr-acts{display:flex;align-items:center;gap:2px}
-.hdr-ico{
-  width:34px;height:34px;border:none!important;background:transparent!important;box-shadow:none!important;
-  color:var(--text2);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
-  cursor:pointer;text-decoration:none;transition:color .18s,transform .18s,filter .18s
-}
-.hdr-ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
-.hdr-ico:hover{color:var(--neon);transform:translateY(-1px);filter:drop-shadow(0 0 8px rgba(0,255,102,.55))}
-.hdr-ico:active{transform:scale(.9)}
-.lang-txt{font-size:11px;font-weight:700;font-family:var(--mono);color:var(--neon)}
-
-/* Interactive Tilt Cards */
-.card{
-  background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);
-  padding:16px;display:flex;flex-direction:column;gap:12px;
-  transition:border-color .22s,transform .22s ease;
-  will-change:transform
-}
-.card:hover{border-color:var(--border-hi)}
-.sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.sec-title{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--text)}
-.sec-title svg{width:17px;height:17px;stroke:var(--neon);fill:none;stroke-width:1.8}
-.badge{
-  padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;font-family:var(--mono);
-  background:rgba(0,255,102,.12);border:1px solid rgba(0,255,102,.32);color:var(--neon)
-}
-
-@keyframes neonPulse{
-  0%,100%{box-shadow:0 0 10px rgba(0,255,102,.34),inset 0 0 0 1px rgba(0,255,102,.55)}
-  50%{box-shadow:0 0 22px rgba(0,255,102,.72),inset 0 0 0 1px rgba(0,255,102,.92)}
-}
-@keyframes cyanPulse{
-  0%,100%{box-shadow:0 0 10px rgba(56,189,248,.32),inset 0 0 0 1px rgba(56,189,248,.55)}
-  50%{box-shadow:0 0 22px rgba(56,189,248,.70),inset 0 0 0 1px rgba(56,189,248,.92)}
-}
-
+/* Colorful Semantic Buttons */
 .btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
-  height:42px;padding:0 14px;border-radius:var(--r-sm);
-  border:0.5px solid var(--border);background:var(--surface2);color:var(--text);
-  font-family:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;
-  transition:transform .16s,border-color .18s,background .18s
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:39px;padding:0 14px;border-radius:999px;border:0.5px solid var(--bd-hi);
+  background:var(--s2);color:var(--tx);font-family:var(--font);font-size:12.5px;font-weight:600;
+  cursor:pointer;text-decoration:none;white-space:nowrap;
+  transition:transform var(--sp),border-radius var(--sp),opacity .15s;
 }
-.btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;flex-shrink:0}
-.btn:active{transform:scale(.96)}
-.btn:disabled{opacity:.55;pointer-events:none}
-.btn-prim{
-  background:linear-gradient(135deg,rgba(0,255,102,.22),rgba(16,185,129,.18));
-  border-color:rgba(0,255,102,.65);color:var(--text);
-}
-[data-theme="light"] .btn-prim{background:#059669;color:#fff;border-color:#059669}
-.btn-cyan{
-  background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(2,132,199,.18));
-  border-color:rgba(56,189,248,.65);color:var(--text);
-}
-.btn-sm{height:36px;font-size:12px;width:auto;padding:0 12px}
+.btn svg{width:16px;height:16px;stroke-width:1.9;flex-shrink:0}
+.btn:active{transform:scale(0.95);border-radius:12px}
+.btn.sm{height:32px;padding:0 11px;font-size:11.5px}
+.btn.full{width:100%}
+.btn-em{background:var(--em);color:var(--em-on);border-color:transparent}
+.btn-sky{background:var(--sky);color:#062030;border-color:transparent}
+.btn-amb{background:var(--amb);color:#2b1502;border-color:transparent}
+.btn-vio{background:var(--vio);color:#1b0b38;border-color:transparent}
+.btn-rose{background:var(--rose-s);color:var(--rose);border-color:rgba(251,113,133,0.35)}
+.btn-tonal{background:var(--em-s);color:var(--em);border-color:rgba(16,185,129,0.28)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 
-.row{display:flex;gap:8px;align-items:center}
-input,select{
-  width:100%;height:42px;padding:0 12px;border-radius:var(--r-sm);
-  border:0.5px solid var(--border);background:var(--bg2);color:var(--text);
-  font-family:var(--mono);font-size:12.5px;outline:none;transition:border-color .18s,box-shadow .18s
+/* Inputs */
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11.5px;font-weight:600;color:var(--mu)}
+input[type="text"],input[type="password"],textarea{
+  width:100%;padding:9px 11px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);
+  background:var(--bg);color:var(--tx);font-family:var(--font);font-size:12.5px;outline:none;
 }
-select{font-family:'Vazirmatn',system-ui,sans-serif}
-input:focus,select:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(0,255,102,.14)}
+input:focus,textarea:focus{border-color:var(--em)}
+.mono{font-family:var(--mono)!important;direction:ltr;text-align:left}
 
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px;border-radius:14px;background:var(--bg2);border:0.5px solid var(--border)}
-.seg button{
-  height:36px;border:none;border-radius:10px;background:transparent;color:var(--muted);
-  font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:.2s
-}
-.seg button.on{background:rgba(0,255,102,.18);color:var(--neon);box-shadow:inset 0 0 0 1px rgba(0,255,102,.45)}
+/* Segmented Target Toggle */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:var(--bg);border:0.5px solid var(--bd)}
+.seg-b{border:none;background:transparent;color:var(--mu);padding:8px;border-radius:999px;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
+.seg-b.on{background:var(--em-s);color:var(--em)}
 
-.pills{display:flex;flex-wrap:wrap;gap:8px}
-.pill-t{
-  padding:6px 11px;border-radius:99px;border:0.5px solid var(--border);background:var(--bg2);
-  color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.18s
-}
-.pill-t.on{border-color:var(--neon);color:var(--neon);background:rgba(0,255,102,.12)}
+/* Animated Install Progress Stepper */
+.prog-box{display:none;flex-direction:column;gap:9px;padding:12px;border-radius:15px;background:var(--bg);border:0.5px solid var(--em)}
+.prog-box.show{display:flex;animation:fadeUp .22s ease}
+.prog-track{height:6px;border-radius:99px;background:var(--s3);overflow:hidden}
+.prog-fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,var(--em),var(--sky));transition:width .45s cubic-bezier(0.22,1,0.36,1)}
+.step-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;padding:4px 2px}
+.step-dot{width:8px;height:8px;border-radius:50%;background:var(--s3);flex-shrink:0;transition:background .2s,transform .2s}
+.step-row.run .step-dot{background:var(--sky);animation:pulseDot 1s infinite}
+.step-row.ok .step-dot{background:var(--em)}
+.step-row.fail .step-dot{background:var(--rose)}
+@keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.45}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 
-.acc-box{
-  display:none;align-items:center;justify-content:space-between;gap:8px;
-  padding:9px 12px;border-radius:var(--r-sm);background:rgba(0,255,102,.08);
-  border:1px solid rgba(0,255,102,.32);font-size:12px
-}
-.acc-box.show{display:flex}
+/* Animated Live Ping Radar */
+.radar-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 8px}
+.radar{position:relative;width:104px;height:104px;border-radius:50%;background:var(--bg);border:0.5px solid var(--bd-hi);display:grid;place-items:center}
+.radar.active::before,.radar.active::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:1px solid var(--em);opacity:0;animation:radarWave 1.5s cubic-bezier(0,0,.2,1) infinite}
+.radar.active::after{animation-delay:.75s}
+@keyframes radarWave{0%{transform:scale(.82);opacity:.75}100%{transform:scale(1.38);opacity:0}}
+.radar-ms{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--em)}
+.radar-sub{font-size:10.5px;color:var(--mu);font-family:var(--mono)}
 
-.log{
-  display:none;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-sm);
-  background:var(--bg2);border:0.5px solid var(--border);font-size:12px;font-family:var(--mono);direction:ltr;text-align:left
-}
-.log.show{display:flex}
-.st-ok{color:var(--neon)}.st-warn{color:var(--warn)}.st-fail{color:var(--danger)}
-.res-link{
-  display:block;margin-top:8px;padding:10px 12px;border-radius:10px;text-align:center;
-  background:rgba(0,255,102,.14);border:1px solid var(--neon);color:var(--text);
-  text-decoration:none;font-family:'Vazirmatn',sans-serif;font-weight:700;word-break:break-all
-}
+/* Custom In-UI Dropdown (ZERO native select) */
+.m3-dd{position:relative;width:100%}
+.m3-dd-btn{width:100%;min-height:37px;padding:7px 11px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);background:var(--bg);color:var(--tx);font-family:var(--font);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
+.m3-dd.open .m3-dd-btn{border-color:var(--em)}
+.m3-dd-val{display:inline-flex;align-items:center;gap:7px}
+.m3-dd-panel{position:absolute;top:calc(100% + 5px);inset-inline:0;z-index:80;max-height:220px;overflow-y:auto;background:var(--s1);border:0.5px solid var(--bd-hi);border-radius:14px;padding:4px;display:none;flex-direction:column;gap:2px;box-shadow:0 12px 26px rgba(0,0,0,0.45)}
+.m3-dd.open .m3-dd-panel{display:flex}
+.m3-dd-opt{width:100%;border:none;background:transparent;color:var(--tx2);padding:8px 10px;border-radius:9px;cursor:pointer;font-family:var(--font);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start}
+.m3-dd-opt.on{background:var(--em-s);color:var(--em);font-weight:700}
+.svg-flag{width:20px;height:14px;border-radius:3px;flex-shrink:0;box-shadow:0 0 0 0.5px rgba(255,255,255,0.16)}
 
-/* Fluid Liquid-Morph Modal */
-.modal-bg{
-  position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;
-  background:rgba(0,0,0,.76);opacity:0;pointer-events:none;transition:opacity .25s
-}
-.modal-bg.open{opacity:1;pointer-events:auto}
-.modal-card{
-  width:min(440px,100%);background:#000000;border:1px solid var(--border-hi);border-radius:22px;
-  padding:18px;display:flex;flex-direction:column;gap:12px;
-  transform:translate(var(--ox,0px),var(--oy,0px)) scale(.18);opacity:0;
-  transition:transform .42s cubic-bezier(.22,1.24,.36,1),opacity .26s
-}
-.modal-bg.open .modal-card{transform:translate(0,0) scale(1);opacity:1}
+/* Lists & KPIs */
+.list{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow-y:auto}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;background:var(--s2);border:0.5px solid var(--bd);font-size:12px}
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;padding:11px 12px;display:flex;flex-direction:column;gap:4px}
+.kpi-k{font-size:11px;color:var(--mu);font-weight:600}
+.kpi-v{font-size:20px;font-weight:700;font-family:var(--mono);color:var(--tx)}
+.kpi-s{font-size:10.5px;color:var(--mu)}
 
-.toast{
-  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(18px);z-index:200;
-  padding:9px 16px;border-radius:99px;background:#031209;border:1px solid var(--neon);color:#eef7f1;
-  font-size:12px;font-weight:600;opacity:0;pointer-events:none;transition:.24s
+/* Tabs & Fixed Native Bottom Navigation */
+.pane{display:none;flex-direction:column;gap:11px}
+.pane.on{display:flex;animation:fadeUp .2s ease}
+.bnav{
+  position:fixed;bottom:0;left:0;right:0;z-index:60;
+  background:var(--s1);border-top:0.5px solid var(--bd);
+  padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));
 }
+.bnav-in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.bnav-in.has-admin{grid-template-columns:repeat(4,1fr)}
+.nb{
+  border:none;background:transparent;color:var(--mu);padding:6px 4px;border-radius:999px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-family:var(--font);font-size:10.5px;font-weight:600;cursor:pointer;
+  transition:background .15s,color .15s,transform var(--sp);
+}
+.nb svg{width:19px;height:19px;stroke-width:1.85}
+.nb:active{transform:scale(0.92)}
+.nb.on{background:var(--em-s);color:var(--em)}
+.nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
+
+/* Force-Join Gate Overlay */
+.gate{position:fixed;inset:0;z-index:150;background:var(--bg);display:none;place-items:center;padding:18px}
+.gate.show{display:grid}
+.gate-card{width:min(400px,100%);background:var(--s1);border:0.5px solid var(--bd-hi);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:13px;text-align:center}
+
+/* Toast */
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-16px);z-index:200;padding:8px 16px;border-radius:99px;background:var(--s3);border:0.5px solid var(--bd-hi);color:var(--tx);font-size:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-/* Material 3 Expressive (M3E) Tokens, Shape Morphing & Connected Segments */
-:root{
-  --shape-sm:8px;--shape-md:12px;--shape-xl:26px;--shape-full:999px;
-  --m3e-spring-fast:340ms cubic-bezier(.34,1.56,.64,1);
-  --m3e-spring:430ms cubic-bezier(.34,1.4,.64,1);
-}
-.topbar,.card,.modal-card{border-radius:var(--shape-xl)}
-.btn{
-  border-radius:var(--shape-full);
-  transition:transform var(--m3e-spring-fast),border-radius var(--m3e-spring-fast),border-color .16s,background .16s,box-shadow .16s
-}
-.btn:active{transform:scale(.96);border-radius:var(--shape-md)}
-.seg{gap:3px;border-radius:var(--shape-full)}
-.seg button{
-  border-radius:var(--shape-sm);
-  transition:border-radius var(--m3e-spring-fast),background .18s,color .18s,transform var(--m3e-spring-fast)
-}
-.seg button:first-child{border-start-start-radius:var(--shape-full);border-end-start-radius:var(--shape-full)}
-.seg button:last-child{border-start-end-radius:var(--shape-full);border-end-end-radius:var(--shape-full)}
-.seg button.on{border-radius:var(--shape-full)}
-.seg button:active{border-radius:var(--shape-md);transform:scale(.96)}
-.pill-t{border-radius:var(--shape-md);transition:border-radius var(--m3e-spring-fast),border-color .16s,background .16s,color .16s,transform var(--m3e-spring-fast)}
-.pill-t.on{border-radius:var(--shape-full)}
-.pill-t:active{border-radius:var(--shape-sm);transform:scale(.95)}
-.modal-card{transition:transform var(--m3e-spring),opacity .24s cubic-bezier(.2,0,0,1)}
-@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#bgCanvas{display:none!important}}
-
 </style>
 </head>
 <body>
 
-<div class="wrap">
-  <header class="topbar">
-    <div class="brand">
-      <img src="${MILI_LOGO_DATA_URI}" alt="MiLi">
-      <div class="brand-t">
-        <b>MiLiOS Deployer</b>
-        <span>v3.1 · M3E 2026</span>
-      </div>
-    </div>
-    <div class="hdr-acts">
-      <button class="hdr-ico lang-txt" type="button" id="langBtn" onclick="toggleLang()">EN</button>
-      <a class="hdr-ico" href="https://t.me/miliconfig" target="_blank" rel="noopener" title="@miliconfig">
-        <svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-      </a>
-      <button class="hdr-ico" type="button" onclick="toggleGfx()" title="Motion FX">
-        <svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M3 12h18"/><path d="M5.6 5.6l12.8 12.8"/><path d="M18.4 5.6L5.6 18.4"/></svg>
-      </button>
-      <button class="hdr-ico" type="button" onclick="toggleTheme()" title="Theme">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
-      </button>
-      <button class="hdr-ico" type="button" onclick="openGuide(event)" title="Guide">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- STEP 1: AUTO-TOKEN & VERIFY -->
-  <section class="card tilt">
-    <div class="sec-head">
-      <div class="sec-title">
-        <svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-        <span data-i18n="s1_title">۱. ساخت خودکار توکن کلودفلر</span>
-      </div>
-      <span class="badge">7 PERMS</span>
-    </div>
-    <a class="btn btn-cyan" id="btnAutoToken" href="#" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
-      <span data-i18n="s1_btn">ساخت خودکار توکن کم‌دسترسی کلودفلر</span>
-    </a>
-    <div class="row">
-      <input type="password" id="cfToken" placeholder="Cloudflare API Token..." autocomplete="off">
-      <button class="btn btn-sm btn-prim" type="button" id="btnVerify" data-i18n="verify">تأیید</button>
-    </div>
-    <div class="acc-box" id="accPill">
-      <b id="accName">—</b>
-      <span id="accSub" style="font-family:var(--mono);color:var(--neon)">—</span>
-    </div>
-  </section>
-
-  <!-- STEP 2: TOKEN-ONLY DEPLOY -->
-  <section class="card tilt">
-    <div class="sec-head">
-      <div class="sec-title">
-        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg>
-        <span data-i18n="s2_title">۲. استقرار تک‌کلیکه پنل MiLiOS</span>
-      </div>
-      <span class="badge">TOKEN ONLY</span>
-    </div>
-    <div class="seg">
-      <button type="button" id="tWorker" class="on">Cloudflare Workers</button>
-      <button type="button" id="tPages">Cloudflare Pages</button>
-    </div>
-    <div class="pills">
-      <button type="button" class="pill-t on" id="pD1">D1 Database</button>
-      <button type="button" class="pill-t on" id="pProxy">ProxyIP Pool</button>
-      <button type="button" class="pill-t on" id="pSmart">Smart Placement</button>
-    </div>
-    <button class="btn btn-prim" type="button" id="btnDeploy">
-      <svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
-      <span data-i18n="s2_btn">استقرار خودکار پنل MiLiOS v4.0</span>
-    </button>
-    <div class="log" id="deployLog"></div>
-  </section>
-
-  <!-- STEP 3: IN-PLACE PANEL UPDATER & DOCTOR -->
-  <section class="card tilt">
-    <div class="sec-head">
-      <div class="sec-title">
-        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-        <span data-i18n="s3_title">۳. آپدیت پنل و تست سلامت</span>
-      </div>
-      <button class="btn btn-sm" type="button" id="btnLoadProjs" data-i18n="load_list">لیست پروژه‌ها</button>
-    </div>
-    <select id="projSelect"><option value="">—</option></select>
-    <div class="row">
-      <button class="btn btn-prim" type="button" id="btnUpdate" data-i18n="s3_upd">آپدیت هسته پنل</button>
-      <button class="btn" type="button" id="btnDoctor" data-i18n="s3_doc">تست سلامت ۱۱۰۱</button>
-    </div>
-    <div class="log" id="updateLog"></div>
-  </section>
-</div>
-
-<!-- FLUID LIQUID GUIDE MODAL -->
-<div class="modal-bg" id="guideModal" onclick="if(event.target.id==='guideModal')closeGuide()">
-  <div class="modal-card">
-    <div class="sec-head">
-      <div class="sec-title">
-        <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
-        <span data-i18n="g_title">راهنمای سریع MiLiOS</span>
-      </div>
-      <button class="hdr-ico" type="button" onclick="closeGuide()">
-        <svg viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
-      </button>
-    </div>
-    <p style="font-size:12.5px;color:var(--text2)" data-i18n="g_body">۱. روی دکمه ساخت خودکار توکن بزنید و در صفحه کلودفلر Continue to summary و Create Token را بزنید. ۲. توکن را اینجا وارد و تأیید کنید. ۳. بدون نیاز به Account ID، پنل خود را با یک کلیک مستقر یا آپدیت کنید.</p>
-    <a class="btn btn-cyan" href="https://t.me/miliconfig" target="_blank" rel="noopener">@miliconfig</a>
+<!-- Force-Join Gate -->
+<div class="gate" id="joinGate">
+  <div class="gate-card">
+    <div style="display:flex;justify-content:center"><div class="logo" style="width:52px;height:52px;border-radius:16px"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div></div>
+    <div style="font-size:16px;font-weight:700">عضویت اجباری MiLiOS</div>
+    <div style="font-size:12.5px;color:var(--mu)">برای استفاده رایگان از اپلیکیشن و استقرار پنل، لطفاً در کانال <b>@miliconfig</b> و گروه پشتیبانی عضو شوید:</div>
+    <a class="btn btn-sky full" href="https://t.me/miliconfig" target="_blank" rel="noopener">عضویت در کانال @miliconfig</a>
+    <a class="btn btn-vio full" href="https://t.me/+OEOVd3KcJtxmYTE0" target="_blank" rel="noopener">عضویت در گروه پشتیبانی</a>
+    <button class="btn btn-em full" type="button" onclick="checkMembership(true)">عضو شدم — بررسی و ورود</button>
   </div>
 </div>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
+      <div>
+        <span class="b-name">MiLiOS Deployer</span>
+        <span class="b-sub">v4.0 · EDGE DEPLOYER</span>
+      </div>
+    </div>
+    <span class="pill" id="rolePill">FREE</span>
+  </header>
+
+  <!-- TAB 1: DEPLOY (WITH ANIMATED STEPPER) -->
+  <section class="pane on" id="pane-deploy">
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
+          <span>استقرار تک‌کلیکی پنل MiLiOS</span>
+        </div>
+        <span class="pill sky">Token-Only</span>
+      </div>
+
+      <a class="btn btn-sky full" href="/auto-token" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+        <span>ساخت خودکار توکن کلودفلر (۱ کلیک)</span>
+      </a>
+
+      <div class="field">
+        <label>توکن کلودفلر (Cloudflare API Token)</label>
+        <input type="password" id="cfToken" class="mono" placeholder="cfat_... or API Token" oninput="saveTokenLocal()">
+      </div>
+
+      <div class="field">
+        <label>بستر استقرار رایگان</label>
+        <div class="seg">
+          <button type="button" class="seg-b on" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
+          <button type="button" class="seg-b" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>نام پروژه (اختیاری — خالی = نام خنثی خودکار)</label>
+        <input type="text" id="projName" class="mono" placeholder="auto neutral name">
+      </div>
+
+      <button class="btn btn-em full" type="button" id="deployBtn" onclick="startAnimatedDeploy()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14"/><path d="M13 5l7 7-7 7"/></svg>
+        <span>نصب و راه‌اندازی خودکار پنل</span>
+      </button>
+
+      <!-- Animated 5-Step Progress -->
+      <div class="prog-box" id="deployProg">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700">
+          <span id="progLabel">در حال شروع...</span>
+          <span class="mono" id="progPct">0%</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+        <div id="progSteps"></div>
+      </div>
+
+      <!-- Deploy Result -->
+      <div class="sub-card" id="deployRes" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: UPDATE & REPAIR -->
+  <section class="pane" id="pane-manage">
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>بروزرسانی و تعمیر پنل‌ها</span>
+        </div>
+        <button class="btn sm btn-sky" type="button" onclick="loadCfProjects()">دریافت لیست</button>
+      </div>
+      <div style="font-size:12px;color:var(--mu)">با استفاده از توکن کلودفلر، تمام پروژه‌های Worker و Pages شما شناسایی شده و بدون حذف کاربران آپدیت یا تعمیر می‌شوند.</div>
+      <div class="list" id="cfProjectsList">
+        <div style="text-align:center;color:var(--mu);padding:14px;font-size:12px">دکمه دریافت لیست را بزنید</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LIVE TEST, BACKUP & PROXIES -->
+  <section class="pane" id="pane-tools">
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l5-5"/></svg>
+          <span>تست زنده سلامت و پینگ پنل</span>
+        </div>
+        <span class="pill" id="pingBadge">READY</span>
+      </div>
+      <div class="field">
+        <label>آدرس پنل (Worker یا Pages)</label>
+        <input type="text" id="testUrl" class="mono" placeholder="https://your-panel.workers.dev">
+      </div>
+      <button class="btn btn-em full" type="button" onclick="runAnimatedPing()">شروع تست زنده و بررسی خطای ۱۱۰۱</button>
+      <div class="radar-wrap">
+        <div class="radar" id="pingRadar">
+          <div style="text-align:center">
+            <div class="radar-ms" id="radarMs">--</div>
+            <div class="radar-sub" id="radarSub">MS · EDGE</div>
+          </div>
+        </div>
+        <div id="pingReport" style="font-size:12px;color:var(--tx2);text-align:center"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/></svg>
+          <span>بکاپ پنل‌های ثبت‌شده</span>
+        </div>
+      </div>
+      <div class="row2">
+        <button class="btn btn-amb" type="button" onclick="downloadMiniBackup()">دانلود فایل بکاپ JSON</button>
+        <button class="btn" type="button" onclick="loadSavedPanels()">نمایش پنل‌های من</button>
+      </div>
+      <div class="list" id="savedPanelsList" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/></svg>
+          <span>مخزن زنده ProxyIP (۲۱ کشور)</span>
+        </div>
+      </div>
+      <div class="m3-dd" id="dd-proxyCc"></div>
+      <div class="list" id="proxyList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ADMIN MANAGEMENT (STRICTLY VISIBLE ONLY FOR 367885817) -->
+  <section class="pane" id="pane-admin">
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
+          <span>داشبورد مدیریت ادمین</span>
+        </div>
+        <button class="btn sm btn-rose" type="button" onclick="loadAdminStats()">بروزرسانی آمار</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-k">کل کاربران</span><span class="kpi-v" id="adUsers">0</span><span class="kpi-s" id="adUsersSub">فعال امروز: 0</span></div>
+        <div class="kpi"><span class="kpi-k">کل نصب‌ها</span><span class="kpi-v" id="adInst">0</span><span class="kpi-s" id="adInstSub">امروز: 0</span></div>
+        <div class="kpi"><span class="kpi-k">Workers / Pages</span><span class="kpi-v" id="adWP">0 / 0</span><span class="kpi-s" id="adFail">ناموفق: 0</span></div>
+        <div class="kpi"><span class="kpi-k">خطاهای امروز</span><span class="kpi-v" style="color:var(--rose)" id="adErr">0</span><span class="kpi-s" id="adErrTot">کل خطاها: 0</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی به همه کاربران</span></div>
+      <textarea id="bcText" rows="3" placeholder="متن پیام همگانی (پشتیبانی از HTML)..."></textarea>
+      <button class="btn btn-sky full" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
+    </div>
+
+    <div class="card">
+      <div class="c-title"><svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>تعویض ربات (تغییر توکن)</span></div>
+      <div style="font-size:11.5px;color:var(--mu)">با وارد کردن توکن ربات جدید از BotFather، وب‌هوک و مینی‌اپ به‌صورت خودکار روی ربات جدید فعال می‌شوند.</div>
+      <input type="text" id="newBotTok" class="mono" placeholder="123456789:AA...">
+      <button class="btn btn-amb full" type="button" onclick="swapBotToken()">تأیید و تعویض ربات فعال</button>
+    </div>
+
+    <div class="card">
+      <div class="c-title"><svg style="color:var(--vio)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>شناسه عددی گروه عضویت اجباری</span></div>
+      <div style="display:flex;gap:7px">
+        <input type="text" id="grpChatId" class="mono" placeholder="-100xxxxxxxxxx (خودکار ثبت می‌شود)">
+        <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="c-title"><svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>گزارش خطاهای اخیر</span></div>
+      <div class="list" id="adErrList"></div>
+    </div>
+
+    <div class="card">
+      <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>کاربران اخیر ربات</span></div>
+      <div class="list" id="adUserList"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Native App Bottom Navigation -->
+<nav class="bnav">
+  <div class="bnav-in" id="bnavIn">
+    <button type="button" class="nb on" data-t="deploy" onclick="goTab('deploy')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
+      <span>استقرار</span>
+    </button>
+    <button type="button" class="nb" data-t="manage" onclick="goTab('manage')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span>آپدیت و تعمیر</span>
+    </button>
+    <button type="button" class="nb" data-t="tools" onclick="goTab('tools')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+      <span>تست و بکاپ</span>
+    </button>
+    <button type="button" class="nb admin-nb" id="navAdmin" data-t="admin" onclick="goTab('admin')" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
+      <span>مدیریت</span>
+    </button>
+  </div>
+</nav>
 
 <div class="toast" id="toast"></div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) {
-  tg.ready(); tg.expand();
-  try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); } catch {}
+if (tg) { tg.ready(); tg.expand(); }
+const INIT_DATA = (tg && tg.initData) || '';
+let TARGET = 'worker';
+let IS_ADMIN = false;
+
+const REGIONS = [
+  ['DE','Germany'],['NL','Netherlands'],['FI','Finland'],['GB','UK'],['US','USA'],
+  ['FR','France'],['SG','Singapore'],['JP','Japan'],['TR','Turkey'],['SE','Sweden'],
+  ['CH','Switzerland'],['PL','Poland'],['CA','Canada'],['AU','Australia'],['HK','Hong Kong'],
+  ['KR','Korea'],['AE','UAE'],['IT','Italy'],['ES','Spain'],['AT','Austria'],['BR','Brazil']
+];
+
+function svgFlag(cc){
+  cc = String(cc || 'DE').toUpperCase();
+  const w = i => '<svg class="svg-flag" viewBox="0 0 21 15">' + i + '</svg>';
+  const h3 = (a,b,c) => w('<rect width="21" height="5" fill="'+a+'"/><rect y="5" width="21" height="5" fill="'+b+'"/><rect y="10" width="21" height="5" fill="'+c+'"/>');
+  const v3 = (a,b,c) => w('<rect width="7" height="15" fill="'+a+'"/><rect x="7" width="7" height="15" fill="'+b+'"/><rect x="14" width="7" height="15" fill="'+c+'"/>');
+  const m = {
+    DE:h3('#111','#dd0000','#ffce00'), NL:h3('#ae1c28','#fff','#21468b'),
+    FI:w('<rect width="21" height="15" fill="#fff"/><rect x="6" width="3.5" height="15" fill="#003580"/><rect y="5.7" width="21" height="3.5" fill="#003580"/>'),
+    GB:w('<rect width="21" height="15" fill="#012169"/><path d="M10.5 0V15M0 7.5H21" stroke="#fff" stroke-width="4"/><path d="M10.5 0V15M0 7.5H21" stroke="#c8102e" stroke-width="2.2"/>'),
+    US:w('<rect width="21" height="15" fill="#b22234"/><rect y="3" width="21" height="2" fill="#fff"/><rect y="7" width="21" height="2" fill="#fff"/><rect y="11" width="21" height="2" fill="#fff"/><rect width="9" height="8" fill="#3c3b6e"/>'),
+    FR:v3('#002395','#fff','#ed2939'),
+    SG:w('<rect width="21" height="7.5" fill="#ef3340"/><rect y="7.5" width="21" height="7.5" fill="#fff"/>'),
+    JP:w('<rect width="21" height="15" fill="#fff"/><circle cx="10.5" cy="7.5" r="4" fill="#bc002d"/>'),
+    TR:w('<rect width="21" height="15" fill="#e30a17"/><circle cx="9" cy="7.5" r="3.5" fill="#fff"/><circle cx="10" cy="7.5" r="2.8" fill="#e30a17"/>'),
+    SE:w('<rect width="21" height="15" fill="#006aa7"/><rect x="6" width="3" height="15" fill="#fecc00"/><rect y="6" width="21" height="3" fill="#fecc00"/>'),
+    CH:w('<rect width="21" height="15" fill="#d52b1e"/><rect x="9" y="3" width="3" height="9" fill="#fff"/><rect x="6" y="6" width="9" height="3" fill="#fff"/>'),
+    PL:w('<rect width="21" height="7.5" fill="#fff"/><rect y="7.5" width="21" height="7.5" fill="#dc143c"/>'),
+    CA:v3('#d80621','#fff','#d80621'),
+    AU:w('<rect width="21" height="15" fill="#012169"/><circle cx="15" cy="7.5" r="2" fill="#fff"/>'),
+    HK:w('<rect width="21" height="15" fill="#de2910"/><circle cx="10.5" cy="7.5" r="3" fill="none" stroke="#fff" stroke-width="1.5"/>'),
+    KR:w('<rect width="21" height="15" fill="#fff"/><circle cx="10.5" cy="7.5" r="3.5" fill="#cd2e3a"/>'),
+    AE:w('<rect x="5" width="16" height="5" fill="#00732f"/><rect x="5" y="5" width="16" height="5" fill="#fff"/><rect x="5" y="10" width="16" height="5" fill="#111"/><rect width="5" height="15" fill="#f00"/>'),
+    IT:v3('#009246','#fff','#ce2b37'), ES:h3('#aa151b','#f1bf00','#aa151b'), AT:h3('#ed2939','#fff','#ed2939'),
+    BR:w('<rect width="21" height="15" fill="#009c3b"/><polygon points="10.5,2 18.5,7.5 10.5,13 2.5,7.5" fill="#ffdf00"/><circle cx="10.5" cy="7.5" r="2.5" fill="#002776"/>')
+  };
+  return m[cc] || m.DE;
 }
-function haptic(){ try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch {} }
 
-const CF_BASE = ${JSON.stringify(CF_AUTO_TOKEN_BASE)};
-document.getElementById('btnAutoToken').href = CF_BASE + '&name=' + encodeURIComponent('MiLiOS-' + Math.random().toString(36).slice(2, 7).toUpperCase());
+function haptic(type){ try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(type || 'light'); } catch {} }
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(window.__t); window.__t = setTimeout(() => el.classList.remove('show'), 2500);
+}
+function cp(txt){ navigator.clipboard.writeText(txt).then(() => { haptic('light'); toast('کپی شد'); }); }
 
-const I18N = {
-  fa: {
-    s1_title:'۱. ساخت خودکار توکن کلودفلر', s1_btn:'ساخت خودکار توکن کم‌دسترسی کلودفلر', verify:'تأیید',
-    s2_title:'۲. استقرار تک‌کلیکه پنل MiLiOS', s2_btn:'استقرار خودکار پنل MiLiOS v4.0',
-    s3_title:'۳. آپدیت پنل و تست سلامت', load_list:'لیست پروژه‌ها', s3_upd:'آپدیت هسته پنل', s3_doc:'تست سلامت ۱۱۰۱',
-    g_title:'راهنمای سریع MiLiOS',
-    g_body:'۱. روی دکمه ساخت خودکار توکن بزنید و در کلودفلر Create Token را بزنید. ۲. توکن را اینجا وارد و تأیید کنید. ۳. بدون نیاز به Account ID پنل خود را مستقر یا آپدیت کنید.'
-  },
-  en: {
-    s1_title:'1. Auto-Generate Cloudflare Token', s1_btn:'Generate Minimal-Scope CF Token', verify:'Verify',
-    s2_title:'2. One-Click MiLiOS Deploy', s2_btn:'Deploy MiLiOS v4.0 Panel',
-    s3_title:'3. Panel Updater & Health Doctor', load_list:'Load Projects', s3_upd:'Update Panel Core', s3_doc:'Run 1101 Doctor',
-    g_title:'MiLiOS Quick Guide',
-    g_body:'1. Tap Generate Token and click Create Token in Cloudflare. 2. Paste and verify your token here. 3. Deploy or update your panel in one tap with zero manual Account ID.'
+async function api(path, opts = {}){
+  const r = await fetch(path, {
+    headers: { 'Content-Type':'application/json', 'X-Telegram-Init-Data': INIT_DATA, ...(opts.headers || {}) },
+    ...opts
+  });
+  return r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status }));
+}
+
+function goTab(tab){
+  haptic('light');
+  document.querySelectorAll('.nb').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  if (tab === 'admin' && IS_ADMIN) loadAdminStats();
+}
+
+function saveTokenLocal(){ localStorage.setItem('mili_cf_tok', document.getElementById('cfToken').value.trim()); }
+function setTarget(t){
+  TARGET = t;
+  document.getElementById('tgt-worker').classList.toggle('on', t === 'worker');
+  document.getElementById('tgt-pages').classList.toggle('on', t === 'pages');
+}
+
+/* Force-Join & Role Check */
+async function checkMembership(showToast){
+  const r = await api('/api/miniapp/me');
+  if (!r.ok) return;
+  IS_ADMIN = Boolean(r.is_admin);
+  if (IS_ADMIN) {
+    document.getElementById('navAdmin').style.display = 'flex';
+    document.getElementById('bnavIn').classList.add('has-admin');
+    const pill = document.getElementById('rolePill');
+    pill.textContent = 'ADMIN'; pill.className = 'pill rose';
   }
-};
-let LANG = localStorage.getItem('mili_mini_lang') || 'fa';
-function applyLang(){
-  document.documentElement.lang = LANG;
-  document.documentElement.dir = LANG === 'fa' ? 'rtl' : 'ltr';
-  document.getElementById('langBtn').textContent = LANG === 'fa' ? 'EN' : 'FA';
-  document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (I18N[LANG][k]) el.textContent = I18N[LANG][k]; });
-}
-function toggleLang(){ haptic(); LANG = LANG === 'fa' ? 'en' : 'fa'; localStorage.setItem('mili_mini_lang', LANG); applyLang(); }
-applyLang();
-
-function toast(m){
-  const el = document.getElementById('toast'); el.textContent = m; el.classList.add('show');
-  clearTimeout(window.__t); window.__t = setTimeout(() => el.classList.remove('show'), 2300);
-}
-function toggleTheme(){
-  haptic();
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  const bg = next === 'dark' ? '#000000' : '#f2f7f4';
-  document.getElementById('themeMeta').setAttribute('content', bg);
-  try { tg && tg.setHeaderColor(bg); tg && tg.setBackgroundColor(bg); } catch {}
-}
-function toggleGfx(){ haptic(); document.documentElement.classList.toggle('gfx-off'); }
-
-function openGuide(ev){
-  haptic();
-  const bg = document.getElementById('guideModal');
-  const card = bg.querySelector('.modal-card');
-  if (ev && ev.currentTarget) {
-    const r = ev.currentTarget.getBoundingClientRect();
-    card.style.setProperty('--ox', Math.round(r.left + r.width/2 - innerWidth/2) + 'px');
-    card.style.setProperty('--oy', Math.round(r.top + r.height/2 - innerHeight/2) + 'px');
-  }
-  requestAnimationFrame(() => bg.classList.add('open'));
-}
-function closeGuide(){ document.getElementById('guideModal').classList.remove('open'); }
-
-const headers = () => ({ 'Content-Type': 'application/json', 'X-Telegram-Init-Data': (tg && tg.initData) || '' });
-let target = 'worker', optD1 = true, optProxy = true, optSmart = true;
-document.getElementById('tWorker').onclick = () => { haptic(); target = 'worker'; document.getElementById('tWorker').classList.add('on'); document.getElementById('tPages').classList.remove('on'); };
-document.getElementById('tPages').onclick = () => { haptic(); target = 'pages'; document.getElementById('tPages').classList.add('on'); document.getElementById('tWorker').classList.remove('on'); };
-function bindPill(id, get, set){ const el = document.getElementById(id); el.onclick = () => { haptic(); set(!get()); el.classList.toggle('on', get()); }; }
-bindPill('pD1', () => optD1, v => optD1 = v);
-bindPill('pProxy', () => optProxy, v => optProxy = v);
-bindPill('pSmart', () => optSmart, v => optSmart = v);
-
-const tokenInput = document.getElementById('cfToken');
-tokenInput.value = sessionStorage.getItem('mili_cf_token') || '';
-tokenInput.addEventListener('input', () => sessionStorage.setItem('mili_cf_token', tokenInput.value.trim()));
-
-async function verifyToken(){
-  haptic();
-  const cfApiToken = tokenInput.value.trim();
-  if (!cfApiToken) return toast(LANG === 'fa' ? 'ابتدا توکن را وارد کنید' : 'Enter token first');
-  const res = await fetch('/api/miniapp/verify-cf', { method: 'POST', headers: headers(), body: JSON.stringify({ cfApiToken }) });
-  const j = await res.json();
-  const pill = document.getElementById('accPill');
-  if (j.ok) {
-    document.getElementById('accName').textContent = j.accountName || 'Verified';
-    document.getElementById('accSub').textContent = j.subdomain ? j.subdomain + '.workers.dev' : (j.accountId || '').slice(0, 8);
-    pill.classList.add('show');
-    loadProjects(true);
-    toast(LANG === 'fa' ? 'توکن تأیید شد' : 'Token verified');
+  const gate = document.getElementById('joinGate');
+  if (r.verified && !IS_ADMIN && r.membership && !r.membership.ok) {
+    gate.classList.add('show');
+    if (showToast) toast('لطفاً ابتدا در کانال و گروه عضو شوید');
   } else {
-    pill.classList.remove('show');
-    toast(j.error || 'Invalid token');
+    gate.classList.remove('show');
+    if (showToast) toast('عضویت تأیید شد');
   }
 }
-document.getElementById('btnVerify').onclick = verifyToken;
 
-async function loadProjects(silent){
-  const cfApiToken = tokenInput.value.trim();
-  if (!cfApiToken) { if (!silent) toast('Enter token first'); return; }
-  const sel = document.getElementById('projSelect');
-  sel.innerHTML = '<option value="">Loading...</option>';
-  const res = await fetch('/api/miniapp/list-cf', { method: 'POST', headers: headers(), body: JSON.stringify({ cfApiToken }) });
-  const j = await res.json();
-  if (!j.ok) { sel.innerHTML = '<option value="">Error</option>'; return; }
-  const all = [...(j.workers || []), ...(j.pages || [])];
-  sel.innerHTML = all.length
-    ? all.map(p => '<option value="' + p.target + '|' + p.name + '|' + p.url + '">[' + p.target.toUpperCase() + '] ' + p.name + '</option>').join('')
-    : '<option value="">No projects found</option>';
+/* Animated 5-Step Deploy */
+const STEP_NAMES = ['تأیید توکن کلودفلر','بسته‌بندی هسته MiLiOS','ساخت اتمیک دیتابیس D1','استقرار روی کلودفلر','تست سلامت ۱۱۰۱'];
+function renderProgSteps(activeIdx, failed){
+  document.getElementById('progSteps').innerHTML = STEP_NAMES.map((name, i) => {
+    const cls = i < activeIdx ? 'ok' : (i === activeIdx ? (failed ? 'fail' : 'run') : '');
+    return '<div class="step-row '+cls+'"><span>'+name+'</span><span class="step-dot"></span></div>';
+  }).join('');
 }
-document.getElementById('btnLoadProjs').onclick = () => { haptic(); loadProjects(false); };
 
-document.getElementById('btnDeploy').onclick = async () => {
-  haptic();
-  const cfApiToken = tokenInput.value.trim();
-  if (!cfApiToken) return toast('Enter Cloudflare API token');
-  const btn = document.getElementById('btnDeploy');
-  const log = document.getElementById('deployLog');
-  btn.disabled = true; log.className = 'log show';
-  log.innerHTML = 'Deploying MiLiOS v4.0 to Cloudflare Edge...';
-  try {
-    const res = await fetch('/api/miniapp/deploy', {
-      method: 'POST', headers: headers(),
-      body: JSON.stringify({ cfApiToken, target, enableD1: optD1, seedProxyIps: optProxy, smartPlacement: optSmart })
-    });
-    const j = await res.json();
-    const lines = (j.steps || []).map(s => '<div class="st-' + s.status + '">[' + s.status.toUpperCase() + '] ' + s.step + ': ' + s.detail + '</div>').join('');
-    if (j.ok) {
-      log.innerHTML = lines + '<a class="res-link" href="' + j.panelUrl + '" target="_blank">Open MiLiOS Panel<br>' + j.panelUrl + '</a>';
-      loadProjects(true);
-    } else {
-      log.innerHTML = lines + '<div class="st-fail">Error: ' + (j.error || 'Failed') + '</div>';
+async function startAnimatedDeploy(){
+  const tok = document.getElementById('cfToken').value.trim();
+  if (tok.length < 20) return toast('توکن کلودفلر را وارد کنید');
+  haptic('medium');
+  const btn = document.getElementById('deployBtn');
+  btn.disabled = true; btn.style.opacity = '0.6';
+  const box = document.getElementById('deployProg');
+  const resBox = document.getElementById('deployRes');
+  resBox.style.display = 'none';
+  box.classList.add('show');
+
+  let stepIdx = 0;
+  const setStep = (idx, pct, lbl) => {
+    stepIdx = idx;
+    document.getElementById('progFill').style.width = pct + '%';
+    document.getElementById('progPct').textContent = pct + '%';
+    document.getElementById('progLabel').textContent = lbl;
+    renderProgSteps(idx, false);
+  };
+  setStep(0, 15, 'در حال تأیید توکن کلودفلر...');
+  const timer = setInterval(() => {
+    if (stepIdx < 3) {
+      stepIdx++;
+      setStep(stepIdx, 20 + stepIdx * 20, STEP_NAMES[stepIdx] + '...');
     }
-  } catch { log.innerHTML = '<div class="st-fail">Network error</div>'; }
-  finally { btn.disabled = false; }
-};
+  }, 1900);
 
-document.getElementById('btnUpdate').onclick = async () => {
-  haptic();
-  const cfApiToken = tokenInput.value.trim();
-  const val = document.getElementById('projSelect').value;
-  if (!cfApiToken || !val) return toast('Select a project first');
-  const [t, name] = val.split('|');
-  const log = document.getElementById('updateLog');
-  log.className = 'log show'; log.innerHTML = 'Updating ' + name + '...';
-  const res = await fetch('/api/miniapp/update', {
-    method: 'POST', headers: headers(),
-    body: JSON.stringify({ cfApiToken, target: t, projectName: name })
+  const r = await api('/api/miniapp/deploy', {
+    method: 'POST',
+    body: JSON.stringify({
+      cfApiToken: tok,
+      target: TARGET,
+      projectName: document.getElementById('projName').value.trim() || undefined,
+      enableD1: true,
+      seedProxyIps: true,
+      smartPlacement: true
+    })
   });
-  const j = await res.json();
-  const lines = (j.steps || []).map(s => '<div class="st-' + s.status + '">[' + s.status.toUpperCase() + '] ' + s.step + ': ' + s.detail + '</div>').join('');
-  log.innerHTML = j.ok
-    ? lines + '<div class="st-ok" style="margin-top:4px;font-weight:700">Updated (' + j.sizeKb + ' KB)</div>'
-    : lines + '<div class="st-fail">Error: ' + (j.error || 'Failed') + '</div>';
-};
+  clearInterval(timer);
+  btn.disabled = false; btn.style.opacity = '1';
 
-document.getElementById('btnDoctor').onclick = async () => {
-  haptic();
-  const val = document.getElementById('projSelect').value;
-  const url = (val && val.split('|')[2]) || prompt('Panel URL:');
-  if (!url) return;
-  const log = document.getElementById('updateLog');
-  log.className = 'log show'; log.innerHTML = 'Running 1101 health check...';
-  const res = await fetch('/api/miniapp/doctor', { method: 'POST', headers: headers(), body: JSON.stringify({ url }) });
-  const j = await res.json();
-  log.innerHTML = '<div class="' + (j.ok ? 'st-ok' : 'st-fail') + '">' + j.diagnosis + '</div>';
-};
-
-/* Neon Wave Canvas + Physics Cursor + Touch Ripple + Subtle 3D Card Tilt */
-(function(){
-  const c = document.getElementById('bgCanvas'), ctx = c.getContext('2d');
-  let w = 0, h = 0, t = 0;
-  function resize(){ w = c.width = innerWidth; h = c.height = innerHeight; }
-  resize(); addEventListener('resize', resize);
-  const pts = Array.from({length: 22}, () => ({ x: Math.random(), y: Math.random(), vx: (Math.random()-.5)*.0006, vy: (Math.random()-.5)*.0006 }));
-  function draw(){
-    if (!document.documentElement.classList.contains('gfx-off')) {
-      ctx.clearRect(0, 0, w, h); t += 0.015;
-      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-      ctx.strokeStyle = isLight ? 'rgba(5,150,105,0.14)' : 'rgba(0,255,102,0.15)';
-      ctx.lineWidth = 1;
-      for (let r = 0; r < 7; r++) {
-        ctx.beginPath();
-        const by = h * 0.22 + (r / 7) * h * 0.72;
-        for (let x = 0; x <= w; x += 26) {
-          const y = by + Math.sin(x * 0.01 + t + r * 0.7) * 16;
-          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-      ctx.fillStyle = isLight ? 'rgba(2,132,199,0.35)' : 'rgba(56,189,248,0.45)';
-      pts.forEach(p => {
-        p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1;
-        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1.8, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-    requestAnimationFrame(draw);
+  if (r.ok) {
+    setStep(5, 100, 'استقرار با موفقیت کامل شد!');
+    haptic('heavy');
+    document.getElementById('testUrl').value = r.url;
+    resBox.style.display = 'flex';
+    resBox.innerHTML = \`
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>پنل آماده است!</b><span class="pill">\${r.target.toUpperCase()}</span>
+      </div>
+      <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--sky)">\${r.panelUrl}</div>
+      <div class="row2">
+        <a class="btn sm btn-em" href="\${r.panelUrl}" target="_blank" rel="noopener">ورود به پنل</a>
+        <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی لینک</button>
+      </div>
+    \`;
+  } else {
+    document.getElementById('progFill').style.background = 'var(--rose)';
+    document.getElementById('progLabel').textContent = 'خطا در استقرار';
+    renderProgSteps(stepIdx, true);
+    resBox.style.display = 'flex';
+    resBox.innerHTML = '<div style="color:var(--rose);font-size:12px">' + (r.error || 'خطای نامشخص') + '</div>';
   }
-  requestAnimationFrame(draw);
+}
 
-  const dot = document.getElementById('cursorDot'), ring = document.getElementById('cursorRing');
-  if (dot && ring && matchMedia('(pointer:fine)').matches) {
-    let mx = -99, my = -99, rx = -99, ry = -99;
-    addEventListener('pointermove', e => {
-      mx = e.clientX; my = e.clientY;
-      dot.style.opacity = '1'; ring.style.opacity = '1';
-      dot.style.left = mx + 'px'; dot.style.top = my + 'px';
-    });
-    (function loop(){ rx += (mx - rx) * .18; ry += (my - ry) * .18; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(loop); })();
+/* Update, Repair & Manage CF Projects */
+async function loadCfProjects(){
+  const tok = document.getElementById('cfToken').value.trim();
+  if (tok.length < 20) return toast('ابتدا توکن کلودفلر را در تب استقرار وارد کنید');
+  const box = document.getElementById('cfProjectsList');
+  box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:14px">در حال دریافت از کلودفلر...</div>';
+  const r = await api('/api/miniapp/list-cf', { method:'POST', body:JSON.stringify({ cfApiToken: tok }) });
+  if (!r.ok) { box.innerHTML = '<div style="color:var(--rose);padding:10px">' + (r.error || 'خطا') + '</div>'; return; }
+  const all = [...(r.workers || []), ...(r.pages || [])];
+  if (!all.length) { box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:12px">هیچ پروژه‌ای یافت نشد</div>'; return; }
+  box.innerHTML = all.map(p => \`
+    <div class="sub-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b class="mono" style="font-size:12.5px">\${p.name}</b>
+        <span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${p.target.toUpperCase()}</span>
+      </div>
+      <div class="row3">
+        <button class="btn sm btn-em" type="button" onclick="updateProj('\${p.target}','\${p.name}')">آپدیت</button>
+        <button class="btn sm btn-amb" type="button" onclick="repairProj('\${p.target}','\${p.name}','\${p.url}')">تعمیر ۱۱۰۱</button>
+        <button class="btn sm btn-rose" type="button" onclick="deleteProj('\${p.target}','\${p.name}')">حذف</button>
+      </div>
+    </div>
+  \`).join('');
+}
+
+async function updateProj(target, name){
+  const tok = document.getElementById('cfToken').value.trim();
+  toast('در حال آپدیت ' + name + '...');
+  const r = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfApiToken: tok, target, projectName: name }) });
+  toast(r.ok ? 'آپدیت ' + name + ' انجام شد' : (r.error || 'خطا در آپدیت'));
+}
+
+async function repairProj(target, name, url){
+  const tok = document.getElementById('cfToken').value.trim();
+  toast('در حال تعمیر و بررسی سلامت ' + name + '...');
+  const up = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfApiToken: tok, target, projectName: name }) });
+  if (!up.ok) return toast(up.error || 'خطا در تعمیر');
+  const doc = await api('/api/miniapp/doctor', { method:'POST', body:JSON.stringify({ url }) });
+  toast(doc.ok ? 'تعمیر شد (' + doc.latencyMs + 'ms)' : doc.diagnosis);
+}
+
+async function deleteProj(target, name){
+  const tok = document.getElementById('cfToken').value.trim();
+  const r = await api('/api/miniapp/delete', { method:'POST', body:JSON.stringify({ cfApiToken: tok, target, projectName: name }) });
+  if (r.ok) { toast('حذف شد'); loadCfProjects(); } else toast(r.error || 'خطا');
+}
+
+/* Animated Live Ping Test & Backup */
+async function runAnimatedPing(){
+  const url = document.getElementById('testUrl').value.trim();
+  if (!url) return toast('آدرس پنل را وارد کنید');
+  haptic('medium');
+  const radar = document.getElementById('pingRadar');
+  const badge = document.getElementById('pingBadge');
+  radar.classList.add('active');
+  badge.textContent = 'TESTING'; badge.className = 'pill sky';
+  document.getElementById('radarMs').textContent = '...';
+  document.getElementById('pingReport').textContent = 'در حال ارسال پکت تست سلامت...';
+
+  const r = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
+  radar.classList.remove('active');
+  if (r.ok) {
+    badge.textContent = 'HEALTHY'; badge.className = 'pill';
+    document.getElementById('radarMs').textContent = String(r.avgLatencyMs || r.latencyMs || 0);
+    document.getElementById('radarSub').textContent = 'MS · ' + (r.colo || 'EDGE');
+    document.getElementById('pingReport').textContent = r.diagnosis || 'HTTP 200 OK';
+  } else {
+    badge.textContent = r.has1101 ? 'ERR 1101' : 'OFFLINE'; badge.className = 'pill rose';
+    document.getElementById('radarMs').textContent = 'ERR';
+    document.getElementById('radarSub').textContent = 'HTTP ' + (r.httpStatus || 0);
+    document.getElementById('pingReport').textContent = r.diagnosis || r.error || 'خطا در اتصال';
   }
-  addEventListener('pointerdown', e => {
-    if (document.documentElement.classList.contains('gfx-off')) return;
-    const r = document.createElement('span'); r.className = 'ripple';
-    r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
-    document.body.appendChild(r); setTimeout(() => r.remove(), 540);
-  });
-  document.querySelectorAll('.tilt').forEach(card => {
-    card.addEventListener('pointermove', e => {
-      if (document.documentElement.classList.contains('gfx-off')) return;
-      const b = card.getBoundingClientRect();
-      const dx = (e.clientX - b.left) / b.width - 0.5;
-      const dy = (e.clientY - b.top) / b.height - 0.5;
-      card.style.transform = 'perspective(700px) rotateX(' + (-dy * 4).toFixed(2) + 'deg) rotateY(' + (dx * 4).toFixed(2) + 'deg)';
-    });
-    card.addEventListener('pointerleave', () => { card.style.transform = ''; });
-  });
+}
+
+async function downloadMiniBackup(){
+  const r = await api('/api/miniapp/backup');
+  if (!r.ok) return toast('خطا در دریافت بکاپ');
+  const blob = new Blob([JSON.stringify(r, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'MiLi-MiniApp-Backup-' + new Date().toISOString().split('T')[0] + '.json';
+  a.click();
+  toast('فایل بکاپ دانلود شد');
+}
+
+async function loadSavedPanels(){
+  const box = document.getElementById('savedPanelsList');
+  box.style.display = 'flex';
+  const r = await api('/api/miniapp/panels');
+  const list = r.panels || [];
+  if (!list.length) { box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:8px">هنوز پنلی ذخیره نشده است</div>'; return; }
+  box.innerHTML = list.map(p => \`
+    <div class="item">
+      <div class="mono" style="overflow:hidden;text-overflow:ellipsis">\${p.project_name}</div>
+      <div style="display:flex;gap:5px">
+        <button class="btn sm" type="button" onclick="document.getElementById('testUrl').value='\${p.url}';runAnimatedPing()">تست</button>
+        <a class="btn sm btn-em" href="\${p.url}\${p.panel_path}" target="_blank">باز</a>
+      </div>
+    </div>
+  \`).join('');
+}
+
+/* Custom In-UI Proxy Country Dropdown */
+let CUR_CC = 'DE';
+function renderProxyDD(){
+  const el = document.getElementById('dd-proxyCc');
+  const cur = REGIONS.find(r => r[0] === CUR_CC) || REGIONS[0];
+  el.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();document.getElementById(\\'dd-proxyCc\\').classList.toggle(\\'open\\')">'
+    + '<span class="m3-dd-val">' + svgFlag(cur[0]) + '<span>' + cur[0] + ' - ' + cur[1] + '</span></span>'
+    + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+    + '<div class="m3-dd-panel">' + REGIONS.map(([cc, name]) =>
+      '<button type="button" class="m3-dd-opt '+(cc===CUR_CC?'on':'')+'" onclick="pickProxyCc(\\''+cc+'\\')">'
+      + '<span class="m3-dd-val">' + svgFlag(cc) + '<span>' + cc + ' - ' + name + '</span></span></button>'
+    ).join('') + '</div>';
+}
+async function pickProxyCc(cc){
+  CUR_CC = cc;
+  document.getElementById('dd-proxyCc').classList.remove('open');
+  renderProxyDD();
+  const r = await api('/api/miniapp/proxies?country=' + cc);
+  const box = document.getElementById('proxyList');
+  const list = (r.proxies || []).slice(0, 15);
+  box.innerHTML = list.map(p => \`
+    <div class="item">
+      <span class="mono">\${p.ip}:\${p.port}</span>
+      <button class="btn sm" type="button" onclick="cp('\${p.ip}:\${p.port}')">کپی</button>
+    </div>
+  \`).join('');
+}
+document.addEventListener('click', () => document.querySelectorAll('.m3-dd.open').forEach(d => d.classList.remove('open')));
+
+/* Admin Panel Functions (Locked Server-Side to 367885817) */
+async function loadAdminStats(){
+  const r = await api('/api/admin/stats');
+  if (!r.ok) return toast(r.error || 'خطای دسترسی ادمین');
+  document.getElementById('adUsers').textContent = String(r.total_users || 0);
+  document.getElementById('adUsersSub').textContent = 'فعال امروز: ' + (r.active_today || 0) + ' | جدید: ' + (r.new_today || 0);
+  document.getElementById('adInst').textContent = String(r.total_installs || 0);
+  document.getElementById('adInstSub').textContent = 'نصب امروز: ' + (r.installs_today || 0);
+  document.getElementById('adWP').textContent = (r.workers_count || 0) + ' / ' + (r.pages_count || 0);
+  document.getElementById('adFail').textContent = 'ناموفق: ' + (r.failed_installs || 0);
+  document.getElementById('adErr').textContent = String(r.errors_today || 0);
+  document.getElementById('adErrTot').textContent = 'کل خطاها: ' + (r.total_errors || 0);
+  document.getElementById('grpChatId').value = r.force_group_chat_id || '';
+
+  const errs = r.recent_errors || [];
+  document.getElementById('adErrList').innerHTML = errs.length ? errs.map(e => \`
+    <div class="item" style="flex-direction:column;align-items:stretch;gap:3px">
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--rose)">
+        <span class="mono">\${e.scope}</span><span>\${new Date(e.created_at).toLocaleString('fa-IR')}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--tx2);word-break:break-word">\${e.message}</div>
+    </div>
+  \`).join('') : '<div style="text-align:center;color:var(--mu);padding:10px">هیچ خطایی ثبت نشده است</div>';
+
+  const us = r.recent_users || [];
+  document.getElementById('adUserList').innerHTML = us.length ? us.map(u => \`
+    <div class="item">
+      <div><b>\${u.first_name || 'User'}</b> <span class="mono" style="font-size:10.5px;color:var(--mu)">\${u.username ? '@'+u.username : u.tg_user_id}</span></div>
+      <span class="pill sky">\${u.tg_user_id}</span>
+    </div>
+  \`).join('') : '<div style="text-align:center;color:var(--mu);padding:10px">کاربری ثبت نشده است</div>';
+}
+
+async function sendBroadcast(){
+  const text = document.getElementById('bcText').value.trim();
+  if (!text) return toast('متن پیام را وارد کنید');
+  toast('در حال ارسال همگانی...');
+  const r = await api('/api/admin/broadcast', { method:'POST', body:JSON.stringify({ text }) });
+  if (r.ok) {
+    document.getElementById('bcText').value = '';
+    toast('ارسال شد: ' + r.sent + ' از ' + r.total);
+  } else toast(r.error || 'خطا در ارسال');
+}
+
+async function swapBotToken(){
+  const botToken = document.getElementById('newBotTok').value.trim();
+  if (!botToken || !botToken.includes(':')) return toast('توکن معتبر وارد کنید');
+  toast('در حال تأیید و ثبت وب‌هوک روی ربات جدید...');
+  const r = await api('/api/admin/bot-token', { method:'POST', body:JSON.stringify({ botToken }) });
+  if (r.ok) {
+    document.getElementById('newBotTok').value = '';
+    toast('ربات با موفقیت به @' + (r.botUsername || 'NewBot') + ' تغییر یافت!');
+  } else toast(r.error || 'خطا در تعویض ربات');
+}
+
+async function saveGroupId(){
+  const id = document.getElementById('grpChatId').value.trim();
+  const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ force_group_chat_id: id }) });
+  toast(r.ok ? 'شناسه گروه ذخیره شد' : (r.error || 'خطا'));
+}
+
+/* Init */
+(function init(){
+  const savedTok = localStorage.getItem('mili_cf_tok');
+  if (savedTok) document.getElementById('cfToken').value = savedTok;
+  renderProxyDD();
+  pickProxyCc('DE');
+  checkMembership(false);
 })();
 </script>
-</body></html>`;
+</body>
+</html>`;
 }

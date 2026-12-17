@@ -1,4 +1,12 @@
-import { handleTelegramUpdate, setupTelegramBot } from './bot';
+import {
+  broadcastToAllUsers,
+  checkUserMembership,
+  FORCE_CHANNEL_URL,
+  FORCE_GROUP_URL,
+  handleTelegramUpdate,
+  isAdminUser,
+  setupTelegramBot
+} from './bot';
 import {
   buildAutoTokenUrl,
   deleteCloudflareDeployment,
@@ -12,7 +20,19 @@ import {
 import { deriveWebhookSecret, generateUUID, timingSafeEqual, verifyTelegramInitData } from './crypto';
 import { renderMiniAppHtml } from './miniapp';
 import { CURATED_PROXY_POOL, PROXY_REGIONS } from './proxy-data';
-import { deletePanelRecord, ensureBotSchema, listUserPanels, savePanelRecord } from './storage';
+import {
+  deletePanelRecord,
+  ensureBotSchema,
+  getActiveBotToken,
+  getAdminAnalytics,
+  getBotSetting,
+  listUserPanels,
+  logDeployEvent,
+  logErrorEvent,
+  savePanelRecord,
+  setBotSetting,
+  trackBotUser
+} from './storage';
 import type { DeployRequest, Env, TgUpdate, UpdatePanelRequest } from './types';
 
 function json(data: unknown, status = 200): Response {
@@ -25,13 +45,29 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-async function resolveMiniAppUserId(request: Request, env: Env): Promise<string> {
+async function resolveMiniAppUser(
+  request: Request,
+  env: Env
+): Promise<{ id: string; username: string; firstName: string; verified: boolean; isAdmin: boolean }> {
   const initData = request.headers.get('X-Telegram-Init-Data') || '';
-  if (initData && env.BOT_TOKEN) {
-    const verified = await verifyTelegramInitData(initData, env.BOT_TOKEN.trim());
-    if (verified?.user?.id) return String(verified.user.id);
+  if (initData) {
+    const activeToken = await getActiveBotToken(env);
+    const tokens = Array.from(new Set([activeToken, (env.BOT_TOKEN || '').trim()].filter(Boolean)));
+    for (const tok of tokens) {
+      const verified = await verifyTelegramInitData(initData, tok);
+      if (verified?.user?.id) {
+        const uid = String(verified.user.id);
+        return {
+          id: uid,
+          username: verified.user.username || '',
+          firstName: verified.user.first_name || '',
+          verified: true,
+          isAdmin: isAdminUser(env, uid)
+        };
+      }
+    }
   }
-  return 'web-guest';
+  return { id: 'web-guest', username: '', firstName: '', verified: false, isAdmin: false };
 }
 
 export default {
@@ -44,11 +80,12 @@ export default {
       // 1. Health endpoint
       if (path === '/health' || path === '/api/health') {
         const storage = await ensureBotSchema(env);
+        const tok = await getActiveBotToken(env);
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '2.0.0',
-          bot_configured: Boolean(env.BOT_TOKEN && env.BOT_TOKEN.trim().length > 10),
+          version: '4.0.0',
+          bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
           proxies: CURATED_PROXY_POOL.length,
@@ -56,7 +93,7 @@ export default {
         });
       }
 
-      // 2. Zero-config one-click activation (`/setup` with only BOT_TOKEN)
+      // 2. Zero-config one-click activation (`/setup`)
       if (path === '/setup') {
         const res = await setupTelegramBot(env, origin);
         return json(res, res.ok ? 200 : 400);
@@ -67,9 +104,10 @@ export default {
         return Response.redirect(buildAutoTokenUrl(), 302);
       }
 
-      // 4. Telegram Webhook endpoint
+      // 4. Telegram Webhook endpoint (supports hot-swapped bot token)
       if (request.method === 'POST' && path.startsWith('/webhook/')) {
-        const token = (env.BOT_TOKEN || '').trim();
+        await ensureBotSchema(env);
+        const token = await getActiveBotToken(env);
         if (!token) return json({ ok: false, error: 'BOT_TOKEN missing' }, 503);
 
         const expectedSecret = await deriveWebhookSecret(token);
@@ -82,14 +120,17 @@ export default {
 
         const update = (await request.json()) as TgUpdate;
         ctx.waitUntil(
-          handleTelegramUpdate(env, update, origin).catch(() => {
-            // Never allow unhandled rejection to cause Error 1101
+          handleTelegramUpdate(env, update, origin).catch(async (err) => {
+            await logErrorEvent(env, {
+              scope: 'webhook',
+              message: err instanceof Error ? err.message : 'Webhook handler error'
+            });
           })
         );
         return json({ ok: true });
       }
 
-      // 5. Single-Page MiLiOS Telegram Mini App
+      // 5. Native-App-Like MiLiOS Telegram Mini App v4.0
       if (path === '/webapp' || path === '/app') {
         return new Response(renderMiniAppHtml(), {
           status: 200,
@@ -100,10 +141,86 @@ export default {
         });
       }
 
-      // 6. Mini App REST API (Token-Only!)
+      // 6. Strictly Admin-Only Endpoints (Telegram Numeric ID 367885817 ONLY)
+      if (path.startsWith('/api/admin/')) {
+        await ensureBotSchema(env);
+        const tgUser = await resolveMiniAppUser(request, env);
+        if (!tgUser.verified || !tgUser.isAdmin) {
+          return json({ ok: false, error: 'Forbidden: Admin access only' }, 403);
+        }
+
+        if (path === '/api/admin/stats' && request.method === 'GET') {
+          const stats = await getAdminAnalytics(env);
+          const groupChatId = await getBotSetting(env, 'force_group_chat_id');
+          const hasCustomToken = Boolean((await getBotSetting(env, 'active_bot_token')).trim());
+          return json({ ok: true, ...stats, force_group_chat_id: groupChatId, has_custom_token: hasCustomToken });
+        }
+
+        if (path === '/api/admin/broadcast' && request.method === 'POST') {
+          const body = (await request.json()) as { text?: string };
+          const msgText = (body.text || '').trim();
+          if (!msgText) return json({ ok: false, error: 'متن پیام همگانی خالی است.' }, 400);
+          const tok = await getActiveBotToken(env);
+          if (!tok) return json({ ok: false, error: 'توکن ربات فعال نیست.' }, 400);
+          const res = await broadcastToAllUsers(env, tok, msgText);
+          return json({ ok: true, ...res });
+        }
+
+        if (path === '/api/admin/bot-token' && request.method === 'POST') {
+          const body = (await request.json()) as { botToken?: string };
+          const newTok = (body.botToken || '').trim();
+          if (!newTok || !newTok.includes(':')) {
+            return json({ ok: false, error: 'فرمت توکن ربات تلگرام نامعتبر است.' }, 400);
+          }
+          const res = await setupTelegramBot(env, origin, newTok);
+          if (!res.ok) {
+            await logErrorEvent(env, { tgUserId: tgUser.id, scope: 'admin:bot-token', message: res.error || 'Token swap failed' });
+          }
+          return json(res, res.ok ? 200 : 400);
+        }
+
+        if (path === '/api/admin/settings' && request.method === 'POST') {
+          const body = (await request.json()) as { force_group_chat_id?: string };
+          if (typeof body.force_group_chat_id === 'string') {
+            await setBotSetting(env, 'force_group_chat_id', body.force_group_chat_id.trim());
+          }
+          return json({ ok: true });
+        }
+
+        return json({ ok: false, error: 'Not Found' }, 404);
+      }
+
+      // 7. Mini App REST API
       if (path.startsWith('/api/miniapp/')) {
         await ensureBotSchema(env);
-        const tgUserId = await resolveMiniAppUserId(request, env);
+        const tgUser = await resolveMiniAppUser(request, env);
+        const tgUserId = tgUser.id;
+        if (tgUser.verified) {
+          await trackBotUser(env, tgUser.id, tgUser.username, tgUser.firstName);
+        }
+
+        if (path === '/api/miniapp/me' && request.method === 'GET') {
+          const tok = await getActiveBotToken(env);
+          const membership = tgUser.verified
+            ? await checkUserMembership(env, tok, tgUser.id)
+            : {
+                ok: true,
+                isAdmin: false,
+                channelOk: true,
+                groupOk: true,
+                groupChecked: false,
+                channelUrl: FORCE_CHANNEL_URL,
+                groupUrl: FORCE_GROUP_URL
+              };
+          return json({
+            ok: true,
+            version: '4.0.0',
+            user_id: tgUser.id,
+            verified: tgUser.verified,
+            is_admin: tgUser.isAdmin,
+            membership
+          });
+        }
 
         if (path === '/api/miniapp/proxies' && request.method === 'GET') {
           const cc = (url.searchParams.get('country') || 'DE').toUpperCase();
@@ -116,12 +233,36 @@ export default {
           return json({ ok: true, panels });
         }
 
+        if (path === '/api/miniapp/backup' && request.method === 'GET') {
+          const panels = await listUserPanels(env, tgUserId);
+          return json({
+            ok: true,
+            exported_at: new Date().toISOString(),
+            service: 'MiLiOS-MiniApp',
+            version: '4.0.0',
+            user_id: tgUserId,
+            panels
+          });
+        }
+
+        if (path === '/api/miniapp/ping' && request.method === 'POST') {
+          const body = (await request.json()) as { url?: string };
+          if (!body.url) return json({ ok: false, error: 'آدرس پنل وارد نشده است.' }, 400);
+          const r1 = await diagnosePanel1101(body.url);
+          const r2 = await diagnosePanel1101(body.url);
+          const avgMs = Math.round((r1.latencyMs + r2.latencyMs) / 2);
+          return json({
+            ...r2,
+            avgLatencyMs: avgMs,
+            probes: [r1.latencyMs, r2.latencyMs]
+          });
+        }
+
         if (path === '/api/miniapp/verify-cf' && request.method === 'POST') {
           const body = (await request.json()) as { cfAccountId?: string; cfApiToken?: string };
-          if (!body.cfApiToken) {
-            return json({ ok: false, error: 'توکن کلودفلر الزامی است.' }, 400);
-          }
+          if (!body.cfApiToken) return json({ ok: false, error: 'توکن کلودفلر الزامی است.' }, 400);
           const check = await verifyCloudflareCredentials(body.cfAccountId || '', body.cfApiToken);
+          if (!check.ok) await logErrorEvent(env, { tgUserId, scope: 'miniapp:verify-cf', message: check.error || 'Verify failed' });
           return json(check, check.ok ? 200 : 400);
         }
 
@@ -133,11 +274,21 @@ export default {
         }
 
         if (path === '/api/miniapp/deploy' && request.method === 'POST') {
-          const body = (await request.json()) as DeployRequest;
-          if (!body.cfApiToken) {
-            return json({ ok: false, error: 'توکن کلودفلر الزامی است.' }, 400);
+          if (tgUser.verified && !tgUser.isAdmin) {
+            const tok = await getActiveBotToken(env);
+            const mem = await checkUserMembership(env, tok, tgUser.id);
+            if (!mem.ok) return json({ ok: false, error: 'لطفاً ابتدا عضو کانال @miliconfig و گروه پشتیبانی شوید.' }, 403);
           }
+          const body = (await request.json()) as DeployRequest;
+          if (!body.cfApiToken) return json({ ok: false, error: 'توکن کلودفلر الزامی است.' }, 400);
           const result = await deployMiLiPanel(env, body);
+          await logDeployEvent(env, {
+            tgUserId,
+            target: result.target,
+            projectName: result.projectName,
+            ok: result.ok,
+            error: result.error
+          });
           if (result.ok) {
             await savePanelRecord(env, {
               id: generateUUID(),
@@ -161,6 +312,7 @@ export default {
             return json({ ok: false, error: 'توکن کلودفلر و نام پروژه الزامی است.' }, 400);
           }
           const res = await updateExistingPanel(env, body);
+          if (!res.ok) await logErrorEvent(env, { tgUserId, scope: 'miniapp:update', message: res.error || 'Update failed' });
           return json(res, res.ok ? 200 : 400);
         }
 
@@ -178,9 +330,7 @@ export default {
             projectName?: string;
             mode?: 'smart' | 'off';
           };
-          if (!body.cfApiToken || !body.projectName) {
-            return json({ ok: false, error: 'اطلاعات ناقص است.' }, 400);
-          }
+          if (!body.cfApiToken || !body.projectName) return json({ ok: false, error: 'اطلاعات ناقص است.' }, 400);
           const res = await updateWorkerPlacement(
             body.cfAccountId || '',
             body.cfApiToken,
@@ -197,9 +347,7 @@ export default {
             target?: 'worker' | 'pages';
             projectName?: string;
           };
-          if (!body.cfApiToken || !body.projectName) {
-            return json({ ok: false, error: 'اطلاعات حذف ناقص است.' }, 400);
-          }
+          if (!body.cfApiToken || !body.projectName) return json({ ok: false, error: 'اطلاعات حذف ناقص است.' }, 400);
           const res = await deleteCloudflareDeployment(
             body.cfAccountId || '',
             body.cfApiToken,
@@ -213,12 +361,13 @@ export default {
         return json({ ok: false, error: 'Not Found' }, 404);
       }
 
-      // 7. Clean neutral landing page on `/`
+      // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070d0c;color:#e8f5f0;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:20px;background:#0d1a18;border:1px solid rgba(52,211,153,.2);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:linear-gradient(135deg,#2dd4bf,#818cf8);color:#04100e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#122422;color:#e8f5f0;border:1px solid rgba(52,211,153,.25)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer</h2><p style="color:#8ea9a1;font-size:14px">100% Free Serverless Telegram Bot &amp; Single-Page Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v4.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
       );
-    } catch {
+    } catch (err) {
+      await logErrorEvent(env, { scope: 'fetch', message: err instanceof Error ? err.message : 'Unhandled error' });
       return json({ ok: false, error: 'Edge bot gateway recovered from transient fault' }, 500);
     }
   }
