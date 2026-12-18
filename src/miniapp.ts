@@ -207,8 +207,8 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="field">
         <label>بستر استقرار رایگان</label>
         <div class="seg">
-          <button type="button" class="seg-b on" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
-          <button type="button" class="seg-b" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages</button>
+          <button type="button" class="seg-b on" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages (پیشنهادی)</button>
+          <button type="button" class="seg-b" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
         </div>
       </div>
 
@@ -398,7 +398,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const INIT_DATA = (tg && tg.initData) || '';
-let TARGET = 'worker';
+let TARGET = 'pages';
 let IS_ADMIN = false;
 
 const REGIONS = [

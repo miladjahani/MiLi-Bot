@@ -309,8 +309,8 @@ function mainKeyboard(origin: string, admin = false) {
   const rows: Array<Array<Record<string, unknown>>> = [
     [{ text: 'باز کردن مینی‌اپ MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
     [
-      { text: 'نصب روی Worker', callback_data: 'deploy:worker', style: 'primary' },
-      { text: 'نصب روی Pages', callback_data: 'deploy:pages', style: 'primary' }
+      { text: 'نصب روی Pages (پیشنهادی)', callback_data: 'deploy:pages', style: 'primary' },
+      { text: 'نصب روی Worker', callback_data: 'deploy:worker', style: 'primary' }
     ],
     [
       { text: 'پنل‌های من (مدیریت کامل)', callback_data: 'menu:panels', style: 'success' },

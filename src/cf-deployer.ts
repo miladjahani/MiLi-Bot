@@ -115,7 +115,7 @@ export async function listCloudflareDeployments(apiToken: string): Promise<{
       modifiedOn: w.modified_on
     }));
 
-  const pages = (pRes.success && Array.isArray(pRes.result) ? pRes.result : []).map((p) => ({
+  const pages = (pRes.success && Array.isArray(pRes.result) ? pRes.result : []).filter((p) => !p.name.includes('mili-edge-bot') && !p.name.includes('mili-bot')).map((p) => ({
     name: p.name,
     url: `https://${p.subdomain || `${p.name}.pages.dev`}`,
     target: 'pages' as const,
