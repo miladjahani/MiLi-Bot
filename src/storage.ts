@@ -623,3 +623,219 @@ export async function getActiveCfAccount(env: Env, tgUserId: string, recordId?: 
   }
   return list.find((a) => a.is_default === 1) || list[0];
 }
+
+
+export interface AdminFullBackup {
+  exported_at: string;
+  service: string;
+  version: string;
+  scope: 'admin_full';
+  counts: {
+    users: number;
+    panels: number;
+    accounts: number;
+    settings: number;
+  };
+  users: BotUserRow[];
+  panels: SavedPanel[];
+  accounts: CfAccountRecord[];
+  settings: Array<{ key: string; value: string }>;
+}
+
+export async function exportFullAdminDatabase(env: Env): Promise<AdminFullBackup> {
+  let users: BotUserRow[] = [];
+  let panels: SavedPanel[] = [];
+  let accounts: CfAccountRecord[] = [];
+  let settings: Array<{ key: string; value: string }> = [];
+
+  if (env.DB) {
+    try {
+      const [uRes, pRes, aRes, sRes] = await Promise.all([
+        env.DB.prepare(`SELECT tg_user_id, username, first_name, joined_at, COALESCE(last_seen, joined_at) AS last_seen FROM bot_users ORDER BY joined_at DESC LIMIT 10000`).all<BotUserRow>(),
+        env.DB.prepare(`SELECT * FROM deployed_panels ORDER BY created_at DESC LIMIT 10000`).all<SavedPanel>(),
+        env.DB.prepare(`SELECT * FROM cf_accounts ORDER BY created_at DESC LIMIT 10000`).all<CfAccountRecord>(),
+        env.DB.prepare(`SELECT key, value FROM bot_settings WHERE key NOT LIKE 'ui_msg:%'`).all<{ key: string; value: string }>()
+      ]);
+      users = uRes.results || [];
+      panels = pRes.results || [];
+      accounts = aRes.results || [];
+      settings = sRes.results || [];
+    } catch {}
+  } else {
+    users = Array.from(memUsers.values());
+    for (const list of memPanels.values()) panels.push(...list);
+    for (const list of memCfAccounts.values()) accounts.push(...list);
+    for (const [key, value] of memSettings.entries()) {
+      if (!key.startsWith('ui_msg:')) settings.push({ key, value });
+    }
+  }
+
+  return {
+    exported_at: new Date().toISOString(),
+    service: 'MiLiOS-Bot-Admin',
+    version: '4.6.0',
+    scope: 'admin_full',
+    counts: {
+      users: users.length,
+      panels: panels.length,
+      accounts: accounts.length,
+      settings: settings.length
+    },
+    users,
+    panels,
+    accounts,
+    settings
+  };
+}
+
+export async function importUserBackup(
+  env: Env,
+  tgUserId: string,
+  payload: { panels?: Partial<SavedPanel>[]; accounts?: Partial<CfAccountRecord>[] }
+): Promise<{ restored_panels: number; restored_accounts: number }> {
+  let restored_panels = 0;
+  let restored_accounts = 0;
+
+  if (Array.isArray(payload.accounts)) {
+    for (const a of payload.accounts.slice(0, 50)) {
+      const tok = String(a?.api_token || '').trim();
+      const cid = String(a?.cf_account_id || '').trim();
+      if (tok.length < 20 || !cid) continue;
+      await saveCfAccount(env, {
+        tg_user_id: tgUserId,
+        label: String(a.label || a.cf_account_name || `Cloudflare (${cid.slice(0, 6)})`).trim(),
+        cf_account_id: cid,
+        cf_account_name: String(a.cf_account_name || '').trim(),
+        subdomain: String(a.subdomain || '').trim(),
+        api_token: tok,
+        makeDefault: a.is_default === 1
+      });
+      restored_accounts++;
+    }
+  }
+
+  if (Array.isArray(payload.panels)) {
+    for (const p of payload.panels.slice(0, 200)) {
+      const projectName = String(p?.project_name || '').trim();
+      const url = String(p?.url || '').trim();
+      if (!projectName || !url) continue;
+      await savePanelRecord(env, {
+        id: String(p.id || `pnl-${Math.random().toString(36).slice(2, 10)}`),
+        tg_user_id: tgUserId,
+        target: p.target === 'pages' ? 'pages' : 'worker',
+        project_name: projectName,
+        url,
+        panel_path: String(p.panel_path || '/').trim() || '/',
+        sub_path: String(p.sub_path || '/sub').trim() || '/sub',
+        cf_account_id: String(p.cf_account_id || '').trim(),
+        d1_id: String(p.d1_id || '').trim(),
+        created_at: Number(p.created_at) || Date.now()
+      });
+      restored_panels++;
+    }
+  }
+
+  return { restored_panels, restored_accounts };
+}
+
+export async function importFullAdminDatabase(
+  env: Env,
+  payload: Partial<AdminFullBackup>
+): Promise<{ users: number; panels: number; accounts: number; settings: number }> {
+  let users = 0;
+  let panels = 0;
+  let accounts = 0;
+  let settings = 0;
+
+  if (Array.isArray(payload.users)) {
+    const validUsers = payload.users.filter((u) => u && /^\d+$/.test(String(u.tg_user_id || '')));
+    if (env.DB) {
+      const CHUNK = 50;
+      for (let i = 0; i < validUsers.length; i += CHUNK) {
+        const stmts = validUsers.slice(i, i + CHUNK).map((u) => {
+          const uid = String(u.tg_user_id);
+          const joined = Number(u.joined_at) || Date.now();
+          const lastSeen = Number(u.last_seen) || joined;
+          return env.DB!.prepare(
+            `INSERT INTO bot_users (tg_user_id, username, first_name, joined_at, last_seen)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(tg_user_id) DO UPDATE SET
+               username = CASE WHEN excluded.username != '' THEN excluded.username ELSE bot_users.username END,
+               first_name = CASE WHEN excluded.first_name != '' THEN excluded.first_name ELSE bot_users.first_name END,
+               last_seen = MAX(COALESCE(bot_users.last_seen, 0), excluded.last_seen)`
+          ).bind(uid, String(u.username || ''), String(u.first_name || ''), joined, lastSeen);
+        });
+        try {
+          await env.DB.batch(stmts);
+          users += stmts.length;
+        } catch {}
+      }
+    } else {
+      for (const u of validUsers) {
+        const uid = String(u.tg_user_id);
+        const joined = Number(u.joined_at) || Date.now();
+        memUsers.set(uid, {
+          tg_user_id: uid,
+          username: String(u.username || ''),
+          first_name: String(u.first_name || ''),
+          joined_at: joined,
+          last_seen: Number(u.last_seen) || joined
+        });
+        users++;
+      }
+    }
+  }
+
+  if (Array.isArray(payload.panels)) {
+    for (const p of payload.panels) {
+      const uid = String(p?.tg_user_id || '').trim();
+      const name = String(p?.project_name || '').trim();
+      const url = String(p?.url || '').trim();
+      if (!uid || !name || !url) continue;
+      await savePanelRecord(env, {
+        id: String(p.id || `pnl-${Math.random().toString(36).slice(2, 10)}`),
+        tg_user_id: uid,
+        target: p.target === 'pages' ? 'pages' : 'worker',
+        project_name: name,
+        url,
+        panel_path: String(p.panel_path || '/'),
+        sub_path: String(p.sub_path || '/sub'),
+        cf_account_id: String(p.cf_account_id || ''),
+        d1_id: String(p.d1_id || ''),
+        created_at: Number(p.created_at) || Date.now()
+      });
+      panels++;
+    }
+  }
+
+  if (Array.isArray(payload.accounts)) {
+    for (const a of payload.accounts) {
+      const uid = String(a?.tg_user_id || '').trim();
+      const tok = String(a?.api_token || '').trim();
+      const cid = String(a?.cf_account_id || '').trim();
+      if (!uid || tok.length < 20 || !cid) continue;
+      await saveCfAccount(env, {
+        id: a.id ? String(a.id) : undefined,
+        tg_user_id: uid,
+        label: String(a.label || a.cf_account_name || `Cloudflare (${cid.slice(0, 6)})`),
+        cf_account_id: cid,
+        cf_account_name: String(a.cf_account_name || ''),
+        subdomain: String(a.subdomain || ''),
+        api_token: tok,
+        makeDefault: a.is_default === 1
+      });
+      accounts++;
+    }
+  }
+
+  if (Array.isArray(payload.settings)) {
+    for (const s of payload.settings) {
+      const k = String(s?.key || '').trim();
+      if (!k || k.startsWith('ui_msg:')) continue;
+      await setBotSetting(env, k, String(s.value ?? ''));
+      settings++;
+    }
+  }
+
+  return { users, panels, accounts, settings };
+}

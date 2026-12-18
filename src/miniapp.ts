@@ -7,7 +7,7 @@ export function renderMiniAppHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v4.5</title>
+<title>MiLiOS Mini App v4.6</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -177,7 +177,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v4.5 · EDGE DEPLOYER</span>
+        <span class="b-sub">v4.6 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -334,11 +334,21 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="c-head">
         <div class="c-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/></svg>
-          <span>بکاپ پنل‌های ثبت‌شده</span>
+          <span>بکاپ و بازیابی پنل‌ها و حساب‌ها</span>
         </div>
       </div>
+      <div style="font-size:11.5px;color:var(--mu)">خروجی کامل شامل پنل‌های مستقرشده و حساب‌های کلودفلر شماست؛ هر زمان می‌توانید فایل JSON را دوباره وارد و بازیابی کنید.</div>
       <div class="row2">
-        <button class="btn btn-amb" type="button" onclick="downloadMiniBackup()">دانلود فایل بکاپ JSON</button>
+        <button class="btn btn-amb" type="button" onclick="downloadMiniBackup()">دانلود بکاپ JSON</button>
+        <button class="btn btn-sky" type="button" onclick="document.getElementById('userBackupFile').click()">انتخاب فایل بکاپ</button>
+      </div>
+      <input type="file" id="userBackupFile" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this, 'userRestoreJson', restoreUserBackup)">
+      <div class="field">
+        <label>یا محتوای فایل بکاپ JSON را اینجا جای‌گذاری کنید</label>
+        <textarea id="userRestoreJson" class="mono" rows="3" placeholder='{"panels":[...],"accounts":[...]}'></textarea>
+      </div>
+      <div class="row2">
+        <button class="btn btn-em" type="button" onclick="restoreUserBackup()">وارد کردن و بازیابی بکاپ</button>
         <button class="btn" type="button" onclick="loadSavedPanels()">نمایش پنل‌های من</button>
       </div>
       <div class="list" id="savedPanelsList" style="display:none"></div>
@@ -372,6 +382,24 @@ input:focus,textarea:focus{border-color:var(--em)}
         <div class="kpi"><span class="kpi-k">Workers / Pages</span><span class="kpi-v" id="adWP">0 / 0</span><span class="kpi-s" id="adFail">ناموفق: 0</span></div>
         <div class="kpi"><span class="kpi-k">خطاهای امروز</span><span class="kpi-v" style="color:var(--rose)" id="adErr">0</span><span class="kpi-s" id="adErrTot">کل خطاها: 0</span></div>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/></svg>
+          <span>بکاپ و بازیابی کامل دیتابیس (همه کاربران)</span>
+        </div>
+        <span class="pill amb">FULL DB</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--mu)">خروجی کامل تمامی کاربران ربات، پنل‌های ثبت‌شده، حساب‌های کلودفلر و تنظیمات برای نگهداری یا انتقال به سرور/ربات جدید.</div>
+      <div class="row2">
+        <button class="btn btn-amb" type="button" onclick="downloadAdminBackup()">دانلود بکاپ کل ربات</button>
+        <button class="btn btn-sky" type="button" onclick="document.getElementById('adminBackupFile').click()">انتخاب فایل بکاپ</button>
+      </div>
+      <input type="file" id="adminBackupFile" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this, 'adminRestoreJson', restoreAdminBackup)">
+      <textarea id="adminRestoreJson" class="mono" rows="3" placeholder='{"scope":"admin_full","users":[...],"panels":[...]}'></textarea>
+      <button class="btn btn-em full" type="button" onclick="restoreAdminBackup()">وارد کردن و بازیابی کامل دیتابیس</button>
     </div>
 
     <div class="card">
@@ -870,15 +898,76 @@ async function runAnimatedPing(){
   }
 }
 
+function triggerJsonDownload(obj, filename){
+  const text = JSON.stringify(obj, null, 2);
+  const blob = new Blob([text], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch {} }, 1000);
+}
+
+function handleBackupFile(inputEl, textareaId, onLoaded){
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const ta = document.getElementById(textareaId);
+    if (ta) ta.value = String(reader.result || '');
+    inputEl.value = '';
+    if (typeof onLoaded === 'function') onLoaded();
+  };
+  reader.readAsText(file);
+}
+
 async function downloadMiniBackup(){
   const r = await api('/api/miniapp/backup');
   if (!r.ok) return toast('خطا در دریافت بکاپ');
-  const blob = new Blob([JSON.stringify(r, null, 2)], { type:'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'MiLi-MiniApp-Backup-' + new Date().toISOString().split('T')[0] + '.json';
-  a.click();
-  toast('فایل بکاپ دانلود شد');
+  triggerJsonDownload(r, 'MiLi-User-Backup-' + new Date().toISOString().split('T')[0] + '.json');
+  toast('بکاپ (' + ((r.panels || []).length) + ' پنل، ' + ((r.accounts || []).length) + ' حساب) دانلود شد');
+}
+
+async function restoreUserBackup(){
+  const raw = (document.getElementById('userRestoreJson').value || '').trim();
+  if (!raw) return toast('ابتدا فایل بکاپ را انتخاب یا محتوای JSON را وارد کنید');
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return toast('فرمت JSON نامعتبر است'); }
+  toast('در حال بازیابی بکاپ...');
+  const r = await api('/api/miniapp/restore', { method:'POST', body:JSON.stringify(parsed) });
+  if (!r.ok) return toast(r.error || 'خطا در بازیابی بکاپ');
+  document.getElementById('userRestoreJson').value = '';
+  toast('بازیابی شد: ' + (r.restored_panels || 0) + ' پنل و ' + (r.restored_accounts || 0) + ' حساب');
+  haptic('medium');
+  loadCfAccounts();
+  loadSavedPanels();
+}
+
+async function downloadAdminBackup(){
+  toast('در حال آماده‌سازی بکاپ کامل دیتابیس...');
+  const r = await api('/api/admin/backup');
+  if (!r.ok) return toast(r.error || 'خطا در دریافت بکاپ ادمین');
+  triggerJsonDownload(r, 'MiLi-Admin-Full-Backup-' + new Date().toISOString().split('T')[0] + '.json');
+  const c = r.counts || {};
+  toast('بکاپ کامل دانلود شد (' + (c.users || 0) + ' کاربر، ' + (c.panels || 0) + ' پنل)');
+}
+
+async function restoreAdminBackup(){
+  const raw = (document.getElementById('adminRestoreJson').value || '').trim();
+  if (!raw) return toast('ابتدا فایل بکاپ ادمین را انتخاب یا محتوای JSON را وارد کنید');
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return toast('فرمت JSON نامعتبر است'); }
+  toast('در حال بازیابی کامل دیتابیس...');
+  const r = await api('/api/admin/restore', { method:'POST', body:JSON.stringify(parsed) });
+  if (!r.ok) return toast(r.error || 'خطا در بازیابی دیتابیس');
+  document.getElementById('adminRestoreJson').value = '';
+  const x = r.restored || {};
+  toast('بازیابی شد: ' + (x.users || 0) + ' کاربر، ' + (x.panels || 0) + ' پنل، ' + (x.accounts || 0) + ' حساب');
+  haptic('heavy');
+  loadAdminStats();
+  loadCfAccounts();
+  loadSavedPanels();
 }
 
 async function loadSavedPanels(){
