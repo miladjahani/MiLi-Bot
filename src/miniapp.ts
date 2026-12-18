@@ -185,6 +185,35 @@ input:focus,textarea:focus{border-color:var(--em)}
 
   <!-- TAB 1: DEPLOY (WITH ANIMATED STEPPER) -->
   <section class="pane on" id="pane-deploy">
+    <!-- Cloudflare Multi-Account Manager -->
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span>حساب‌های کلودفلر من</span>
+        </div>
+        <button type="button" class="btn sm btn-sky" style="width:auto;padding:5px 10px" onclick="toggleAddAccForm()">+ افزودن حساب</button>
+      </div>
+      <div id="cfAccountsList" style="display:flex;flex-direction:column;gap:7px">
+        <div style="font-size:11.5px;color:var(--mu);text-align:center;padding:8px">در حال بارگذاری حساب‌ها...</div>
+      </div>
+      <div id="addAccForm" style="display:none;margin-top:10px;padding-top:10px;border-top:.5px solid var(--bd)">
+        <div class="field">
+          <label>نام دلخواه حساب (اختیاری)</label>
+          <input id="newAccLabel" placeholder="مثلاً اکانت اصلی یا اکانت ۲">
+        </div>
+        <div class="field">
+          <label>توکن API کلودفلر</label>
+          <input id="newAccToken" class="mono" type="password" placeholder="cfat_...">
+        </div>
+        <div class="row2">
+          <button type="button" class="btn sm btn-em" id="saveAccBtn" onclick="addCfAccount()">تأیید و ذخیره حساب</button>
+          <a class="btn sm btn-sky" href="/auto-token" target="_blank" rel="noopener">ساخت توکن ۱ کلیک</a>
+        </div>
+      </div>
+    </div>
+
+
     <div class="card">
       <div class="c-head">
         <div class="c-title">
@@ -200,7 +229,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       </a>
 
       <div class="field">
-        <label>توکن کلودفلر (Cloudflare API Token)</label>
+        <label>توکن موقت (اختیاری — در صورت خالی بودن از حساب فعال بالا استفاده می‌شود)</label>
         <input type="password" id="cfToken" class="mono" placeholder="cfat_... or API Token" oninput="saveTokenLocal()">
       </div>
 
@@ -400,6 +429,86 @@ const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const INIT_DATA = (tg && tg.initData) || '';
 let TARGET = 'worker';
+
+let CF_ACCOUNTS = [];
+let ACTIVE_ACC_ID = '';
+
+function toggleAddAccForm(){
+  const f = document.getElementById('addAccForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+function renderCfAccounts(){
+  const box = document.getElementById('cfAccountsList');
+  if (!box) return;
+  if (!CF_ACCOUNTS.length) {
+    box.innerHTML = '<div style="font-size:11.5px;color:var(--mu);text-align:center;padding:8px">هیچ حساب کلودفلری ذخیره نشده است. روی «+ افزودن حساب» بزنید.</div>';
+    ACTIVE_ACC_ID = '';
+    return;
+  }
+  const active = CF_ACCOUNTS.find(a => a.is_default) || CF_ACCOUNTS[0];
+  ACTIVE_ACC_ID = active ? active.id : '';
+  box.innerHTML = CF_ACCOUNTS.map(a => \`
+    <div class="sub-card" style="padding:9px 10px;\${a.is_default ? 'border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.06)' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <div style="min-width:0">
+          <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">\${a.label}</div>
+          <div class="mono" style="font-size:10.5px;color:var(--mu)">\${a.token_masked} · \${(a.cf_account_id || '').slice(0,8)}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          \${a.is_default
+            ? '<span class="pill">فعال</span>'
+            : \`<button type="button" class="btn sm btn-em" style="width:auto;padding:4px 9px" onclick="selectCfAccount('\${a.id}')">انتخاب</button>\`}
+          <button type="button" class="btn sm btn-rose" style="width:auto;padding:4px 8px" onclick="removeCfAccount('\${a.id}')">حذف</button>
+        </div>
+      </div>
+    </div>
+  \`).join('');
+}
+
+async function loadCfAccounts(){
+  const r = await api('/api/miniapp/accounts');
+  if (r.ok) {
+    CF_ACCOUNTS = r.accounts || [];
+    renderCfAccounts();
+  }
+}
+
+async function addCfAccount(){
+  const tok = document.getElementById('newAccToken').value.trim();
+  const lbl = document.getElementById('newAccLabel').value.trim();
+  if (tok.length < 20) return toast('توکن معتبر کلودفلر وارد کنید');
+  const btn = document.getElementById('saveAccBtn');
+  btn.disabled = true; btn.textContent = 'در حال بررسی...';
+  const r = await api('/api/miniapp/accounts', { method:'POST', body:JSON.stringify({ cfApiToken: tok, label: lbl }) });
+  btn.disabled = false; btn.textContent = 'تأیید و ذخیره حساب';
+  if (!r.ok) return toast(r.error || 'توکن نامعتبر بود');
+  CF_ACCOUNTS = r.accounts || [];
+  renderCfAccounts();
+  document.getElementById('newAccToken').value = '';
+  document.getElementById('newAccLabel').value = '';
+  document.getElementById('addAccForm').style.display = 'none';
+  toast('حساب کلودفلر ذخیره و فعال شد');
+  haptic('medium');
+}
+
+async function selectCfAccount(id){
+  const r = await api('/api/miniapp/accounts/default', { method:'POST', body:JSON.stringify({ id }) });
+  if (!r.ok) return toast(r.error || 'خطا در تغییر حساب');
+  CF_ACCOUNTS = r.accounts || [];
+  renderCfAccounts();
+  toast('حساب فعال کلودفلر تغییر کرد');
+  haptic('light');
+}
+
+async function removeCfAccount(id){
+  const r = await api('/api/miniapp/accounts/delete', { method:'POST', body:JSON.stringify({ id }) });
+  if (!r.ok) return toast(r.error || 'خطا در حذف حساب');
+  CF_ACCOUNTS = r.accounts || [];
+  renderCfAccounts();
+  toast('حساب حذف شد');
+}
+
 let IS_ADMIN = false;
 
 const REGIONS = [
@@ -540,7 +649,8 @@ async function startAnimatedDeploy(){
   const r = await api('/api/miniapp/deploy', {
     method: 'POST',
     body: JSON.stringify({
-      cfApiToken: tok,
+      cfApiToken: tok || undefined,
+      cfAccountRecordId: ACTIVE_ACC_ID || undefined,
       target: TARGET,
       projectName: document.getElementById('projName').value.trim() || undefined,
       enableD1: true,
@@ -578,10 +688,10 @@ async function startAnimatedDeploy(){
 /* Update, Repair & Manage CF Projects */
 async function loadCfProjects(){
   const tok = document.getElementById('cfToken').value.trim();
-  if (tok.length < 20) return toast('ابتدا توکن کلودفلر را در تب استقرار وارد کنید');
+  if (tok.length < 20 && !ACTIVE_ACC_ID) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
   const box = document.getElementById('cfProjectsList');
   box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:14px">در حال دریافت از کلودفلر...</div>';
-  const r = await api('/api/miniapp/list-cf', { method:'POST', body:JSON.stringify({ cfApiToken: tok }) });
+  const r = await api('/api/miniapp/list-cf', { method:'POST', body:JSON.stringify({ cfApiToken: tok || undefined, cfAccountRecordId: ACTIVE_ACC_ID || undefined }) });
   if (!r.ok) { box.innerHTML = '<div style="color:var(--rose);padding:10px">' + (r.error || 'خطا') + '</div>'; return; }
   const all = [...(r.workers || []), ...(r.pages || [])];
   if (!all.length) { box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:12px">هیچ پروژه‌ای یافت نشد</div>'; return; }
@@ -607,14 +717,14 @@ async function loadCfProjects(){
 async function updateProj(target, name){
   const tok = document.getElementById('cfToken').value.trim();
   toast('در حال آپدیت ' + name + '...');
-  const r = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfApiToken: tok, target, projectName: name }) });
+  const r = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfApiToken: tok || undefined, cfAccountRecordId: ACTIVE_ACC_ID || undefined, target, projectName: name }) });
   toast(r.ok ? 'آپدیت ' + name + ' انجام شد' : (r.error || 'خطا در آپدیت'));
 }
 
 async function repairProj(target, name, url){
   const tok = document.getElementById('cfToken').value.trim();
   toast('در حال تعمیر و بررسی سلامت ' + name + '...');
-  const up = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfApiToken: tok, target, projectName: name }) });
+  const up = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfApiToken: tok || undefined, cfAccountRecordId: ACTIVE_ACC_ID || undefined, target, projectName: name }) });
   if (!up.ok) return toast(up.error || 'خطا در تعمیر');
   const doc = await api('/api/miniapp/doctor', { method:'POST', body:JSON.stringify({ url }) });
   toast(doc.ok ? 'تعمیر شد (' + doc.latencyMs + 'ms)' : doc.diagnosis);
@@ -622,7 +732,7 @@ async function repairProj(target, name, url){
 
 async function deleteProj(target, name){
   const tok = document.getElementById('cfToken').value.trim();
-  const r = await api('/api/miniapp/delete', { method:'POST', body:JSON.stringify({ cfApiToken: tok, target, projectName: name }) });
+  const r = await api('/api/miniapp/delete', { method:'POST', body:JSON.stringify({ cfApiToken: tok || undefined, cfAccountRecordId: ACTIVE_ACC_ID || undefined, target, projectName: name }) });
   if (r.ok) { toast('حذف شد'); loadCfProjects(); } else toast(r.error || 'خطا');
 }
 
@@ -829,6 +939,7 @@ async function saveGroupId(){
   renderProxyDD();
   pickProxyCc('DE');
   checkMembership(false);
+loadCfAccounts();
   loadSavedPanels();
 })();
 </script>

@@ -12,7 +12,13 @@ import { deriveWebhookSecret, generateNeutralProjectName, generateUUID, randomHe
 import { CURATED_PROXY_POOL, PROXY_REGIONS } from './proxy-data';
 import {
   ADMIN_NUMERIC_ID,
+  deleteCfAccount,
   deletePanelRecord,
+  getActiveCfAccount,
+  listCfAccounts,
+  maskCfToken,
+  saveCfAccount,
+  setDefaultCfAccount,
   ensureBotSchema,
   getActiveBotToken,
   getAdminAnalytics,
@@ -317,7 +323,7 @@ function mainKeyboard(origin: string, admin = false) {
       { text: 'آپدیت و تعمیر کلودفلر', callback_data: 'menu:cf_list', style: 'success' }
     ],
     [
-      { text: 'توکن کلودفلر', callback_data: 'menu:token' },
+      { text: 'حساب‌های کلودفلر', callback_data: 'menu:token' },
       { text: 'پزشک ۱۱۰۱ و پینگ', callback_data: 'menu:doctor' }
     ],
     [
@@ -525,6 +531,15 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       });
       return;
     }
+    await saveCfAccount(env, {
+      tg_user_id: userId,
+      label: cred.accountName || `Cloudflare (${cred.accountId.slice(0, 6)})`,
+      cf_account_id: cred.accountId,
+      cf_account_name: cred.accountName || '',
+      subdomain: cred.subdomain || '',
+      api_token: text,
+      makeDefault: true
+    });
     sess.cf_api_token = text;
     sess.cf_account_id = cred.accountId;
     sess.step = 'idle';
@@ -703,6 +718,28 @@ async function handleCallback(
     );
     return;
   }
+  if (data.startsWith('cfacc:use:')) {
+    const accRecId = data.slice('cfacc:use:'.length);
+    const sw = await setDefaultCfAccount(env, userId, accRecId);
+    if (sw) {
+      sess.cf_api_token = sw.api_token;
+      sess.cf_account_id = sw.cf_account_id;
+      await saveSession(env, sess);
+    }
+    await showTokenView(env, token, chatId, userId, sess.cf_api_token, sess.cf_account_id, msgId);
+    return;
+  }
+  if (data.startsWith('cfacc:del:')) {
+    const accRecId = data.slice('cfacc:del:'.length);
+    await deleteCfAccount(env, userId, accRecId);
+    const active = await getActiveCfAccount(env, userId);
+    sess.cf_api_token = active ? active.api_token : '';
+    sess.cf_account_id = active ? active.cf_account_id : '';
+    await saveSession(env, sess);
+    await showTokenView(env, token, chatId, userId, sess.cf_api_token, sess.cf_account_id, msgId);
+    return;
+  }
+
   if (data === 'token:clear') {
     sess.cf_api_token = '';
     sess.cf_account_id = '';
@@ -1125,25 +1162,40 @@ async function runDeployFlow(
 }
 
 async function showTokenView(env: Env, token: string, chatId: number, userId: string, cfToken: string, accId: string, msgId?: number): Promise<void> {
+  const accounts = await listCfAccounts(env, userId);
+  const active = accounts.find((a) => a.is_default === 1) || accounts[0];
   const rows: Array<Array<Record<string, unknown>>> = [
-    [{ text: 'ساخت خودکار توکن کلودفلر (۱ کلیک)', url: buildAutoTokenUrl(), style: 'success' }],
-    [{ text: cfToken ? 'تغییر توکن ذخیره‌شده' : 'ثبت توکن کلودفلر', callback_data: 'token:set', style: 'primary' }]
+    [{ text: 'افزودن حساب کلودفلر جدید', callback_data: 'token:set', style: 'primary' }],
+    [{ text: 'ساخت خودکار توکن کلودفلر (۱ کلیک)', url: buildAutoTokenUrl(), style: 'success' }]
   ];
-  if (cfToken) {
-    rows.push([{ text: 'مشاهده پروژه‌های کلودفلر', callback_data: 'menu:cf_list' }, { text: 'حذف توکن', callback_data: 'token:clear', style: 'danger' }]);
+
+  for (const a of accounts.slice(0, 8)) {
+    const mark = a.is_default === 1 ? '✓ ' : '';
+    const shortName = a.label.length > 20 ? a.label.slice(0, 20) + '…' : a.label;
+    rows.push([
+      { text: `${mark}${shortName} (${maskCfToken(a.api_token)})`, callback_data: `cfacc:use:${a.id}`, style: a.is_default === 1 ? 'success' : undefined },
+      { text: 'حذف', callback_data: `cfacc:del:${a.id}`, style: 'danger' }
+    ]);
+  }
+
+  if (active || cfToken) {
+    rows.push([{ text: 'مشاهده پروژه‌های حساب فعال', callback_data: 'menu:cf_list' }]);
   }
   rows.push(backHomeRow());
-  await renderView(
-    env, token, chatId, userId,
-    [
-      '<b>مدیریت توکن کلودفلر</b>',
-      '',
-      `وضعیت: <b>${cfToken ? 'ذخیره و متصل' : 'ثبت نشده'}</b>`,
-      accId ? `Account ID: <code>${escapeHtml(accId)}</code>` : 'برای نصب، آپدیت، تعمیر و حذف پروژه‌ها کافیست یک‌بار توکن خود را ثبت کنید.'
-    ].join('\n'),
-    { inline_keyboard: rows },
-    msgId
-  );
+
+  const lines = [
+    '<b>مدیریت حساب‌های کلودفلر</b>',
+    '',
+    `تعداد حساب‌های ذخیره‌شده: <b>${accounts.length}</b>`,
+    active
+      ? `حساب فعال فعلی: <b>${escapeHtml(active.label)}</b>\nتوکن: <code>${escapeHtml(maskCfToken(active.api_token))}</code>`
+      : (cfToken ? `حساب فعال: <code>${escapeHtml(accId || 'متصل')}</code>` : 'هنوز حسابی ثبت نشده است. با دکمه زیر اولین حساب کلودفلر خود را اضافه کنید.')
+  ];
+  if (accounts.length > 1) {
+    lines.push('', 'برای جابه‌جایی سریع بین حساب‌ها، روی نام هر حساب کلیک کنید:');
+  }
+
+  await renderView(env, token, chatId, userId, lines.join('\n'), { inline_keyboard: rows }, msgId);
 }
 
 async function showCloudflareListView(env: Env, token: string, chatId: number, userId: string, apiToken: string, msgId?: number): Promise<void> {

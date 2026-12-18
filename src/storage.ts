@@ -106,6 +106,18 @@ export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | '
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
         )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS cf_accounts (
+          id TEXT PRIMARY KEY,
+          tg_user_id TEXT NOT NULL,
+          label TEXT NOT NULL,
+          cf_account_id TEXT NOT NULL,
+          cf_account_name TEXT DEFAULT '',
+          subdomain TEXT DEFAULT '',
+          api_token TEXT NOT NULL,
+          is_default INTEGER DEFAULT 0,
+          created_at INTEGER NOT NULL
+        )`),
+        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_cf_acc_user ON cf_accounts(tg_user_id)`),
         env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_panels_user ON deployed_panels(tg_user_id)`),
         env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_deploy_time ON deploy_logs(created_at)`),
         env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_error_time ON error_logs(created_at)`)
@@ -475,4 +487,139 @@ export async function getAdminAnalytics(env: Env): Promise<AdminAnalytics> {
     recent_errors: memErrorLogs.slice(0, 25),
     recent_users: usersArr.slice(0, 50)
   };
+}
+
+
+export interface CfAccountRecord {
+  id: string;
+  tg_user_id: string;
+  label: string;
+  cf_account_id: string;
+  cf_account_name: string;
+  subdomain: string;
+  api_token: string;
+  is_default: number;
+  created_at: number;
+}
+
+const memCfAccounts = new Map<string, CfAccountRecord[]>();
+
+export function maskCfToken(tok: string): string {
+  const t = (tok || '').trim();
+  if (t.length <= 10) return '••••••';
+  return `${t.slice(0, 6)}••••${t.slice(-4)}`;
+}
+
+export async function listCfAccounts(env: Env, tgUserId: string): Promise<CfAccountRecord[]> {
+  if (env.DB) {
+    try {
+      const res = await env.DB.prepare(
+        `SELECT * FROM cf_accounts WHERE tg_user_id = ? ORDER BY is_default DESC, created_at DESC`
+      )
+        .bind(tgUserId)
+        .all<CfAccountRecord>();
+      return res.results || [];
+    } catch {}
+  }
+  const arr = memCfAccounts.get(tgUserId) || [];
+  return arr.slice().sort((a, b) => b.is_default - a.is_default || b.created_at - a.created_at);
+}
+
+export async function saveCfAccount(
+  env: Env,
+  rec: Omit<CfAccountRecord, 'id' | 'created_at' | 'is_default'> & { id?: string; makeDefault?: boolean }
+): Promise<CfAccountRecord> {
+  const now = Date.now();
+  const makeDef = rec.makeDefault !== false ? 1 : 0;
+  const existing = await listCfAccounts(env, rec.tg_user_id);
+  const dup = existing.find((a) => a.cf_account_id === rec.cf_account_id);
+  const id = dup?.id || rec.id || `cfa-${Math.random().toString(36).slice(2, 10)}`;
+  const finalLabel = (rec.label || '').trim() || rec.cf_account_name || `Cloudflare (${rec.cf_account_id.slice(0, 6)})`;
+
+  const row: CfAccountRecord = {
+    id,
+    tg_user_id: rec.tg_user_id,
+    label: finalLabel,
+    cf_account_id: rec.cf_account_id,
+    cf_account_name: rec.cf_account_name || '',
+    subdomain: rec.subdomain || '',
+    api_token: rec.api_token.trim(),
+    is_default: makeDef || existing.length === 0 ? 1 : (dup?.is_default || 0),
+    created_at: dup?.created_at || now
+  };
+
+  if (env.DB) {
+    try {
+      if (row.is_default === 1) {
+        await env.DB.prepare(`UPDATE cf_accounts SET is_default = 0 WHERE tg_user_id = ?`).bind(rec.tg_user_id).run();
+      }
+      await env.DB.prepare(
+        `INSERT OR REPLACE INTO cf_accounts (id, tg_user_id, label, cf_account_id, cf_account_name, subdomain, api_token, is_default, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(
+          row.id,
+          row.tg_user_id,
+          row.label,
+          row.cf_account_id,
+          row.cf_account_name,
+          row.subdomain,
+          row.api_token,
+          row.is_default,
+          row.created_at
+        )
+        .run();
+      return row;
+    } catch {}
+  }
+
+  const list = (memCfAccounts.get(rec.tg_user_id) || []).filter((a) => a.id !== row.id);
+  if (row.is_default === 1) list.forEach((a) => (a.is_default = 0));
+  list.unshift(row);
+  memCfAccounts.set(rec.tg_user_id, list);
+  return row;
+}
+
+export async function setDefaultCfAccount(env: Env, tgUserId: string, accountRecordId: string): Promise<CfAccountRecord | null> {
+  const list = await listCfAccounts(env, tgUserId);
+  const target = list.find((a) => a.id === accountRecordId);
+  if (!target) return null;
+  if (env.DB) {
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE cf_accounts SET is_default = 0 WHERE tg_user_id = ?`).bind(tgUserId),
+        env.DB.prepare(`UPDATE cf_accounts SET is_default = 1 WHERE tg_user_id = ? AND id = ?`).bind(tgUserId, accountRecordId)
+      ]);
+      return { ...target, is_default: 1 };
+    } catch {}
+  }
+  const mem = memCfAccounts.get(tgUserId) || [];
+  for (const a of mem) a.is_default = a.id === accountRecordId ? 1 : 0;
+  return { ...target, is_default: 1 };
+}
+
+export async function deleteCfAccount(env: Env, tgUserId: string, accountRecordId: string): Promise<void> {
+  if (env.DB) {
+    try {
+      await env.DB.prepare(`DELETE FROM cf_accounts WHERE tg_user_id = ? AND id = ?`).bind(tgUserId, accountRecordId).run();
+      const rem = await listCfAccounts(env, tgUserId);
+      if (rem.length > 0 && !rem.some((a) => a.is_default === 1)) {
+        await env.DB.prepare(`UPDATE cf_accounts SET is_default = 1 WHERE tg_user_id = ? AND id = ?`).bind(tgUserId, rem[0].id).run();
+      }
+      return;
+    } catch {}
+  }
+  const rem = (memCfAccounts.get(tgUserId) || []).filter((a) => a.id !== accountRecordId);
+  if (rem.length > 0 && !rem.some((a) => a.is_default === 1)) rem[0].is_default = 1;
+  memCfAccounts.set(tgUserId, rem);
+}
+
+export async function getActiveCfAccount(env: Env, tgUserId: string, recordId?: string): Promise<CfAccountRecord | null> {
+  const list = await listCfAccounts(env, tgUserId);
+  if (!list.length) return null;
+  if (recordId) {
+    const exact = list.find((a) => a.id === recordId);
+    if (exact) return exact;
+  }
+  return list.find((a) => a.is_default === 1) || list[0];
 }

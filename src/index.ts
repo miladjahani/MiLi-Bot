@@ -21,7 +21,13 @@ import { deriveWebhookSecret, generateUUID, timingSafeEqual, verifyTelegramInitD
 import { renderMiniAppHtml } from './miniapp';
 import { CURATED_PROXY_POOL, PROXY_REGIONS } from './proxy-data';
 import {
+  deleteCfAccount,
   deletePanelRecord,
+  getActiveCfAccount,
+  listCfAccounts,
+  maskCfToken,
+  saveCfAccount,
+  setDefaultCfAccount,
   ensureBotSchema,
   getActiveBotToken,
   getAdminAnalytics,
@@ -228,6 +234,70 @@ export default {
           return json({ ok: true, country: cc, count: proxies.length, regions: PROXY_REGIONS, proxies });
         }
 
+
+        const sanitizeAccounts = (list: Awaited<ReturnType<typeof listCfAccounts>>) =>
+          list.map((a) => ({
+            id: a.id,
+            label: a.label,
+            cf_account_id: a.cf_account_id,
+            cf_account_name: a.cf_account_name,
+            subdomain: a.subdomain,
+            token_masked: maskCfToken(a.api_token),
+            is_default: a.is_default === 1,
+            created_at: a.created_at
+          }));
+
+        const resolveTokenFromBody = async (body: { cfApiToken?: string; cfAccountId?: string; cfAccountRecordId?: string }) => {
+          const direct = (body.cfApiToken || '').trim();
+          if (direct) return { token: direct, accountId: (body.cfAccountId || '').trim(), fromSaved: false };
+          const saved = await getActiveCfAccount(env, tgUserId, body.cfAccountRecordId);
+          if (saved) return { token: saved.api_token, accountId: saved.cf_account_id, fromSaved: true };
+          return { token: '', accountId: '', fromSaved: false };
+        };
+
+        if (path === '/api/miniapp/accounts' && request.method === 'GET') {
+          const accs = await listCfAccounts(env, tgUserId);
+          return json({ ok: true, accounts: sanitizeAccounts(accs) });
+        }
+
+        if (path === '/api/miniapp/accounts' && request.method === 'POST') {
+          const body = (await request.json()) as { cfApiToken?: string; label?: string };
+          const rawTok = (body.cfApiToken || '').trim();
+          if (rawTok.length < 20) return json({ ok: false, error: 'توکن کلودفلر معتبر نیست.' }, 400);
+          const cred = await verifyCloudflareCredentials('', rawTok);
+          if (!cred.ok || !cred.accountId) {
+            return json({ ok: false, error: cred.error || 'احراز هویت کلودفلر ناموفق بود.' }, 400);
+          }
+          const saved = await saveCfAccount(env, {
+            tg_user_id: tgUserId,
+            label: (body.label || '').trim() || cred.accountName || `Cloudflare (${cred.accountId.slice(0, 6)})`,
+            cf_account_id: cred.accountId,
+            cf_account_name: cred.accountName || '',
+            subdomain: cred.subdomain || '',
+            api_token: rawTok,
+            makeDefault: true
+          });
+          const accs = await listCfAccounts(env, tgUserId);
+          return json({ ok: true, account: sanitizeAccounts([saved])[0], accounts: sanitizeAccounts(accs) });
+        }
+
+        if (path === '/api/miniapp/accounts/default' && request.method === 'POST') {
+          const body = (await request.json()) as { id?: string };
+          if (!body.id) return json({ ok: false, error: 'شناسه حساب ارسال نشده است.' }, 400);
+          const sw = await setDefaultCfAccount(env, tgUserId, body.id);
+          if (!sw) return json({ ok: false, error: 'حساب مورد نظر یافت نشد.' }, 404);
+          const accs = await listCfAccounts(env, tgUserId);
+          return json({ ok: true, accounts: sanitizeAccounts(accs) });
+        }
+
+        if (path === '/api/miniapp/accounts/delete' && request.method === 'POST') {
+          const body = (await request.json()) as { id?: string };
+          if (!body.id) return json({ ok: false, error: 'شناسه حساب ارسال نشده است.' }, 400);
+          await deleteCfAccount(env, tgUserId, body.id);
+          const accs = await listCfAccounts(env, tgUserId);
+          return json({ ok: true, accounts: sanitizeAccounts(accs) });
+        }
+
         if (path === '/api/miniapp/panels' && request.method === 'GET') {
           const panels = await listUserPanels(env, tgUserId);
           return json({ ok: true, panels });
@@ -267,9 +337,10 @@ export default {
         }
 
         if (path === '/api/miniapp/list-cf' && request.method === 'POST') {
-          const body = (await request.json()) as { cfApiToken?: string };
-          if (!body.cfApiToken) return json({ ok: false, error: 'توکن کلودفلر الزامی است.' }, 400);
-          const list = await listCloudflareDeployments(body.cfApiToken);
+          const body = (await request.json()) as { cfApiToken?: string; cfAccountRecordId?: string };
+          const resolved = await resolveTokenFromBody(body);
+          if (!resolved.token) return json({ ok: false, error: 'ابتدا یک حساب کلودفلر اضافه کنید یا توکن وارد نمایید.' }, 400);
+          const list = await listCloudflareDeployments(resolved.token);
           return json(list, list.ok ? 200 : 400);
         }
 
@@ -279,9 +350,23 @@ export default {
             const mem = await checkUserMembership(env, tok, tgUser.id);
             if (!mem.ok) return json({ ok: false, error: 'لطفاً ابتدا عضو کانال @miliconfig و گروه پشتیبانی شوید.' }, 403);
           }
-          const body = (await request.json()) as DeployRequest;
-          if (!body.cfApiToken) return json({ ok: false, error: 'توکن کلودفلر الزامی است.' }, 400);
+          const body = (await request.json()) as DeployRequest & { cfAccountRecordId?: string };
+          const resolved = await resolveTokenFromBody(body);
+          if (!resolved.token) return json({ ok: false, error: 'ابتدا یک حساب کلودفلر اضافه کنید یا توکن وارد نمایید.' }, 400);
+          body.cfApiToken = resolved.token;
+          if (!body.cfAccountId && resolved.accountId) body.cfAccountId = resolved.accountId;
           const result = await deployMiLiPanel(env, body);
+          if (result.ok && !resolved.fromSaved && result.accountId) {
+            await saveCfAccount(env, {
+              tg_user_id: tgUserId,
+              label: `Cloudflare (${result.accountId.slice(0, 6)})`,
+              cf_account_id: result.accountId,
+              cf_account_name: '',
+              subdomain: '',
+              api_token: resolved.token,
+              makeDefault: true
+            });
+          }
           await logDeployEvent(env, {
             tgUserId,
             target: result.target,
@@ -307,10 +392,12 @@ export default {
         }
 
         if (path === '/api/miniapp/update' && request.method === 'POST') {
-          const body = (await request.json()) as UpdatePanelRequest;
-          if (!body.cfApiToken || !body.projectName) {
-            return json({ ok: false, error: 'توکن کلودفلر و نام پروژه الزامی است.' }, 400);
+          const body = (await request.json()) as UpdatePanelRequest & { cfAccountRecordId?: string };
+          const resolved = await resolveTokenFromBody(body);
+          if (!resolved.token || !body.projectName) {
+            return json({ ok: false, error: 'حساب کلودفلر فعال و نام پروژه الزامی است.' }, 400);
           }
+          body.cfApiToken = resolved.token;
           const res = await updateExistingPanel(env, body);
           if (!res.ok) await logErrorEvent(env, { tgUserId, scope: 'miniapp:update', message: res.error || 'Update failed' });
           return json(res, res.ok ? 200 : 400);
@@ -330,10 +417,11 @@ export default {
             projectName?: string;
             mode?: 'smart' | 'off';
           };
-          if (!body.cfApiToken || !body.projectName) return json({ ok: false, error: 'اطلاعات ناقص است.' }, 400);
+          const resolved = await resolveTokenFromBody(body as { cfApiToken?: string; cfAccountId?: string; cfAccountRecordId?: string });
+          if (!resolved.token || !body.projectName) return json({ ok: false, error: 'اطلاعات ناقص است.' }, 400);
           const res = await updateWorkerPlacement(
-            body.cfAccountId || '',
-            body.cfApiToken,
+            body.cfAccountId || resolved.accountId || '',
+            resolved.token,
             body.projectName,
             body.mode === 'off' ? 'off' : 'smart'
           );
@@ -347,10 +435,11 @@ export default {
             target?: 'worker' | 'pages';
             projectName?: string;
           };
-          if (!body.cfApiToken || !body.projectName) return json({ ok: false, error: 'اطلاعات حذف ناقص است.' }, 400);
+          const resolved = await resolveTokenFromBody(body as { cfApiToken?: string; cfAccountId?: string; cfAccountRecordId?: string });
+          if (!resolved.token || !body.projectName) return json({ ok: false, error: 'اطلاعات حذف ناقص است.' }, 400);
           const res = await deleteCloudflareDeployment(
-            body.cfAccountId || '',
-            body.cfApiToken,
+            body.cfAccountId || resolved.accountId || '',
+            resolved.token,
             body.target === 'pages' ? 'pages' : 'worker',
             body.projectName
           );
