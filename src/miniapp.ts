@@ -210,6 +210,7 @@ input:focus,textarea:focus{border-color:var(--em)}
           <button type="button" class="seg-b on" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages (پیشنهادی)</button>
           <button type="button" class="seg-b" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
         </div>
+        <div style="font-size:11px;color:var(--ok);margin-top:6px;line-height:1.5">هر استقرار با کلید رمزنگاری، نام متغیرها و امضای کاملاً یکتا ساخته می‌شود (مبهم‌سازی پلی‌مورفیک ضد ۱۱۰۱).</div>
       </div>
 
       <div class="field">

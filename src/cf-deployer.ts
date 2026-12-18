@@ -246,9 +246,9 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       subPath: req.customSubPath
     });
     steps.push({
-      step: 'بسته‌بندی ضد ۱۱۰۱',
+      step: 'مبهم‌سازی انحصاری ضد ۱۱۰۱',
       status: 'ok',
-      detail: `${bundle.sizeKb} KB | ${bundle.projectName}`
+      detail: `امضا #${bundle.signatureHash} | ${bundle.chunkCount} بخش رمزنگاری‌شده | ${bundle.sizeKb} KB`
     });
 
     let d1Id = '';
@@ -429,7 +429,7 @@ export async function updateExistingPanel(
     customSourceUrl: req.panelSourceUrl,
     projectName
   });
-  steps.push({ step: 'دریافت آخرین نسخه MiLi', status: 'ok', detail: `${bundle.sizeKb} KB` });
+  steps.push({ step: 'مبهم‌سازی انحصاری نسخه جدید', status: 'ok', detail: `امضا #${bundle.signatureHash} | ${bundle.chunkCount} بخش | ${bundle.sizeKb} KB` });
 
   let baseUrl = '';
   if (target === 'worker') {
