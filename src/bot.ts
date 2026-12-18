@@ -38,7 +38,7 @@ import type { Env, SavedPanel, TgCallbackQuery, TgMessage, TgUpdate } from './ty
 export const FORCE_CHANNEL = '@miliconfig';
 export const FORCE_CHANNEL_URL = 'https://t.me/miliconfig';
 export const FORCE_GROUP_URL = 'https://t.me/+OEOVd3KcJtxmYTE0';
-export const DEFAULT_FORCE_GROUP_ID = '-1003815449875';
+export const DEFAULT_FORCE_GROUP_ID = '';
 
 /** Normalizes a Telegram chat_id (converts Persian/Arabic digits, strips invisible chars).
  *  Returns 'off' when explicitly disabled ('off', 'none', '0', 'disable'). */
@@ -550,7 +550,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
     ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v4.6.2</b>',
+    '<b>MiLiOS Cloud Deployer v4.6.3</b>',
     '',
     statusLine,
     'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
@@ -774,7 +774,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     sess.step = 'idle';
     await saveSession(env, sess);
     const cleaned = normalizeForceChatId(text);
-    await setBotSetting(env, 'force_group_chat_id', cleaned === 'off' ? 'off' : cleaned);
+    await setBotSetting(env, 'force_group_chat_id', !cleaned || cleaned === 'off' ? 'off' : cleaned);
     const diag = await diagnoseForceJoin(env, token, userId);
     const chLine = diag.channel.accessible
       ? `✅ کانال <code>${escapeHtml(diag.channel.chatId)}</code>: دسترسی ربات اوکی (${escapeHtml(diag.channel.botStatus || 'ok')})`
@@ -789,7 +789,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       token,
       chatId,
       userId,
-      `<b>آیدی گروه اجباری ذخیره شد:</b> <code>${escapeHtml(cleaned || DEFAULT_FORCE_GROUP_ID)}</code>
+      `<b>تنظیم گروه اجباری ذخیره شد:</b> <code>${escapeHtml(!cleaned || cleaned === 'off' ? 'غیرفعال (فقط کانال)' : cleaned)}</code>
 
 ${chLine}
 ${grLine}`,
@@ -1373,7 +1373,7 @@ async function handleCallback(
       const cur = (await getEffectiveForceGroupId(env)) || 'غیرفعال (off)';
       await renderView(
         env, token, chatId, userId,
-        `<b>تنظیم آیدی عددی گروه عضویت اجباری</b>\nمقدار فعلی: <code>${escapeHtml(cur)}</code>\n\nآیدی جدید گروه (پیش‌فرض: <code>${DEFAULT_FORCE_GROUP_ID}</code>) یا <code>off</code> برای غیرفعال‌سازی ارسال کنید:`,
+        `<b>تنظیم آیدی عددی گروه عضویت اجباری</b>\nمقدار فعلی: <code>${escapeHtml(cur)}</code>\n\nآیدی جدید گروه (مثلاً <code>-1001234567890</code>) یا <code>off</code> برای خاموش کردن چک گروه ارسال کنید:`,
         { inline_keyboard: [[{ text: 'انصراف', callback_data: 'admin:home' }]] },
         msgId
       );
@@ -1689,7 +1689,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت MiLi-Bot v4.6.2</b>',
+      '<b>داشبورد مدیریت MiLi-Bot v4.6.3</b>',
       '',
       `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
       `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,

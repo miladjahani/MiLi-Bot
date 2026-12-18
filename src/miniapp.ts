@@ -7,7 +7,7 @@ export function renderMiniAppHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v4.6.2</title>
+<title>MiLiOS Mini App v4.6.3</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -177,7 +177,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v4.6.2 · EDGE DEPLOYER</span>
+        <span class="b-sub">v4.6.3 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -416,12 +416,13 @@ input:focus,textarea:focus{border-color:var(--em)}
     </div>
 
     <div class="card">
-      <div class="c-title"><svg style="color:var(--vio)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>شناسه عددی گروه عضویت اجباری</span></div>
-      <div style="font-size:11px;color:var(--mu)">پیش‌فرض: <span class="mono">-1003815449875</span> (برای خاموش کردن چک گروه، <span class="mono">off</span> بزنید). ربات باید در کانال و گروه <b>ادمین</b> باشد.</div>
+      <div class="c-title"><svg style="color:var(--vio)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>شناسه عددی گروه عضویت اجباری (اختیاری)</span></div>
+      <div style="font-size:11px;color:var(--mu)">پیش‌فرض <b>خاموش</b> است (فقط عضویت کانال <span class="mono">@miliconfig</span> چک می‌شود). در صورت نیاز به چک گروه، آیدی عددی گروه را وارد کنید و ربات را ادمین کنید.</div>
       <div style="display:flex;gap:7px">
-        <input type="text" id="grpChatId" class="mono" placeholder="-1003815449875">
+        <input type="text" id="grpChatId" class="mono" placeholder="خالی = خاموش (فقط کانال)">
         <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره و تست</button>
       </div>
+      <button class="btn sm btn-rose full" type="button" onclick="disableGroupCheck()">خاموش کردن چک گروه (فقط کانال @miliconfig)</button>
       <div id="forceJoinDiag" style="font-size:11px;color:var(--mu);line-height:1.6"></div>
     </div>
 
@@ -1126,9 +1127,16 @@ function renderForceDiag(diag){
 
 async function saveGroupId(){
   const id = document.getElementById('grpChatId').value.trim();
-  const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ force_group_chat_id: id }) });
+  const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ force_group_chat_id: id || 'off' }) });
   if (r.diag) renderForceDiag(r.diag);
-  toast(r.ok ? (r.diag && !r.diag.ok ? 'ذخیره شد (هشدار دسترسی ربات را بررسی کنید)' : 'شناسه گروه ذخیره و دسترسی ربات تأیید شد') : (r.error || 'خطا'));
+  if (!id) document.getElementById('grpChatId').value = '';
+  toast(r.ok ? (!id ? 'چک گروه خاموش شد (فقط کانال فعال است)' : (r.diag && !r.diag.ok ? 'ذخیره شد (هشدار دسترسی ربات را بررسی کنید)' : 'شناسه گروه ذخیره و دسترسی ربات تأیید شد')) : (r.error || 'خطا'));
+}
+async function disableGroupCheck(){
+  document.getElementById('grpChatId').value = '';
+  const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ force_group_chat_id: 'off' }) });
+  if (r.diag) renderForceDiag(r.diag);
+  toast(r.ok ? 'چک گروه خاموش شد — فقط عضویت کانال @miliconfig چک می‌شود' : (r.error || 'خطا'));
 }
 
 /* Init */

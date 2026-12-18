@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '4.6.2');
+assert.equal(healthJson.version, '4.6.3');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -58,7 +58,7 @@ assert.ok(appHtml.includes('/auto-token'), 'Missing Auto-Token URL');
 assert.ok(appHtml.includes('/api/miniapp/update'), 'Missing Panel Update API hook');
 assert.ok(appHtml.includes('Cloudflare Pages') && appHtml.includes('Cloudflare Workers'), 'Missing deploy targets');
 assert.ok(appHtml.includes('gateChBtn') && appHtml.includes('gateGrBtn'), 'Missing per-chat force-join gate buttons');
-assert.ok(appHtml.includes('-1003815449875'), 'Missing default force-join group ID');
+assert.ok(appHtml.includes('disableGroupCheck'), 'Missing one-tap disable group check button');
 console.log('[PASS] /webapp renders Single-Page MiLiOS Mini App with Auto-Token & Panel Update');
 
 // 3c. /auto-token redirects to Cloudflare with unique random name
