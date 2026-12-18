@@ -349,7 +349,9 @@ function forceJoinMissingAlert(mem: MembershipStatus): string {
     return 'هنوز در کانال @miliconfig و گروه پشتیبانی عضو نشده‌اید!';
   }
   if (!mem.channelOk) {
-    return 'عضویت گروه تأیید شد، اما هنوز در کانال @miliconfig عضو نشده‌اید!';
+    return mem.groupChecked
+      ? 'عضویت گروه تأیید شد، اما هنوز در کانال @miliconfig عضو نشده‌اید!'
+      : 'هنوز در کانال @miliconfig عضو نشده‌اید!';
   }
   if (mem.groupChecked && !mem.groupOk) {
     return 'عضویت کانال تأیید شد، اما هنوز در گروه پشتیبانی MiLi عضو نشده‌اید!';
@@ -359,13 +361,15 @@ function forceJoinMissingAlert(mem: MembershipStatus): string {
 
 function forceJoinKeyboard(mem?: MembershipStatus) {
   const chText = mem?.channelOk ? '✅ کانال @miliconfig (عضو هستید)' : 'عضویت در کانال @miliconfig';
-  const grText = mem?.groupOk && mem?.groupChecked ? '✅ گروه پشتیبانی MiLi (عضو هستید)' : 'عضویت در گروه پشتیبانی MiLi';
+  const grText = mem && !mem.groupChecked
+    ? 'عضویت در گروه پشتیبانی MiLi (اختیاری)'
+    : mem?.groupOk && mem?.groupChecked
+    ? '✅ گروه پشتیبانی MiLi (عضو هستید)'
+    : 'عضویت در گروه پشتیبانی MiLi';
   const rows: Array<Array<Record<string, unknown>>> = [
-    [{ text: chText, url: FORCE_CHANNEL_URL, style: mem?.channelOk ? 'success' : 'primary' }]
+    [{ text: chText, url: FORCE_CHANNEL_URL, style: mem?.channelOk ? 'success' : 'primary' }],
+    [{ text: grText, url: FORCE_GROUP_URL, style: mem?.groupChecked && mem?.groupOk ? 'success' : 'primary' }]
   ];
-  if (!mem || mem.groupChecked) {
-    rows.push([{ text: grText, url: FORCE_GROUP_URL, style: mem?.groupOk ? 'success' : 'primary' }]);
-  }
   rows.push([{ text: 'عضو شدم — بررسی و ورود', callback_data: 'check_join', style: 'success' }]);
   return { inline_keyboard: rows };
 }
@@ -546,7 +550,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
     ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v4.6.1</b>',
+    '<b>MiLiOS Cloud Deployer v4.6.2</b>',
     '',
     statusLine,
     'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
@@ -1685,7 +1689,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت MiLi-Bot v4.6.1</b>',
+      '<b>داشبورد مدیریت MiLi-Bot v4.6.2</b>',
       '',
       `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
       `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,

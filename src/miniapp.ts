@@ -7,7 +7,7 @@ export function renderMiniAppHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v4.6.1</title>
+<title>MiLiOS Mini App v4.6.2</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -177,7 +177,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v4.6.1 · EDGE DEPLOYER</span>
+        <span class="b-sub">v4.6.2 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -702,10 +702,11 @@ async function checkMembership(showToast){
     chBtn.className = m.channelOk ? 'btn btn-em full' : 'btn btn-sky full';
   }
   if (grBtn) {
+    grBtn.style.display = 'flex';
     if (m.groupChecked === false) {
-      grBtn.style.display = 'none';
+      grBtn.textContent = 'عضویت در گروه پشتیبانی MiLi (اختیاری)';
+      grBtn.className = 'btn btn-vio full';
     } else {
-      grBtn.style.display = 'flex';
       grBtn.textContent = m.groupOk ? '✓ گروه پشتیبانی MiLi (تأیید شد)' : 'عضویت در گروه پشتیبانی MiLi';
       grBtn.className = m.groupOk ? 'btn btn-em full' : 'btn btn-vio full';
     }
@@ -716,7 +717,7 @@ async function checkMembership(showToast){
       const msg = !m.channelOk && m.groupChecked && !m.groupOk
         ? 'هنوز در کانال @miliconfig و گروه عضو نشده‌اید'
         : !m.channelOk
-        ? 'گروه تأیید شد؛ لطفاً در کانال @miliconfig عضو شوید'
+        ? (m.groupChecked ? 'گروه تأیید شد؛ لطفاً در کانال @miliconfig عضو شوید' : 'هنوز در کانال @miliconfig عضو نشده‌اید')
         : 'کانال تأیید شد؛ لطفاً در گروه پشتیبانی عضو شوید';
       toast(msg);
     }
