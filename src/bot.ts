@@ -302,12 +302,79 @@ export async function setupTelegramBot(
   };
 }
 
-function mainText(hasToken: boolean): string {
+interface ResolvedBotAccount {
+  token: string;
+  accountId: string;
+  label: string;
+  recordId: string;
+}
+
+async function resolveBotCfAccount(
+  env: Env,
+  userId: string,
+  sess: { cf_api_token?: string; cf_account_id?: string }
+): Promise<ResolvedBotAccount | null> {
+  const saved = await getActiveCfAccount(env, userId);
+  if (saved && saved.api_token) {
+    return {
+      token: saved.api_token,
+      accountId: saved.cf_account_id,
+      label: saved.label,
+      recordId: saved.id
+    };
+  }
+  const legacyTok = (sess.cf_api_token || '').trim();
+  if (legacyTok.length >= 20) {
+    const cid = (sess.cf_account_id || '').trim() || 'auto';
+    const migrated = await saveCfAccount(env, {
+      tg_user_id: userId,
+      label: cid !== 'auto' ? `Cloudflare (${cid.slice(0, 6)})` : 'حساب کلودفلر',
+      cf_account_id: cid,
+      cf_account_name: '',
+      subdomain: '',
+      api_token: legacyTok,
+      makeDefault: true
+    });
+    return {
+      token: migrated.api_token,
+      accountId: migrated.cf_account_id,
+      label: migrated.label,
+      recordId: migrated.id
+    };
+  }
+  return null;
+}
+
+async function resolveBotCfAccountForPanel(
+  env: Env,
+  userId: string,
+  sess: { cf_api_token?: string; cf_account_id?: string },
+  panelAccountId?: string
+): Promise<ResolvedBotAccount | null> {
+  if (panelAccountId) {
+    const list = await listCfAccounts(env, userId);
+    const match = list.find((a) => a.cf_account_id === panelAccountId);
+    if (match && match.api_token) {
+      return {
+        token: match.api_token,
+        accountId: match.cf_account_id,
+        label: match.label,
+        recordId: match.id
+      };
+    }
+  }
+  return resolveBotCfAccount(env, userId, sess);
+}
+
+function mainText(activeAcc: ResolvedBotAccount | null): string {
+  const statusLine = activeAcc
+    ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
+    : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v4.1</b>',
+    '<b>MiLiOS Cloud Deployer v4.5</b>',
     '',
-    `وضعیت توکن کلودفلر: <b>${hasToken ? 'متصل و آماده' : 'تنظیم نشده'}</b>`,
-    'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) همین‌جا بدون شلوغی چت در دسترس است:'
+    statusLine,
+    'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
   ].join('\n');
 }
 
@@ -315,8 +382,8 @@ function mainKeyboard(origin: string, admin = false) {
   const rows: Array<Array<Record<string, unknown>>> = [
     [{ text: 'باز کردن مینی‌اپ MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
     [
-      { text: 'نصب روی Pages (پیشنهادی)', callback_data: 'deploy:pages', style: 'primary' },
-      { text: 'نصب روی Worker', callback_data: 'deploy:worker', style: 'primary' }
+      { text: 'نصب روی Worker (پیش‌فرض)', callback_data: 'deploy:worker', style: 'success' },
+      { text: 'نصب روی Pages', callback_data: 'deploy:pages', style: 'primary' }
     ],
     [
       { text: 'پنل‌های من (مدیریت کامل)', callback_data: 'menu:panels', style: 'success' },
@@ -410,7 +477,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     await saveSession(env, sess);
     // Reset stored message id on /start so a fresh single dashboard message is anchored cleanly
     await setBotSetting(env, `ui_msg:${userId}`, '');
-    await renderView(env, token, chatId, userId, mainText(Boolean(sess.cf_api_token)), mainKeyboard(origin, admin));
+    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin));
     return;
   }
   if (text.startsWith('/panels')) {
@@ -435,7 +502,36 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
   }
   if (text.startsWith('/deploy')) {
     await tryDeleteMsg(token, chatId, msg.message_id);
-    await renderView(env, token, chatId, userId, mainText(Boolean(sess.cf_api_token)), mainKeyboard(origin, admin));
+    const activeAcc = await resolveBotCfAccount(env, userId, sess);
+    sess.draft_target = 'worker';
+    if (activeAcc) {
+      sess.step = 'idle';
+      await saveSession(env, sess);
+      await renderView(
+        env, token, chatId, userId,
+        `<b>استقرار روی Cloudflare Workers (پیش‌فرض)</b>\n\nحساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)\nبا یک کلیک استقرار اتمیک را شروع کنید:`,
+        {
+          inline_keyboard: [
+            [{ text: 'شروع استقرار فوری (Worker)', callback_data: 'deploy_now:worker', style: 'success' }],
+            [{ text: 'استقرار روی Pages', callback_data: 'deploy:pages', style: 'primary' }, { text: 'تغییر حساب کلودفلر', callback_data: 'menu:token' }],
+            backHomeRow()
+          ]
+        }
+      );
+      return;
+    }
+    sess.step = 'await_cf_token';
+    await saveSession(env, sess);
+    await renderView(
+      env, token, chatId, userId,
+      '<b>استقرار ۱ کلیکی روی Cloudflare Workers (پیش‌فرض)</b>\n\nفقط <b>Cloudflare API Token</b> خود را همین‌جا ارسال کنید تا ذخیره و استقرار شروع شود (پیام شما بلافاصله حذف می‌شود):',
+      {
+        inline_keyboard: [
+          [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl(), style: 'success' }],
+          backHomeRow()
+        ]
+      }
+    );
     return;
   }
   if (text.startsWith('/admin') && admin) {
@@ -558,7 +654,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     sess.cf_api_token = text;
     sess.step = 'idle';
     await saveSession(env, sess);
-    await runDeployFlow(env, token, chatId, userId, sess.draft_target, text, origin, admin);
+    await runDeployFlow(env, token, chatId, userId, sess.draft_target || 'worker', text, origin, admin);
     return;
   }
 
@@ -569,6 +665,19 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       });
       return;
     }
+    const cred = await verifyCloudflareCredentials('', text);
+    if (cred.ok && cred.accountId) {
+      await saveCfAccount(env, {
+        tg_user_id: userId,
+        label: cred.accountName || `Cloudflare (${cred.accountId.slice(0, 6)})`,
+        cf_account_id: cred.accountId,
+        cf_account_name: cred.accountName || '',
+        subdomain: cred.subdomain || '',
+        api_token: text,
+        makeDefault: true
+      });
+      sess.cf_account_id = cred.accountId;
+    }
     sess.cf_api_token = text;
     sess.step = 'idle';
     await saveSession(env, sess);
@@ -578,7 +687,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
 
   // Fallback for random text: delete message and refresh single dashboard in place
   await tryDeleteMsg(token, chatId, msg.message_id);
-  await renderView(env, token, chatId, userId, mainText(Boolean(sess.cf_api_token)), mainKeyboard(origin, admin));
+  await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin));
 }
 
 async function handleCallback(
@@ -610,7 +719,7 @@ async function handleCallback(
     }
     await tgCall(token, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'عضویت تأیید شد!' });
     const sess = await getSession(env, userId);
-    await renderView(env, token, chatId, userId, mainText(Boolean(sess.cf_api_token)), mainKeyboard(origin, admin), msgId);
+    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin), msgId);
     return;
   }
 
@@ -634,7 +743,7 @@ async function handleCallback(
   if (data === 'menu:home') {
     sess.step = 'idle';
     await saveSession(env, sess);
-    await renderView(env, token, chatId, userId, mainText(Boolean(sess.cf_api_token)), mainKeyboard(origin, admin), msgId);
+    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin), msgId);
     return;
   }
 
@@ -642,16 +751,17 @@ async function handleCallback(
   if (data === 'deploy:worker' || data === 'deploy:pages') {
     const target = data === 'deploy:pages' ? 'pages' : 'worker';
     sess.draft_target = target;
-    if (sess.cf_api_token) {
+    const activeAcc = await resolveBotCfAccount(env, userId, sess);
+    if (activeAcc) {
       sess.step = 'idle';
       await saveSession(env, sess);
       await renderView(
         env, token, chatId, userId,
-        `<b>استقرار روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>\n\nتوکن کلودفلر شما متصل است (<code>${escapeHtml(sess.cf_account_id || 'Auto')}</code>).\nبا یک کلیک استقرار اتمیک را شروع کنید:`,
+        `<b>استقرار روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>\n\nحساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)\nبا یک کلیک استقرار اتمیک را شروع کنید:`,
         {
           inline_keyboard: [
             [{ text: `شروع استقرار فوری (${target === 'pages' ? 'Pages' : 'Worker'})`, callback_data: `deploy_now:${target}`, style: 'success' }],
-            [{ text: 'تغییر توکن کلودفلر', callback_data: `deploy_newtok:${target}` }],
+            [{ text: 'تغییر یا افزودن حساب کلودفلر', callback_data: 'menu:token' }],
             backHomeRow()
           ]
         },
@@ -663,7 +773,7 @@ async function handleCallback(
     await saveSession(env, sess);
     await renderView(
       env, token, chatId, userId,
-      `<b>استقرار ۱ کلیکی روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>\n\nفقط <b>Cloudflare API Token</b> خود را همین‌جا ارسال کنید (پیام شما بلافاصله برای امنیت حذف می‌شود):`,
+      `<b>استقرار ۱ کلیکی روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>\n\nفقط <b>Cloudflare API Token</b> خود را همین‌جا ارسال کنید (ذخیره شده و پیام شما بلافاصله حذف می‌شود):`,
       {
         inline_keyboard: [
           [{ text: 'ساخت خودکار توکن کلودفلر', url: buildAutoTokenUrl(), style: 'success' }],
@@ -691,14 +801,15 @@ async function handleCallback(
 
   if (data === 'deploy_now:worker' || data === 'deploy_now:pages') {
     const target = data.endsWith('pages') ? 'pages' : 'worker';
-    if (!sess.cf_api_token) {
+    const activeAcc = await resolveBotCfAccount(env, userId, sess);
+    if (!activeAcc) {
       sess.draft_target = target;
       sess.step = 'await_cf_token';
       await saveSession(env, sess);
       await renderView(env, token, chatId, userId, 'ابتدا توکن کلودفلر را ارسال کنید:', { inline_keyboard: [backHomeRow()] }, msgId);
       return;
     }
-    await runDeployFlow(env, token, chatId, userId, target, sess.cf_api_token, origin, admin, msgId);
+    await runDeployFlow(env, token, chatId, userId, target, activeAcc.token, origin, admin, msgId);
     return;
   }
 
@@ -748,17 +859,31 @@ async function handleCallback(
     return;
   }
 
+  // Switch account directly from Cloudflare Update/Repair list
+  if (data.startsWith('cfacc:list:')) {
+    const accRecId = data.slice('cfacc:list:'.length);
+    const sw = await setDefaultCfAccount(env, userId, accRecId);
+    if (sw) {
+      sess.cf_api_token = sw.api_token;
+      sess.cf_account_id = sw.cf_account_id;
+      await saveSession(env, sess);
+      await showCloudflareListView(env, token, chatId, userId, sw.api_token, msgId);
+      return;
+    }
+  }
+
   // Cloudflare Live List (Update & Repair)
   if (data === 'menu:cf_list' || data === 'menu:update') {
-    if (sess.cf_api_token) {
-      await showCloudflareListView(env, token, chatId, userId, sess.cf_api_token, msgId);
+    const activeAcc = await resolveBotCfAccount(env, userId, sess);
+    if (activeAcc) {
+      await showCloudflareListView(env, token, chatId, userId, activeAcc.token, msgId);
       return;
     }
     sess.step = 'await_update_token';
     await saveSession(env, sess);
     await renderView(
       env, token, chatId, userId,
-      '<b>لیست پروژه‌های کلودفلر برای آپدیت و تعمیر</b>\n\nتوکن کلودفلر خود را ارسال کنید:',
+      '<b>لیست پروژه‌های کلودفلر برای آپدیت و تعمیر</b>\n\nابتدا توکن کلودفلر خود را ارسال کنید:',
       { inline_keyboard: [[{ text: 'ساخت خودکار توکن', url: buildAutoTokenUrl(), style: 'success' }], backHomeRow()] },
       msgId
     );
@@ -833,13 +958,14 @@ async function handleCallback(
     const idx = Number(idxStr);
     const panels = await listUserPanels(env, userId);
     const p = panels[idx];
-    if (!p || !sess.cf_api_token) {
-      await renderView(env, token, chatId, userId, 'ابتدا توکن کلودفلر را در بخش «توکن کلودفلر» ثبت کنید.', {
-        inline_keyboard: [[{ text: 'ثبت توکن', callback_data: 'token:set', style: 'primary' }], backHomeRow()]
+    const panelAcc = p ? await resolveBotCfAccountForPanel(env, userId, sess, p.cf_account_id) : null;
+    if (!p || !panelAcc) {
+      await renderView(env, token, chatId, userId, 'ابتدا یک حساب کلودفلر در بخش «حساب‌های کلودفلر» ثبت کنید.', {
+        inline_keyboard: [[{ text: 'افزودن حساب', callback_data: 'token:set', style: 'primary' }], backHomeRow()]
       }, msgId);
       return;
     }
-    const r = await updateWorkerPlacement(sess.cf_account_id || p.cf_account_id || '', sess.cf_api_token, p.project_name, mode === 'smart' ? 'smart' : 'off');
+    const r = await updateWorkerPlacement(panelAcc.accountId || p.cf_account_id || '', panelAcc.token, p.project_name, mode === 'smart' ? 'smart' : 'off');
     await renderView(
       env, token, chatId, userId,
       r.ok ? `<b>Placement با موفقیت روی ${escapeHtml(mode.toUpperCase())} تنظیم شد.</b>` : `<b>خطا در تنظیم Placement:</b>\n${escapeHtml(r.error || '')}`,
@@ -872,8 +998,9 @@ async function handleCallback(
     const p = panels[idx];
     if (!p) return;
     await renderView(env, token, chatId, userId, `<b>در حال حذف ${escapeHtml(p.project_name)}...</b>`, undefined, msgId);
-    if (sess.cf_api_token) {
-      await deleteCloudflareDeployment(sess.cf_account_id || p.cf_account_id || '', sess.cf_api_token, p.target, p.project_name).catch(() => {});
+    const delAcc = await resolveBotCfAccountForPanel(env, userId, sess, p.cf_account_id);
+    if (delAcc) {
+      await deleteCloudflareDeployment(delAcc.accountId || p.cf_account_id || '', delAcc.token, p.target, p.project_name).catch(() => {});
     }
     await deletePanelRecord(env, userId, p.project_name);
     await showPanelsView(env, token, chatId, userId, origin, admin, msgId);
@@ -884,14 +1011,17 @@ async function handleCallback(
   if (data.startsWith('upd:')) {
     const [, targetRaw, projectName] = data.split(':');
     const target = targetRaw === 'pages' ? 'pages' : 'worker';
-    if (!sess.cf_api_token) {
+    const panels = await listUserPanels(env, userId);
+    const matchedPanel = panels.find((x) => x.project_name === projectName);
+    const updAcc = await resolveBotCfAccountForPanel(env, userId, sess, matchedPanel?.cf_account_id);
+    if (!updAcc) {
       sess.step = 'await_update_token';
       await saveSession(env, sess);
-      await renderView(env, token, chatId, userId, 'ابتدا توکن کلودفلر خود را ارسال کنید:', { inline_keyboard: [backHomeRow()] }, msgId);
+      await renderView(env, token, chatId, userId, 'ابتدا یک حساب کلودفلر اضافه کنید یا توکن خود را ارسال کنید:', { inline_keyboard: [backHomeRow()] }, msgId);
       return;
     }
     await renderView(env, token, chatId, userId, `<b>[■■■□□] در حال آپدیت و تعمیر ${escapeHtml(projectName)} به آخرین نسخه MiLiOS...</b>`, undefined, msgId);
-    const res = await updateExistingPanel(env, { cfApiToken: sess.cf_api_token, target, projectName });
+    const res = await updateExistingPanel(env, { cfApiToken: updAcc.token, target, projectName });
     if (res.ok) {
       await renderView(
         env, token, chatId, userId,
@@ -1087,7 +1217,17 @@ async function runDeployFlow(
     return;
   }
 
+  await saveCfAccount(env, {
+    tg_user_id: userId,
+    label: cred.accountName || `Cloudflare (${cred.accountId.slice(0, 6)})`,
+    cf_account_id: cred.accountId,
+    cf_account_name: cred.accountName || '',
+    subdomain: cred.subdomain || '',
+    api_token: apiToken,
+    makeDefault: true
+  });
   const sess = await getSession(env, userId);
+  sess.cf_api_token = apiToken;
   sess.cf_account_id = cred.accountId;
   await saveSession(env, sess);
 
@@ -1200,26 +1340,49 @@ async function showTokenView(env: Env, token: string, chatId: number, userId: st
 
 async function showCloudflareListView(env: Env, token: string, chatId: number, userId: string, apiToken: string, msgId?: number): Promise<void> {
   const activeId = await renderView(env, token, chatId, userId, '<b>[■■□□□] در حال دریافت لیست پروژه‌های کلودفلر...</b>', undefined, msgId);
+  const accounts = await listCfAccounts(env, userId);
+  const activeAcc = accounts.find((a) => a.is_default === 1) || accounts[0];
+  const accSwitcherRows: Array<Array<Record<string, unknown>>> = [];
+  if (accounts.length > 1) {
+    for (let i = 0; i < Math.min(accounts.length, 6); i += 2) {
+      accSwitcherRows.push(
+        accounts.slice(i, i + 2).map((a) => ({
+          text: `${a.is_default === 1 ? '✓ ' : ''}${a.label.slice(0, 16)}`,
+          callback_data: `cfacc:list:${a.id}`,
+          style: a.is_default === 1 ? 'primary' : undefined
+        }))
+      );
+    }
+  }
   const list = await listCloudflareDeployments(apiToken);
   if (!list.ok) {
     await logErrorEvent(env, { tgUserId: userId, scope: 'bot:list-cf', message: list.error || 'Token check failed' });
     await renderView(env, token, chatId, userId, `<b>خطا در ارتباط با کلودفلر:</b>\n${escapeHtml(list.error || '')}`, {
-      inline_keyboard: [[{ text: 'تغییر توکن', callback_data: 'token:set', style: 'primary' }], backHomeRow()]
+      inline_keyboard: [...accSwitcherRows, [{ text: 'مدیریت حساب‌ها', callback_data: 'menu:token', style: 'primary' }], backHomeRow()]
     }, activeId);
     return;
   }
   const all = [...list.workers, ...list.pages].slice(0, 12);
+  const accHeader = activeAcc ? `حساب فعال: <b>${escapeHtml(activeAcc.label)}</b>\n` : '';
   if (!all.length) {
-    await renderView(env, token, chatId, userId, 'هیچ پروژه Worker یا Pages روی این اکانت یافت نشد.', { inline_keyboard: [backHomeRow()] }, activeId);
+    await renderView(
+      env, token, chatId, userId,
+      `${accHeader}هیچ پروژه Worker یا Pages روی این حساب یافت نشد.`,
+      { inline_keyboard: [...accSwitcherRows, backHomeRow()] },
+      activeId
+    );
     return;
   }
-  const rows: Array<Array<Record<string, unknown>>> = all.map((p) => [
-    { text: `آپدیت ${p.target === 'pages' ? 'Pages' : 'Worker'}: ${p.name}`, callback_data: `upd:${p.target}:${p.name}`, style: 'success' }
-  ]);
-  rows.push(backHomeRow());
+  const rows: Array<Array<Record<string, unknown>>> = [
+    ...accSwitcherRows,
+    ...all.map((p) => [
+      { text: `آپدیت ${p.target === 'pages' ? 'Pages' : 'Worker'}: ${p.name}`, callback_data: `upd:${p.target}:${p.name}`, style: 'success' }
+    ]),
+    backHomeRow()
+  ];
   await renderView(
     env, token, chatId, userId,
-    `<b>پروژه‌های فعال کلودفلر (${all.length})</b>\nروی هر پروژه بزنید تا به آخرین نسخه <b>MiLiOS</b> آپدیت و تعمیر شود:`,
+    `<b>پروژه‌های فعال کلودفلر (${all.length})</b>\n${accHeader}روی هر پروژه بزنید تا به آخرین نسخه <b>MiLiOS</b> آپدیت و تعمیر شود:`,
     { inline_keyboard: rows },
     activeId
   );
@@ -1331,7 +1494,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت MiLi-Bot v4.1</b>',
+      '<b>داشبورد مدیریت MiLi-Bot v4.5</b>',
       '',
       `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
       `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,
