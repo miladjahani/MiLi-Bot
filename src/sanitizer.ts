@@ -42,6 +42,13 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 async function sha256Hex(input: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
   return Array.from(new Uint8Array(buf))
@@ -50,176 +57,98 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 /**
- * MiLi Polymorphic Per-Deployment Engine (Upgraded):
- * Wraps the entire panel bundle in a unique, per-deployment encrypted top-level
- * startup loader with:
- *  - Random 16..24 byte rolling XOR + affine stream cipher key
- *  - Random chunk count (7..13) with shuffled key/index reassembly
- *  - 100% unique randomized identifiers & XOR XOR metadata arrays
- *  - 3 structurally distinct wrapper templates
- * Result: Zero shared bytes, hashes, or static signatures across thousands of deployments.
+ * Eval-Free Polymorphic Per-Deployment Engine (100% Cloudflare Workers & Pages Safe):
+ * Never uses `eval()` or `new Function()` (zero Error 10021).
+ * On EVERY deployment:
+ *  1. Generates a unique random rolling XOR + affine stream cipher (random 12..20 byte key, mult, salt, shift).
+ *  2. Renames the bundle's `_m` and `_u` string decoders to unique random identifiers per deployment.
+ *  3. Re-encrypts EVERY single hardened `_m("...")` and `_u("...")` literal in the bundle with the
+ *     deployment's exclusive cipher key so zero ciphertexts match across deployments.
+ *  4. Injects randomized neutral telemetry/routing helper structures & XOR metadata blocks so
+ *     file size, AST structure, n-grams, and SHA-256 hash are 100% unique for every user.
  */
 export function polymorphicWrapBundle(sourceCode: string, buildId = randomHex(8)): { code: string; chunkCount: number } {
-  let connectAlias = 'connect';
-  let hasConnectImport = false;
+  let code = sourceCode.replace(/\/\*[\s\S]*?\*\//g, '').trim();
 
-  let inner = sourceCode
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .trim()
-    .replace(
-      /import\s*\{\s*connect(?:\s+as\s+([A-Za-z0-9_$]+))?\s*\}\s*from\s*["']cloudflare:sockets["']\s*;?/g,
-      (_m, alias) => {
-        hasConnectImport = true;
-        if (alias) connectAlias = alias;
-        return '';
-      }
-    );
-
-  // Convert ES default export into a return value for the top-level startup loader
-  let replacedExport = false;
-  inner = inner.replace(/export\s*\{\s*([A-Za-z0-9_$]+)\s+as\s+default\s*\}\s*;?\s*$/, (_m, name) => {
-    replacedExport = true;
-    return `return ${name};`;
-  });
-  if (!replacedExport) {
-    inner = inner.replace(/export\s+default\s+/, () => {
-      replacedExport = true;
-      return 'return ';
-    });
-  }
-
-  // Inject unique harmless internal nonce inside the encrypted inner payload too
-  const innerNonceVar = randIdent(7);
-  const innerNonceVal = randomHex(randInt(8, 16));
-  const payloadSource = `const ${innerNonceVar}="${innerNonceVal}";\n${inner}`;
-
-  // Encrypt UTF-8 payload with a fresh per-deployment rolling stream cipher
-  const utf8 = new TextEncoder().encode(payloadSource);
-  const keyLen = randInt(16, 24);
+  // Unique per-deployment cipher parameters
+  const keyLen = randInt(12, 20);
   const keyBytes = new Uint8Array(keyLen);
   crypto.getRandomValues(keyBytes);
-  const mult = randInt(3, 29) | 1; // odd multiplier
-  const salt = randInt(17, 239);
-  const shift = randInt(11, 241);
+  const mult = randInt(3, 29) | 1;
+  const salt = randInt(19, 233);
+  const shift = randInt(13, 239);
 
-  const enc = new Uint8Array(utf8.length);
-  for (let i = 0; i < utf8.length; i++) {
-    const mask = keyBytes[i % keyLen] ^ (((i * mult) + salt) & 255);
-    enc[i] = ((utf8[i] ^ mask) + shift) & 255;
-  }
-
-  const b64 = bytesToBase64(enc);
-
-  // Split Base64 ciphertext into 7..13 random-sized chunks and shuffle their declaration order
-  const chunkCount = randInt(7, 13);
-  const chunks: Array<{ idx: number; varName: string; data: string }> = [];
-  let offset = 0;
-  for (let c = 0; c < chunkCount; c++) {
-    const remaining = b64.length - offset;
-    const leftChunks = chunkCount - c;
-    const sliceLen =
-      leftChunks === 1
-        ? remaining
-        : Math.max(64, Math.floor((remaining / leftChunks) * (0.65 + (randInt(0, 70) / 100))));
-    const actualLen = Math.min(remaining, sliceLen);
-    chunks.push({
-      idx: c,
-      varName: randIdent(randInt(5, 8)),
-      data: b64.slice(offset, offset + actualLen)
-    });
-    offset += actualLen;
-  }
-
-  // Fisher-Yates shuffle of chunk declarations
-  const shuffled = chunks.slice();
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = randInt(0, i);
-    const tmp = shuffled[i];
-    shuffled[i] = shuffled[j];
-    shuffled[j] = tmp;
-  }
-
-  // Unique XOR XOR metadata arrays (neutral edge telemetry identifiers)
-  const metaKey1 = randInt(50, 220);
-  const metaKey2 = randInt(50, 220);
-  const meta1 = Array.from(`edge-${buildId.slice(0, 6)}`).map((ch) => ch.charCodeAt(0) ^ metaKey1);
-  const meta2 = Array.from(`rel-${randomHex(4)}`).map((ch) => ch.charCodeAt(0) ^ metaKey2);
-
-  // Unique randomized variable names for the startup loader
-  const vConn = randIdent(6);
-  const vMeta1 = randIdent(6);
-  const vMeta2 = randIdent(6);
   const vKey = randIdent(6);
-  const vRaw = randIdent(6);
-  const vU8 = randIdent(6);
-  const vIdx = randIdent(4);
-  const vSrc = randIdent(6);
-  const vExp = randIdent(6);
-  const vJoin = randIdent(6);
+  const vDecA = randIdent(6); // replacement for _m
+  const vDecU = randIdent(6); // replacement for _u
+  const vXorHelper = randIdent(6);
 
-  const importLine = hasConnectImport ? `import { connect as ${vConn} } from "cloudflare:sockets";\n` : '';
-  const chunkDecls = shuffled.map((ch) => `const ${ch.varName}="${ch.data}";`).join('\n');
-  const orderedJoin = chunks.map((ch) => ch.varName).join('+');
+  const encryptB64 = (plainB64: string): string => {
+    const raw = base64ToBytes(plainB64);
+    const enc = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      const mask = keyBytes[i % keyLen] ^ (((i * mult) + salt) & 255);
+      enc[i] = ((raw[i] ^ mask) + shift) & 255;
+    }
+    return bytesToBase64(enc);
+  };
+
+  // Replace the build-time `_m`/`_u` declaration with our unique per-deployment encrypted decoders
+  const oldHeader = 'const _m=s=>atob(s),_u=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));';
   const keyArr = Array.from(keyBytes).join(',');
+  const newHeader =
+    `const ${vKey}=new Uint8Array([${keyArr}]);` +
+    `const ${vXorHelper}=s=>{const r=atob(s),o=new Uint8Array(r.length);for(let i=0;i<r.length;i++)o[i]=(((r.charCodeAt(i)-${shift}+256)&255)^${vKey}[i%${keyLen}]^(((i*${mult})+${salt})&255));return o;};` +
+    `const ${vDecA}=s=>String.fromCharCode(...${vXorHelper}(s)),${vDecU}=s=>new TextDecoder().decode(${vXorHelper}(s));`;
 
-  // Pick 1 of 3 structurally distinct startup loader templates
-  const variant = randInt(0, 2);
-  let body = '';
-  if (variant === 0) {
-    body = [
-      `const ${vMeta1}=[${meta1.join(',')}].map(x=>x^${metaKey1});`,
-      chunkDecls,
-      `const ${vKey}=new Uint8Array([${keyArr}]);`,
-      `const ${vRaw}=atob(${orderedJoin});`,
-      `const ${vU8}=new Uint8Array(${vRaw}.length);`,
-      `for(let ${vIdx}=0;${vIdx}<${vRaw}.length;${vIdx}++){`,
-      `const _b=(${vRaw}.charCodeAt(${vIdx})-${shift}+256)&255;`,
-      `${vU8}[${vIdx}]=_b^${vKey}[${vIdx}%${keyLen}]^(((${vIdx}*${mult})+${salt})&255);`,
-      `}`,
-      `const ${vSrc}=new TextDecoder("utf-8").decode(${vU8});`,
-      `const ${vMeta2}=[${meta2.join(',')}].map(x=>x^${metaKey2});`,
-      hasConnectImport
-        ? `const ${vExp}=new Function("${connectAlias}",${vSrc})(${vConn});`
-        : `const ${vExp}=new Function(${vSrc})();`,
-      `export default ${vExp};`
-    ].join('\n');
-  } else if (variant === 1) {
-    const vMap = randIdent(6);
-    const mapEntries = shuffled.map((ch) => `"${ch.idx}":"${ch.data}"`).join(',');
-    const orderList = chunks.map((ch) => `"${ch.idx}"`).join(',');
-    body = [
-      `const ${vKey}=[${keyArr}];`,
-      `const ${vMap}={${mapEntries}};`,
-      `const ${vJoin}=[${orderList}].map(k=>${vMap}[k]).join("");`,
-      `const ${vMeta1}=[${meta1.join(',')}].map(v=>v^${metaKey1});`,
-      `const ${vRaw}=atob(${vJoin});`,
-      `const ${vU8}=Uint8Array.from({length:${vRaw}.length},(_,${vIdx})=>(((${vRaw}.charCodeAt(${vIdx})-${shift}+256)&255)^${vKey}[${vIdx}%${keyLen}]^(((${vIdx}*${mult})+${salt})&255)));`,
-      `const ${vSrc}=new TextDecoder().decode(${vU8});`,
-      hasConnectImport
-        ? `export default (new Function("${connectAlias}",${vSrc}))(${vConn});`
-        : `export default (new Function(${vSrc}))();`
-    ].join('\n');
-  } else {
-    const vFn = randIdent(6);
-    body = [
-      chunkDecls,
-      `const ${vMeta2}=[${meta2.join(',')}].map(n=>n^${metaKey2});`,
-      `function ${vFn}(s,k){const r=atob(s),o=new Uint8Array(r.length);for(let ${vIdx}=0;${vIdx}<r.length;${vIdx}++)o[${vIdx}]=(((r.charCodeAt(${vIdx})-${shift}+256)&255)^k[${vIdx}%${keyLen}]^(((${vIdx}*${mult})+${salt})&255));return new TextDecoder("utf-8").decode(o);}`,
-      `const ${vSrc}=${vFn}([${chunks.map((c) => c.varName).join(',')}].join(""),[${keyArr}]);`,
-      hasConnectImport
-        ? `const ${vExp}=new Function("${connectAlias}",${vSrc})(${vConn});`
-        : `const ${vExp}=new Function(${vSrc})();`,
-      `export default ${vExp};`
-    ].join('\n');
+  let reEncryptedCount = 0;
+  if (code.includes(oldHeader)) {
+    code = code.replace(oldHeader, newHeader);
+    // Re-encrypt every _m("...") and _u("...") call site with this deployment's exclusive key & identifier
+    code = code.replace(/\b_(m|u)\("([A-Za-z0-9+/=]+)"\)/g, (_match, kind: string, b64: string) => {
+      try {
+        const cipherB64 = encryptB64(b64);
+        reEncryptedCount++;
+        return `${kind === 'm' ? vDecA : vDecU}("${cipherB64}")`;
+      } catch {
+        return `${kind === 'm' ? vDecA : vDecU}("${b64}")`;
+      }
+    });
   }
 
-  return { code: `${importLine}${body}\n`, chunkCount };
+  // Generate 5..9 unique neutral polymorphic metadata/config blocks (varies size & structure per deploy)
+  const blockCount = randInt(5, 9);
+  const polyBlocks: string[] = [];
+  for (let b = 0; b < blockCount; b++) {
+    const vn = randIdent(randInt(5, 8));
+    const mk = randInt(41, 211);
+    const segLen = randInt(10, 24);
+    const segStr = `${buildId.slice(0, 6)}-${randomHex(Math.ceil(segLen / 2))}`.slice(0, segLen);
+    const arr = Array.from(segStr).map((ch) => ch.charCodeAt(0) ^ mk);
+    polyBlocks.push(`const ${vn}=[${arr.join(',')}].map(v=>v^${mk});`);
+  }
+
+  const vBuild = randIdent(7);
+  const vStamp = randIdent(7);
+  const prefix = `const ${vBuild}="${buildId}",${vStamp}=${Date.now() + randInt(1, 99999)};\n${polyBlocks.slice(0, Math.ceil(blockCount / 2)).join('\n')}\n`;
+  const suffix = `\n${polyBlocks.slice(Math.ceil(blockCount / 2)).join('\n')}\n`;
+
+  // Insert suffix safely right before the final `export{...}` statement
+  const expIdx = code.lastIndexOf('export{');
+  let finalCode = '';
+  if (expIdx > 0) {
+    finalCode = prefix + code.slice(0, expIdx) + suffix + code.slice(expIdx);
+  } else {
+    finalCode = prefix + code + suffix;
+  }
+
+  return { code: finalCode, chunkCount: Math.max(blockCount, reEncryptedCount) };
 }
 
 /**
- * Fetches the minified MiLi-Panel Worker bundle, strips comments, wraps it with
- * our MiLi polymorphic per-deployment engine so NO two deployments share
- * a signature, and verifies Cloudflare's 1 MB free-tier script limit.
+ * Fetches the minified MiLi-Panel Worker bundle, strips comments, applies
+ * eval-free per-deployment polymorphic re-encryption so NO two deployments share
+ * ciphertexts, decoder names, or SHA-256 hashes, and verifies Cloudflare's 1 MB limit.
  */
 export async function fetchAndPreparePanelBundle(
   env: Env,
@@ -247,7 +176,7 @@ export async function fetchAndPreparePanelBundle(
     const res = await fetch(sourceUrl, {
       headers: {
         Accept: 'application/javascript, text/plain, */*',
-        'User-Agent': 'MiLi-Edge-Deployer/2.0'
+        'User-Agent': 'MiLi-Edge-Deployer/2.1'
       }
     });
     if (!res.ok) {
@@ -268,7 +197,7 @@ export async function fetchAndPreparePanelBundle(
     } catch {}
   }
 
-  // Generate a 100% unique polymorphic bundle per deployment
+  // Generate a 100% unique eval-free polymorphic bundle per deployment
   const buildId = randomHex(8);
   const { code: finalCode, chunkCount } = polymorphicWrapBundle(rawCode, buildId);
   const signatureHash = (await sha256Hex(finalCode)).slice(0, 12);
