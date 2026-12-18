@@ -38,6 +38,29 @@ import type { Env, SavedPanel, TgCallbackQuery, TgMessage, TgUpdate } from './ty
 export const FORCE_CHANNEL = '@miliconfig';
 export const FORCE_CHANNEL_URL = 'https://t.me/miliconfig';
 export const FORCE_GROUP_URL = 'https://t.me/+OEOVd3KcJtxmYTE0';
+export const DEFAULT_FORCE_GROUP_ID = '-1003815449875';
+
+/** Normalizes a Telegram chat_id (converts Persian/Arabic digits, strips invisible chars).
+ *  Returns 'off' when explicitly disabled ('off', 'none', '0', 'disable'). */
+export function normalizeForceChatId(raw: string): string {
+  const cleaned = String(raw || '')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[\s‌‍‎‏﻿]/g, '')
+    .trim();
+  if (!cleaned) return '';
+  if (/^(off|none|disable|disabled|0|false)$/i.test(cleaned)) return 'off';
+  if (/^-?\d+$/.test(cleaned)) return cleaned;
+  if (cleaned.startsWith('@')) return cleaned;
+  return cleaned;
+}
+
+export async function getEffectiveForceGroupId(env: Env): Promise<string> {
+  const saved = normalizeForceChatId(await getBotSetting(env, 'force_group_chat_id'));
+  if (saved === 'off') return '';
+  if (saved) return saved;
+  return DEFAULT_FORCE_GROUP_ID;
+}
 
 export function isAdminUser(env: Env, userId: string): boolean {
   const uid = String(userId || '').trim();
@@ -118,8 +141,84 @@ export interface MembershipStatus {
   channelOk: boolean;
   groupOk: boolean;
   groupChecked: boolean;
+  channelSkipped?: boolean;
+  groupSkipped?: boolean;
+  channelError?: string;
+  groupError?: string;
   channelUrl: string;
   groupUrl: string;
+}
+
+interface SingleChatResult {
+  joined: boolean;
+  skippedByBotError: boolean;
+  status: string;
+  error?: string;
+}
+
+/** Checks a single channel or supergroup via Telegram getChatMember with:
+ *  - Exact handling of `restricted` (`is_member !== false`)
+ *  - One quick retry on transient network/5xx/429 errors
+ *  - Smart Fail-Open when the BOT itself lacks admin rights / cannot inspect
+ *    the member list (`member list is inaccessible`, `chat not found`,
+ *    `bot is not a member`, `not enough rights`, etc.) so genuine members are
+ *    NEVER falsely locked out while the exact error is logged for Admin.
+ */
+async function checkSingleChatMembership(
+  env: Env,
+  token: string,
+  chatId: string,
+  userId: string,
+  scopeLabel: 'channel' | 'group'
+): Promise<SingleChatResult> {
+  const uid = Number(userId);
+  const cid: string | number = /^-?\d+$/.test(chatId) ? Number(chatId) : chatId;
+
+  let res: { ok: boolean; result?: unknown; description?: string } = { ok: false, description: 'Network error' };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await tgCall(token, 'getChatMember', { chat_id: cid, user_id: uid });
+      if (res.ok) break;
+      const desc = (res.description || '').toLowerCase();
+      const transient = desc.includes('too many requests') || desc.includes('http 5') || desc.includes('timeout');
+      if (!transient || attempt === 1) break;
+      await new Promise((r) => setTimeout(r, 250));
+    } catch (e) {
+      res = { ok: false, description: e instanceof Error ? e.message : 'Fetch error' };
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  if (res.ok && res.result && typeof res.result === 'object') {
+    const member = res.result as { status?: string; is_member?: boolean };
+    const status = String(member.status || '').toLowerCase();
+    if (status === 'creator' || status === 'administrator' || status === 'member') {
+      return { joined: true, skippedByBotError: false, status };
+    }
+    if (status === 'restricted') {
+      return { joined: member.is_member !== false, skippedByBotError: false, status };
+    }
+    // Definitely not a member (`left`, `kicked`, etc.)
+    return { joined: false, skippedByBotError: false, status };
+  }
+
+  const desc = String(res.description || 'Unknown Telegram error');
+  const lower = desc.toLowerCase();
+
+  // Explicit user-not-in-chat errors -> user is NOT a member
+  if (lower.includes('user not found') || lower.includes('participant_id_invalid') || lower.includes('user_id_invalid')) {
+    return { joined: false, skippedByBotError: false, status: 'not_found', error: desc };
+  }
+
+  // Bot permission / misconfiguration / transient Telegram API error:
+  // Log for admin diagnostics and fail-open so real members aren't wrongly blocked.
+  await logErrorEvent(env, {
+    tgUserId: userId,
+    scope: `force-join:${scopeLabel}`,
+    message: `chat_id=${chatId} -> ${desc}`
+  }).catch(() => {});
+
+  return { joined: true, skippedByBotError: true, status: 'bot_access_error', error: desc };
 }
 
 export async function checkUserMembership(
@@ -150,49 +249,125 @@ export async function checkUserMembership(
     };
   }
 
-  const validStatuses = new Set(['member', 'administrator', 'creator', 'restricted']);
-  let channelOk = false;
-  try {
-    const ch = await tgCall(token, 'getChatMember', { chat_id: FORCE_CHANNEL, user_id: Number(tgUserId) });
-    const st = (ch.result as { status?: string } | undefined)?.status || '';
-    channelOk = Boolean(ch.ok && validStatuses.has(st));
-  } catch {
-    channelOk = false;
-  }
-
-  let groupOk = true;
-  let groupChecked = false;
-  const groupChatId = (await getBotSetting(env, 'force_group_chat_id')).trim();
-  if (groupChatId) {
-    groupChecked = true;
-    try {
-      const gr = await tgCall(token, 'getChatMember', { chat_id: groupChatId, user_id: Number(tgUserId) });
-      const st = (gr.result as { status?: string } | undefined)?.status || '';
-      groupOk = Boolean(gr.ok && validStatuses.has(st));
-    } catch {
-      groupOk = false;
-    }
-  }
+  const groupChatId = await getEffectiveForceGroupId(env);
+  const [chRes, grRes] = await Promise.all([
+    checkSingleChatMembership(env, token, FORCE_CHANNEL, tgUserId, 'channel'),
+    groupChatId
+      ? checkSingleChatMembership(env, token, groupChatId, tgUserId, 'group')
+      : Promise.resolve<SingleChatResult>({ joined: true, skippedByBotError: false, status: 'disabled' })
+  ]);
 
   return {
-    ok: channelOk && groupOk,
+    ok: chRes.joined && grRes.joined,
     isAdmin: false,
-    channelOk,
-    groupOk,
-    groupChecked,
+    channelOk: chRes.joined,
+    groupOk: grRes.joined,
+    groupChecked: Boolean(groupChatId),
+    channelSkipped: chRes.skippedByBotError || undefined,
+    groupSkipped: grRes.skippedByBotError || undefined,
+    channelError: chRes.error,
+    groupError: grRes.error,
     channelUrl: FORCE_CHANNEL_URL,
     groupUrl: FORCE_GROUP_URL
   };
 }
 
-function forceJoinKeyboard() {
-  return {
-    inline_keyboard: [
-      [{ text: 'عضویت در کانال @miliconfig', url: FORCE_CHANNEL_URL, style: 'primary' }],
-      [{ text: 'عضویت در گروه پشتیبانی MiLi', url: FORCE_GROUP_URL, style: 'primary' }],
-      [{ text: 'عضو شدم — بررسی و ورود', callback_data: 'check_join', style: 'success' }]
-    ]
+/** Live admin diagnostic verifying whether the active bot can inspect members in
+ *  the required channel and configured group chat_id. */
+export async function diagnoseForceJoin(
+  env: Env,
+  token: string,
+  adminUserId: string
+): Promise<{
+  ok: boolean;
+  botUsername: string;
+  channel: { chatId: string; accessible: boolean; botStatus: string; title?: string; error?: string };
+  group: { chatId: string; enabled: boolean; accessible: boolean; botStatus: string; title?: string; error?: string };
+}> {
+  const me = await tgCall(token, 'getMe', {});
+  const botObj = (me.result as { id?: number; username?: string } | undefined) || {};
+  const botId = botObj.id || 0;
+  const botUsername = botObj.username || '';
+
+  const inspectChat = async (chatId: string) => {
+    const cid: string | number = /^-?\d+$/.test(chatId) ? Number(chatId) : chatId;
+    const chatRes = await tgCall(token, 'getChat', { chat_id: cid });
+    const title = (chatRes.result as { title?: string } | undefined)?.title;
+    if (!chatRes.ok) {
+      return { accessible: false, botStatus: 'unreachable', title, error: chatRes.description || 'Chat not found' };
+    }
+    if (!botId) {
+      return { accessible: false, botStatus: 'unknown', title, error: 'getMe failed' };
+    }
+    const botMem = await tgCall(token, 'getChatMember', { chat_id: cid, user_id: botId });
+    const botStatus = String((botMem.result as { status?: string } | undefined)?.status || 'unknown');
+    const probe = await tgCall(token, 'getChatMember', { chat_id: cid, user_id: Number(adminUserId) });
+    if (!probe.ok) {
+      return { accessible: false, botStatus, title, error: probe.description || 'Cannot inspect members' };
+    }
+    const isAdmin = botStatus === 'administrator' || botStatus === 'creator';
+    return {
+      accessible: true,
+      botStatus,
+      title,
+      error: isAdmin ? undefined : 'ربات ادمین نیست (برای بررسی پایدار اعضا، ربات را ادمین کنید)'
+    };
   };
+
+  const groupChatId = await getEffectiveForceGroupId(env);
+  const [ch, gr] = await Promise.all([
+    inspectChat(FORCE_CHANNEL),
+    groupChatId
+      ? inspectChat(groupChatId)
+      : Promise.resolve({ accessible: true, botStatus: 'disabled', title: undefined, error: undefined })
+  ]);
+
+  return {
+    ok: ch.accessible && (!groupChatId || gr.accessible),
+    botUsername,
+    channel: { chatId: FORCE_CHANNEL, ...ch },
+    group: { chatId: groupChatId || 'off', enabled: Boolean(groupChatId), ...gr }
+  };
+}
+
+function forceJoinText(mem?: MembershipStatus): string {
+  const chLine = mem ? (mem.channelOk ? '✅ کانال <b>@miliconfig</b> (تأیید شد)' : '❌ کانال <b>@miliconfig</b> (هنوز عضو نشده‌اید)') : '• کانال <b>@miliconfig</b>';
+  const grLine = mem
+    ? (mem.groupChecked ? (mem.groupOk ? '✅ <b>گروه پشتیبانی MiLi</b> (تأیید شد)' : '❌ <b>گروه پشتیبانی MiLi</b> (هنوز عضو نشده‌اید)') : '')
+    : '• <b>گروه پشتیبانی MiLi</b>';
+  return [
+    '<b>عضویت اجباری برای استفاده از ربات MiLiOS</b>',
+    '',
+    'لطفاً وضعیت عضویت زیر را تکمیل کرده و سپس دکمه بررسی را بزنید:',
+    chLine,
+    grLine
+  ].filter(Boolean).join('\n');
+}
+
+function forceJoinMissingAlert(mem: MembershipStatus): string {
+  if (!mem.channelOk && mem.groupChecked && !mem.groupOk) {
+    return 'هنوز در کانال @miliconfig و گروه پشتیبانی عضو نشده‌اید!';
+  }
+  if (!mem.channelOk) {
+    return 'عضویت گروه تأیید شد، اما هنوز در کانال @miliconfig عضو نشده‌اید!';
+  }
+  if (mem.groupChecked && !mem.groupOk) {
+    return 'عضویت کانال تأیید شد، اما هنوز در گروه پشتیبانی MiLi عضو نشده‌اید!';
+  }
+  return 'هنوز عضویت شما تکمیل نشده است!';
+}
+
+function forceJoinKeyboard(mem?: MembershipStatus) {
+  const chText = mem?.channelOk ? '✅ کانال @miliconfig (عضو هستید)' : 'عضویت در کانال @miliconfig';
+  const grText = mem?.groupOk && mem?.groupChecked ? '✅ گروه پشتیبانی MiLi (عضو هستید)' : 'عضویت در گروه پشتیبانی MiLi';
+  const rows: Array<Array<Record<string, unknown>>> = [
+    [{ text: chText, url: FORCE_CHANNEL_URL, style: mem?.channelOk ? 'success' : 'primary' }]
+  ];
+  if (!mem || mem.groupChecked) {
+    rows.push([{ text: grText, url: FORCE_GROUP_URL, style: mem?.groupOk ? 'success' : 'primary' }]);
+  }
+  rows.push([{ text: 'عضو شدم — بررسی و ورود', callback_data: 'check_join', style: 'success' }]);
+  return { inline_keyboard: rows };
 }
 
 export async function broadcastToAllUsers(
@@ -371,7 +546,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
     ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v4.5</b>',
+    '<b>MiLiOS Cloud Deployer v4.6.1</b>',
     '',
     statusLine,
     'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
@@ -432,11 +607,8 @@ export async function handleTelegramUpdate(env: Env, update: TgUpdate, origin: s
   const token = await getActiveBotToken(env);
   if (!token) return;
 
-  if (update.message && (update.message.chat.type === 'group' || update.message.chat.type === 'supergroup')) {
-    const existing = await getBotSetting(env, 'force_group_chat_id');
-    if (!existing) {
-      await setBotSetting(env, 'force_group_chat_id', String(update.message.chat.id));
-    }
+  // Ignore group/supergroup/channel chatter so the bot stays clean in private chats
+  if (update.message && update.message.chat.type !== 'private') {
     return;
   }
 
@@ -462,8 +634,8 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     if (!mem.ok) {
       await renderView(
         env, token, chatId, userId,
-        '<b>عضویت اجباری برای استفاده از ربات MiLiOS</b>\n\nلطفاً ابتدا در کانال <b>@miliconfig</b> و <b>گروه پشتیبانی</b> عضو شوید و سپس دکمه بررسی را بزنید:',
-        forceJoinKeyboard()
+        forceJoinText(mem),
+        forceJoinKeyboard(mem)
       );
       return;
     }
@@ -597,10 +769,28 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
   if (sess.step === 'await_group_id' && admin) {
     sess.step = 'idle';
     await saveSession(env, sess);
-    await setBotSetting(env, 'force_group_chat_id', text);
-    await renderView(env, token, chatId, userId, `<b>آیدی گروه اجباری ذخیره شد:</b> <code>${escapeHtml(text)}</code>`, {
-      inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
-    });
+    const cleaned = normalizeForceChatId(text);
+    await setBotSetting(env, 'force_group_chat_id', cleaned === 'off' ? 'off' : cleaned);
+    const diag = await diagnoseForceJoin(env, token, userId);
+    const chLine = diag.channel.accessible
+      ? `✅ کانال <code>${escapeHtml(diag.channel.chatId)}</code>: دسترسی ربات اوکی (${escapeHtml(diag.channel.botStatus || 'ok')})`
+      : `⚠️ کانال <code>${escapeHtml(diag.channel.chatId)}</code>: ${escapeHtml(diag.channel.error || 'خطای دسترسی — ربات را ادمین کنید')}`;
+    const grLine = !diag.group.enabled
+      ? 'ℹ️ بررسی گروه غیرفعال شد (off)'
+      : diag.group.accessible
+      ? `✅ گروه <code>${escapeHtml(diag.group.chatId)}</code>: دسترسی ربات اوکی (${escapeHtml(diag.group.botStatus || 'ok')})`
+      : `⚠️ گروه <code>${escapeHtml(diag.group.chatId)}</code>: ${escapeHtml(diag.group.error || 'خطای دسترسی — ربات را ادمین کنید')}`;
+    await renderView(
+      env,
+      token,
+      chatId,
+      userId,
+      `<b>آیدی گروه اجباری ذخیره شد:</b> <code>${escapeHtml(cleaned || DEFAULT_FORCE_GROUP_ID)}</code>
+
+${chLine}
+${grLine}`,
+      { inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]] }
+    );
     return;
   }
 
@@ -712,9 +902,10 @@ async function handleCallback(
     if (!mem.ok) {
       await tgCall(token, 'answerCallbackQuery', {
         callback_query_id: cb.id,
-        text: 'هنوز در کانال @miliconfig و گروه عضو نشده‌اید!',
+        text: forceJoinMissingAlert(mem),
         show_alert: true
       });
+      await renderView(env, token, chatId, userId, forceJoinText(mem), forceJoinKeyboard(mem), msgId);
       return;
     }
     await tgCall(token, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'عضویت تأیید شد!' });
@@ -730,8 +921,8 @@ async function handleCallback(
     if (!mem.ok) {
       await renderView(
         env, token, chatId, userId,
-        'برای استفاده از ربات ابتدا در کانال <b>@miliconfig</b> و <b>گروه پشتیبانی</b> عضو شوید:',
-        forceJoinKeyboard(),
+        forceJoinText(mem),
+        forceJoinKeyboard(mem),
         msgId
       );
       return;
@@ -1175,10 +1366,10 @@ async function handleCallback(
     if (data === 'admin:group_id') {
       sess.step = 'await_group_id';
       await saveSession(env, sess);
-      const cur = (await getBotSetting(env, 'force_group_chat_id')) || 'تنظیم نشده';
+      const cur = (await getEffectiveForceGroupId(env)) || 'غیرفعال (off)';
       await renderView(
         env, token, chatId, userId,
-        `<b>تنظیم آیدی عددی گروه عضویت اجباری</b>\nمقدار فعلی: <code>${escapeHtml(cur)}</code>\n\nآیدی جدید گروه (مثلاً <code>-1001234567890</code>) را ارسال کنید:`,
+        `<b>تنظیم آیدی عددی گروه عضویت اجباری</b>\nمقدار فعلی: <code>${escapeHtml(cur)}</code>\n\nآیدی جدید گروه (پیش‌فرض: <code>${DEFAULT_FORCE_GROUP_ID}</code>) یا <code>off</code> برای غیرفعال‌سازی ارسال کنید:`,
         { inline_keyboard: [[{ text: 'انصراف', callback_data: 'admin:home' }]] },
         msgId
       );
@@ -1494,7 +1685,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت MiLi-Bot v4.5</b>',
+      '<b>داشبورد مدیریت MiLi-Bot v4.6.1</b>',
       '',
       `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
       `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,

@@ -1,10 +1,13 @@
 import {
   broadcastToAllUsers,
   checkUserMembership,
+  diagnoseForceJoin,
   FORCE_CHANNEL_URL,
   FORCE_GROUP_URL,
+  getEffectiveForceGroupId,
   handleTelegramUpdate,
   isAdminUser,
+  normalizeForceChatId,
   setupTelegramBot
 } from './bot';
 import {
@@ -94,7 +97,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '4.6.0',
+          version: '4.6.1',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -161,9 +164,16 @@ export default {
 
         if (path === '/api/admin/stats' && request.method === 'GET') {
           const stats = await getAdminAnalytics(env);
-          const groupChatId = await getBotSetting(env, 'force_group_chat_id');
+          const groupChatId = await getEffectiveForceGroupId(env);
           const hasCustomToken = Boolean((await getBotSetting(env, 'active_bot_token')).trim());
           return json({ ok: true, ...stats, force_group_chat_id: groupChatId, has_custom_token: hasCustomToken });
+        }
+
+        if (path === '/api/admin/test-force-join' && request.method === 'GET') {
+          const tok = await getActiveBotToken(env);
+          if (!tok) return json({ ok: false, error: 'توکن ربات فعال نیست.' }, 400);
+          const diag = await diagnoseForceJoin(env, tok, tgUser.id);
+          return json(diag);
         }
 
         if (path === '/api/admin/broadcast' && request.method === 'POST') {
@@ -192,9 +202,12 @@ export default {
         if (path === '/api/admin/settings' && request.method === 'POST') {
           const body = (await request.json()) as { force_group_chat_id?: string };
           if (typeof body.force_group_chat_id === 'string') {
-            await setBotSetting(env, 'force_group_chat_id', body.force_group_chat_id.trim());
+            const norm = normalizeForceChatId(body.force_group_chat_id);
+            await setBotSetting(env, 'force_group_chat_id', norm);
           }
-          return json({ ok: true });
+          const tok = await getActiveBotToken(env);
+          const diag = tok ? await diagnoseForceJoin(env, tok, tgUser.id) : null;
+          return json({ ok: true, force_group_chat_id: await getEffectiveForceGroupId(env), diag });
         }
 
         if (path === '/api/admin/backup' && request.method === 'GET') {
@@ -238,7 +251,7 @@ export default {
               };
           return json({
             ok: true,
-            version: '4.6.0',
+            version: '4.6.1',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -353,7 +366,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '4.6.0',
+            version: '4.6.1',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -403,7 +416,14 @@ export default {
           if (tgUser.verified && !tgUser.isAdmin) {
             const tok = await getActiveBotToken(env);
             const mem = await checkUserMembership(env, tok, tgUser.id);
-            if (!mem.ok) return json({ ok: false, error: 'لطفاً ابتدا عضو کانال @miliconfig و گروه پشتیبانی شوید.' }, 403);
+            if (!mem.ok) {
+              const reason = !mem.channelOk && mem.groupChecked && !mem.groupOk
+                ? 'لطفاً ابتدا عضو کانال @miliconfig و گروه پشتیبانی شوید.'
+                : !mem.channelOk
+                ? 'لطفاً ابتدا عضو کانال @miliconfig شوید.'
+                : 'لطفاً ابتدا عضو گروه پشتیبانی MiLi شوید.';
+              return json({ ok: false, error: reason, membership: mem }, 403);
+            }
           }
           const body = (await request.json()) as DeployRequest & { cfAccountRecordId?: string };
           const resolved = await resolveTokenFromBody(body);
@@ -507,7 +527,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v4.6</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v4.6.1</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
       );
     } catch (err) {

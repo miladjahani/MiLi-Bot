@@ -7,7 +7,7 @@ export function renderMiniAppHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v4.6</title>
+<title>MiLiOS Mini App v4.6.1</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -165,9 +165,9 @@ input:focus,textarea:focus{border-color:var(--em)}
     <div style="display:flex;justify-content:center"><div class="logo" style="width:52px;height:52px;border-radius:16px"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div></div>
     <div style="font-size:16px;font-weight:700">عضویت اجباری MiLiOS</div>
     <div style="font-size:12.5px;color:var(--mu)">برای استفاده رایگان از اپلیکیشن و استقرار پنل، لطفاً در کانال <b>@miliconfig</b> و گروه پشتیبانی عضو شوید:</div>
-    <a class="btn btn-sky full" href="https://t.me/miliconfig" target="_blank" rel="noopener">عضویت در کانال @miliconfig</a>
-    <a class="btn btn-vio full" href="https://t.me/+OEOVd3KcJtxmYTE0" target="_blank" rel="noopener">عضویت در گروه پشتیبانی</a>
-    <button class="btn btn-em full" type="button" onclick="checkMembership(true)">عضو شدم — بررسی و ورود</button>
+    <a class="btn btn-sky full" id="gateChBtn" href="https://t.me/miliconfig" target="_blank" rel="noopener">عضویت در کانال @miliconfig</a>
+    <a class="btn btn-vio full" id="gateGrBtn" href="https://t.me/+OEOVd3KcJtxmYTE0" target="_blank" rel="noopener">عضویت در گروه پشتیبانی MiLi</a>
+    <button class="btn btn-em full" id="gateCheckBtn" type="button" onclick="checkMembership(true)">عضو شدم — بررسی و ورود</button>
   </div>
 </div>
 
@@ -177,7 +177,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v4.6 · EDGE DEPLOYER</span>
+        <span class="b-sub">v4.6.1 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -417,10 +417,12 @@ input:focus,textarea:focus{border-color:var(--em)}
 
     <div class="card">
       <div class="c-title"><svg style="color:var(--vio)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>شناسه عددی گروه عضویت اجباری</span></div>
+      <div style="font-size:11px;color:var(--mu)">پیش‌فرض: <span class="mono">-1003815449875</span> (برای خاموش کردن چک گروه، <span class="mono">off</span> بزنید). ربات باید در کانال و گروه <b>ادمین</b> باشد.</div>
       <div style="display:flex;gap:7px">
-        <input type="text" id="grpChatId" class="mono" placeholder="-100xxxxxxxxxx (خودکار ثبت می‌شود)">
-        <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره</button>
+        <input type="text" id="grpChatId" class="mono" placeholder="-1003815449875">
+        <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره و تست</button>
       </div>
+      <div id="forceJoinDiag" style="font-size:11px;color:var(--mu);line-height:1.6"></div>
     </div>
 
     <div class="card">
@@ -692,9 +694,32 @@ async function checkMembership(showToast){
     pill.textContent = 'ADMIN'; pill.className = 'pill rose';
   }
   const gate = document.getElementById('joinGate');
+  const m = r.membership || {};
+  const chBtn = document.getElementById('gateChBtn');
+  const grBtn = document.getElementById('gateGrBtn');
+  if (chBtn) {
+    chBtn.textContent = m.channelOk ? '✓ کانال @miliconfig (تأیید شد)' : 'عضویت در کانال @miliconfig';
+    chBtn.className = m.channelOk ? 'btn btn-em full' : 'btn btn-sky full';
+  }
+  if (grBtn) {
+    if (m.groupChecked === false) {
+      grBtn.style.display = 'none';
+    } else {
+      grBtn.style.display = 'flex';
+      grBtn.textContent = m.groupOk ? '✓ گروه پشتیبانی MiLi (تأیید شد)' : 'عضویت در گروه پشتیبانی MiLi';
+      grBtn.className = m.groupOk ? 'btn btn-em full' : 'btn btn-vio full';
+    }
+  }
   if (r.verified && !IS_ADMIN && r.membership && !r.membership.ok) {
     gate.classList.add('show');
-    if (showToast) toast('لطفاً ابتدا در کانال و گروه عضو شوید');
+    if (showToast) {
+      const msg = !m.channelOk && m.groupChecked && !m.groupOk
+        ? 'هنوز در کانال @miliconfig و گروه عضو نشده‌اید'
+        : !m.channelOk
+        ? 'گروه تأیید شد؛ لطفاً در کانال @miliconfig عضو شوید'
+        : 'کانال تأیید شد؛ لطفاً در گروه پشتیبانی عضو شوید';
+      toast(msg);
+    }
   } else {
     gate.classList.remove('show');
     if (showToast) toast('عضویت تأیید شد');
@@ -1088,10 +1113,21 @@ async function swapBotToken(){
   } else toast(r.error || 'خطا در تعویض ربات');
 }
 
+function renderForceDiag(diag){
+  const el = document.getElementById('forceJoinDiag');
+  if (!el || !diag) return;
+  const ch = diag.channel || {};
+  const gr = diag.group || {};
+  const chTxt = ch.accessible ? ('✓ کانال ' + ch.chatId + ' (' + ch.botStatus + ')' + (ch.error ? ' — ' + ch.error : '')) : ('✗ کانال ' + ch.chatId + ': ' + (ch.error || 'عدم دسترسی'));
+  const grTxt = !gr.enabled ? '• چک گروه غیرفعال (off)' : (gr.accessible ? ('✓ گروه ' + gr.chatId + ' (' + gr.botStatus + ')' + (gr.error ? ' — ' + gr.error : '')) : ('✗ گروه ' + gr.chatId + ': ' + (gr.error || 'عدم دسترسی')));
+  el.innerHTML = '<div>' + esc(chTxt) + '</div><div>' + esc(grTxt) + '</div>';
+}
+
 async function saveGroupId(){
   const id = document.getElementById('grpChatId').value.trim();
   const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ force_group_chat_id: id }) });
-  toast(r.ok ? 'شناسه گروه ذخیره شد' : (r.error || 'خطا'));
+  if (r.diag) renderForceDiag(r.diag);
+  toast(r.ok ? (r.diag && !r.diag.ok ? 'ذخیره شد (هشدار دسترسی ربات را بررسی کنید)' : 'شناسه گروه ذخیره و دسترسی ربات تأیید شد') : (r.error || 'خطا'));
 }
 
 /* Init */
