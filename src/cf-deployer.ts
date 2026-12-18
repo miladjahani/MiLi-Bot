@@ -87,6 +87,36 @@ export async function verifyCloudflareCredentials(
   };
 }
 
+
+async function ensureWorkersSubdomain(
+  accountId: string,
+  apiToken: string,
+  existingSub?: string
+): Promise<string> {
+  if (existingSub && existingSub.trim() && existingSub.trim() !== 'workers') {
+    return existingSub.trim();
+  }
+  const getRes = await cfFetch<{ subdomain?: string }>(`/accounts/${accountId}/workers/subdomain`, apiToken);
+  if (getRes.success && getRes.result?.subdomain) {
+    return getRes.result.subdomain;
+  }
+  // Brand-new Cloudflare account: auto-register a neutral *.workers.dev subdomain
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rand = Math.random().toString(36).slice(2, 8);
+    const candidate = `edge-${rand}`;
+    const putRes = await cfFetch<{ subdomain?: string }>(
+      `/accounts/${accountId}/workers/subdomain`,
+      apiToken,
+      { method: 'PUT', body: JSON.stringify({ subdomain: candidate }) }
+    );
+    if (putRes.success && putRes.result?.subdomain) {
+      return putRes.result.subdomain;
+    }
+    if (putRes.success) return candidate;
+  }
+  return '';
+}
+
 export async function listCloudflareDeployments(apiToken: string): Promise<{
   ok: boolean;
   accountId?: string;
@@ -282,6 +312,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       const metadata: Record<string, unknown> = {
         main_module: 'worker.js',
         compatibility_date: '2025-02-01',
+        compatibility_flags: ['nodejs_compat'],
         bindings
       };
       if (req.smartPlacement !== false) metadata.placement = { mode: 'smart' };
@@ -304,11 +335,20 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       }
       steps.push({ step: 'آپلود Worker', status: 'ok', detail: 'ES Module مستقر شد' });
 
+      const activeSub = await ensureWorkersSubdomain(accountId, apiToken, cred.subdomain);
       await cfFetch(`/accounts/${accountId}/workers/scripts/${bundle.projectName}/subdomain`, apiToken, {
         method: 'POST',
         body: JSON.stringify({ enabled: true })
       });
-      baseUrl = `https://${bundle.projectName}.${cred.subdomain || 'workers'}.workers.dev`;
+      if (!activeSub) {
+        steps.push({ step: 'دامنه workers.dev', status: 'fail', detail: 'ساب‌دامین workers.dev اکانت ثبت نشد' });
+        return {
+          ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
+          healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps,
+          error: 'ابتدا یک‌بار در داشبورد کلودفلر بخش Workers & Pages ساب‌دامین workers.dev را فعال کنید یا روی Cloudflare Pages مستقر کنید.'
+        };
+      }
+      baseUrl = `https://${bundle.projectName}.${activeSub}.workers.dev`;
       steps.push({ step: 'دامنه workers.dev', status: 'ok', detail: baseUrl });
     } else {
       const createProj = await cfFetch<{ subdomain?: string }>(`/accounts/${accountId}/pages/projects`, apiToken, {
@@ -327,6 +367,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
 
       const prodConfig: Record<string, unknown> = {
         compatibility_date: '2025-02-01',
+        compatibility_flags: ['nodejs_compat'],
         env_vars: {
           PANEL_PATH: { type: 'plain_text', value: bundle.panelPath },
           SUB_PATH: { type: 'plain_text', value: bundle.subPath },
