@@ -72,7 +72,7 @@ html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--tx
 /* Inputs */
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:11.5px;font-weight:600;color:var(--mu)}
-input[type="text"],input[type="password"],textarea{
+input,textarea{
   width:100%;padding:9px 11px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);
   background:var(--bg);color:var(--tx);font-family:var(--font);font-size:12.5px;outline:none;
 }
@@ -177,7 +177,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v4.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v4.4 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -192,19 +192,19 @@ input:focus,textarea:focus{border-color:var(--em)}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
           <span>حساب‌های کلودفلر من</span>
         </div>
-        <button type="button" class="btn sm btn-sky" style="width:auto;padding:5px 10px" onclick="toggleAddAccForm()">+ افزودن حساب</button>
+        <button type="button" class="pill sky" style="cursor:pointer;font-family:var(--font);font-size:11px;padding:5px 11px" onclick="toggleAddAccForm()">+ افزودن حساب</button>
       </div>
-      <div id="cfAccountsList" style="display:flex;flex-direction:column;gap:7px">
-        <div style="font-size:11.5px;color:var(--mu);text-align:center;padding:8px">در حال بارگذاری حساب‌ها...</div>
+      <div id="cfAccountsList" style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11.5px;color:var(--mu);text-align:center;padding:6px">در حال بارگذاری حساب‌ها...</div>
       </div>
-      <div id="addAccForm" style="display:none;margin-top:10px;padding-top:10px;border-top:.5px solid var(--bd)">
+      <div id="addAccForm" style="display:none;flex-direction:column;gap:10px;margin-top:4px;padding-top:10px;border-top:.5px solid var(--bd)">
         <div class="field">
           <label>نام دلخواه حساب (اختیاری)</label>
-          <input id="newAccLabel" placeholder="مثلاً اکانت اصلی یا اکانت ۲">
+          <input type="text" id="newAccLabel" placeholder="مثلاً اکانت اصلی یا اکانت ۲">
         </div>
         <div class="field">
           <label>توکن API کلودفلر</label>
-          <input id="newAccToken" class="mono" type="password" placeholder="cfat_...">
+          <input type="password" id="newAccToken" class="mono" placeholder="cfat_...">
         </div>
         <div class="row2">
           <button type="button" class="btn sm btn-em" id="saveAccBtn" onclick="addCfAccount()">تأیید و ذخیره حساب</button>
@@ -269,6 +269,19 @@ input:focus,textarea:focus{border-color:var(--em)}
 
   <!-- TAB 2: MY PANELS, UPDATE & REPAIR -->
   <section class="pane" id="pane-manage">
+    <div class="card">
+      <div class="c-head">
+        <div class="c-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span>انتخاب حساب کلودفلر</span>
+        </div>
+        <span class="pill" id="manageAccCount">۰ حساب</span>
+      </div>
+      <div id="cfAccountsManage" style="display:flex;flex-wrap:wrap;gap:6px">
+        <div style="font-size:11.5px;color:var(--mu)">در حال بارگذاری...</div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="c-head">
         <div class="c-title">
@@ -435,7 +448,7 @@ let ACTIVE_ACC_ID = '';
 
 function toggleAddAccForm(){
   const f = document.getElementById('addAccForm');
-  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  f.style.display = f.style.display === 'none' ? 'flex' : 'none';
 }
 
 function renderCfAccounts(){
@@ -464,6 +477,20 @@ function renderCfAccounts(){
       </div>
     </div>
   \`).join('');
+  const mBox = document.getElementById('cfAccountsManage');
+  const mCnt = document.getElementById('manageAccCount');
+  if (mCnt) mCnt.textContent = CF_ACCOUNTS.length + ' حساب';
+  if (mBox) {
+    if (!CF_ACCOUNTS.length) {
+      mBox.innerHTML = '<div style="font-size:11.5px;color:var(--mu)">حسابی ذخیره نشده است؛ از تب استقرار یک حساب اضافه کنید.</div>';
+    } else {
+      mBox.innerHTML = CF_ACCOUNTS.map(a => \`
+        <button type="button" class="btn sm \${a.is_default ? 'btn-em' : ''}" style="width:auto;padding:6px 11px;font-size:11.5px;border:0.5px solid \${a.is_default ? 'transparent' : 'var(--bd-hi)'}" onclick="selectCfAccount('\${a.id}', true)">
+          \${a.is_default ? '✓ ' : ''}\${a.label}
+        </button>
+      \`).join('');
+    }
+  }
 }
 
 async function loadCfAccounts(){
@@ -492,13 +519,14 @@ async function addCfAccount(){
   haptic('medium');
 }
 
-async function selectCfAccount(id){
+async function selectCfAccount(id, reloadProjects){
   const r = await api('/api/miniapp/accounts/default', { method:'POST', body:JSON.stringify({ id }) });
   if (!r.ok) return toast(r.error || 'خطا در تغییر حساب');
   CF_ACCOUNTS = r.accounts || [];
   renderCfAccounts();
   toast('حساب فعال کلودفلر تغییر کرد');
   haptic('light');
+  if (reloadProjects) loadCfProjects();
 }
 
 async function removeCfAccount(id){
