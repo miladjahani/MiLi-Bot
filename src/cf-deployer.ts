@@ -252,6 +252,7 @@ export async function ensureAndSeedD1Atomic(
 }
 
 export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<DeployResult> {
+  const deployStartedAt = Date.now();
   const steps: DeployStepLog[] = [];
   let accountId = (req.cfAccountId || '').trim();
   const apiToken = req.cfApiToken.trim();
@@ -408,16 +409,38 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
 
     const panelUrl = `${baseUrl}${bundle.panelPath}`;
     const healthUrl = `${baseUrl}/api/health`;
-    try {
-      const probe = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/2.0' } });
-      steps.push({
-        step: 'تست سلامت ۱۱۰۱',
-        status: probe.ok ? 'ok' : 'warn',
-        detail: probe.ok ? 'HTTP 200 OK' : `HTTP ${probe.status} (در حال انتشار)`
-      });
-    } catch {
-      steps.push({ step: 'تست سلامت ۱۱۰۱', status: 'warn', detail: 'در حال انتشار Edge' });
+    // Smart ~15s edge propagation & SSL stabilization window before returning the link
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let probeOk = false;
+    let lastStatus = 0;
+    const minTotalMs = 15_000;
+    for (let round = 0; round < 5; round++) {
+      const elapsed = Date.now() - deployStartedAt;
+      if (round > 0 || elapsed < 4000) {
+        await sleep(3000);
+      }
+      try {
+        const probe = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/2.0' } });
+        lastStatus = probe.status;
+        if (probe.ok) {
+          probeOk = true;
+          const remaining = minTotalMs - (Date.now() - deployStartedAt);
+          if (remaining > 0) await sleep(Math.min(remaining, 8000));
+          break;
+        }
+      } catch {
+        lastStatus = 0;
+      }
+      if (Date.now() - deployStartedAt >= minTotalMs) break;
     }
+    const finalRemaining = minTotalMs - (Date.now() - deployStartedAt);
+    if (finalRemaining > 500) await sleep(Math.min(finalRemaining, 6000));
+
+    steps.push({
+      step: 'تثبیت SSL و تست سلامت ۱۱۰۱',
+      status: probeOk ? 'ok' : 'warn',
+      detail: probeOk ? 'HTTP 200 OK (آماده ورود)' : (lastStatus ? `HTTP ${lastStatus} (در حال تکمیل انتشار)` : 'انتشار اولیه انجام شد')
+    });
 
     return {
       ok: true, target, projectName: bundle.projectName, accountId, url: baseUrl, panelUrl,

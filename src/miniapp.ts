@@ -527,13 +527,15 @@ async function startAnimatedDeploy(){
     document.getElementById('progLabel').textContent = lbl;
     renderProgSteps(idx, false);
   };
-  setStep(0, 15, 'در حال تأیید توکن کلودفلر...');
+  setStep(0, 14, 'در حال تأیید توکن کلودفلر...');
   const timer = setInterval(() => {
-    if (stepIdx < 3) {
+    if (stepIdx < 4) {
       stepIdx++;
-      setStep(stepIdx, 20 + stepIdx * 20, STEP_NAMES[stepIdx] + '...');
+      const pct = stepIdx === 4 ? 90 : 18 + stepIdx * 18;
+      const lbl = stepIdx === 4 ? 'تثبیت SSL و انتشار روی لبه کلودفلر (~۱۵ ثانیه)...' : STEP_NAMES[stepIdx] + '...';
+      setStep(stepIdx, pct, lbl);
     }
-  }, 1900);
+  }, 2900);
 
   const r = await api('/api/miniapp/deploy', {
     method: 'POST',
@@ -560,7 +562,7 @@ async function startAnimatedDeploy(){
       </div>
       <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--sky)">\${r.panelUrl}</div>
       <div class="row2">
-        <a class="btn sm btn-em" href="\${r.panelUrl}" target="_blank" rel="noopener">ورود به پنل</a>
+        <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود به پنل</button>
         <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی لینک</button>
       </div>
     \`;
