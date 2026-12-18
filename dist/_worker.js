@@ -361,8 +361,8 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="field">
         <label>\u0628\u0633\u062A\u0631 \u0627\u0633\u062A\u0642\u0631\u0627\u0631 \u0631\u0627\u06CC\u06AF\u0627\u0646</label>
         <div class="seg">
-          <button type="button" class="seg-b on" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages (\u067E\u06CC\u0634\u0646\u0647\u0627\u062F\u06CC)</button>
-          <button type="button" class="seg-b" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
+          <button type="button" class="seg-b on" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
+          <button type="button" class="seg-b" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages</button>
         </div>
         <div style="font-size:11px;color:var(--ok);margin-top:6px;line-height:1.5">\u0647\u0631 \u0627\u0633\u062A\u0642\u0631\u0627\u0631 \u0628\u0627 \u06A9\u0644\u06CC\u062F \u0631\u0645\u0632\u0646\u06AF\u0627\u0631\u06CC\u060C \u0646\u0627\u0645 \u0645\u062A\u063A\u06CC\u0631\u0647\u0627 \u0648 \u0627\u0645\u0636\u0627\u06CC \u06A9\u0627\u0645\u0644\u0627\u064B \u06CC\u06A9\u062A\u0627 \u0633\u0627\u062E\u062A\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F (\u0645\u0628\u0647\u0645\u200C\u0633\u0627\u0632\u06CC \u067E\u0644\u06CC\u200C\u0645\u0648\u0631\u0641\u06CC\u06A9 \u0636\u062F \u06F1\u06F1\u06F0\u06F1).</div>
       </div>
@@ -553,7 +553,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const INIT_DATA = (tg && tg.initData) || '';
-let TARGET = 'pages';
+let TARGET = 'worker';
 let IS_ADMIN = false;
 
 const REGIONS = [
