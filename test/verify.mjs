@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.0.0');
+assert.equal(healthJson.version, '5.0.1');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -59,7 +59,10 @@ assert.ok(appHtml.includes('/api/miniapp/update'), 'Missing Panel Update API hoo
 assert.ok(appHtml.includes('Cloudflare Pages') && appHtml.includes('Cloudflare Workers'), 'Missing deploy targets');
 assert.ok(appHtml.includes('gateChBtn') && appHtml.includes('gateGrBtn'), 'Missing per-chat force-join gate buttons');
 assert.ok(appHtml.includes('disableGroupCheck'), 'Missing one-tap disable group check button');
-console.log('[PASS] /webapp renders Single-Page MiLiOS Mini App with Auto-Token & Panel Update');
+const scriptMatch = appHtml.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(scriptMatch && scriptMatch[1].length > 1000, 'Missing inline Mini App <script>');
+new Function(scriptMatch[1]);
+console.log('[PASS] /webapp renders Single-Page MiLiOS Mini App & inline JS syntax verified');
 
 // 3c. /auto-token redirects to Cloudflare with unique random name
 const tokRes = await worker.fetch(new Request('https://bot.mili.dev/auto-token'), env, ctx);

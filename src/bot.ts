@@ -39,7 +39,12 @@ import {
   createAdminAlert,
   ensureAdminSchema,
   getAdminSecuritySettings,
+  getRequestMetrics,
+  listAdminAlerts,
+  listAdminUsersDetailed,
   recordUserTokenUsage,
+  resolveAdminAlert,
+  saveAdminSecuritySettings,
   updateAdminUser
 } from './admin-engine';
 
@@ -640,7 +645,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
     ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v5.0.0</b>',
+    '<b>MiLiOS Cloud Deployer v5.0.1</b>',
     '',
     statusLine,
     'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
@@ -897,6 +902,51 @@ ${chLine}
 ${grLine}`,
       { inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]] }
     );
+    return;
+  }
+
+  if (sess.step === 'await_dm_user' && admin) {
+    sess.step = 'idle';
+    await saveSession(env, sess);
+    const m = text.match(/^(\d+)\s+([\s\S]+)$/);
+    if (!m) {
+      await renderView(env, token, chatId, userId, '<b>فرمت نامعتبر است.</b>\nلطفاً به شکل زیر بفرستید:\n<code>7184081656 سلام وقت بخیر</code>', {
+        inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+      });
+      return;
+    }
+    const res = await sendDirectMessageToUser(token, m[1], m[2]);
+    await renderView(
+      env, token, chatId, userId,
+      res.ok ? `<b>✅ پیام مستقیم با موفقیت به <code>${m[1]}</code> ارسال شد.</b>` : `<b>❌ خطا در ارسال:</b> ${escapeHtml(res.error || '')}`,
+      { inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]] }
+    );
+    return;
+  }
+
+  if (sess.step === 'await_block_user' && admin) {
+    sess.step = 'idle';
+    await saveSession(env, sess);
+    const unb = text.match(/^unblock\s+(\d+)$/i);
+    if (unb) {
+      await updateAdminUser(env, unb[1], { is_blocked: false, block_reason: '' });
+      await renderView(env, token, chatId, userId, `<b>✅ مسدودیت کاربر <code>${unb[1]}</code> برداشته شد.</b>`, {
+        inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+      });
+      return;
+    }
+    const blk = text.match(/^(\d+)(?:\s+([\s\S]+))?$/);
+    if (!blk) {
+      await renderView(env, token, chatId, userId, '<b>فرمت نامعتبر است.</b>\nبرای مسدودسازی: <code>7184081656 دلیل</code>\nبرای رفع مسدودیت: <code>unblock 7184081656</code>', {
+        inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+      });
+      return;
+    }
+    const reason = (blk[2] || '').trim() || 'نقض قوانین استفاده از ربات';
+    await updateAdminUser(env, blk[1], { is_blocked: true, block_reason: reason });
+    await renderView(env, token, chatId, userId, `<b>🚫 کاربر <code>${blk[1]}</code> مسدود شد.</b>\nدلیل: ${escapeHtml(reason)}`, {
+      inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+    });
     return;
   }
 
@@ -1449,14 +1499,71 @@ async function handleCallback(
       return;
     }
     if (data === 'admin:users') {
-      const st = await getAdminAnalytics(env);
-      const uLines = st.recent_users.slice(0, 12).map((u, i) => `${i + 1}. <code>${escapeHtml(u.tg_user_id)}</code> ${escapeHtml(u.first_name || '')} ${u.username ? '@' + escapeHtml(u.username) : ''}`).join('\n') || 'کاربری ثبت نشده است.';
+      const users = await listAdminUsersDetailed(env, { limit: 15 });
+      const uLines = users.map((u, i) => {
+        const badge = u.is_blocked ? '🚫' : u.is_vip ? '⭐' : '•';
+        return `${i + 1}. ${badge} <code>${escapeHtml(u.tg_user_id)}</code> ${escapeHtml(u.first_name || 'User')} ${u.username ? '@' + escapeHtml(u.username) : ''} | نصب: ${u.deploy_count} | توکن: ${u.distinct_tokens}`;
+      }).join('\n') || 'کاربری ثبت نشده است.';
       await renderView(
         env, token, chatId, userId,
-        `<b>آخرین کاربران ربات (${st.total_users})</b>\n\n${uLines}`,
-        { inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]] },
+        `<b>کاربران اخیر ربات (${users.length})</b>\n\n${uLines}`,
+        {
+          inline_keyboard: [
+            [{ text: '✉️ پیام مستقیم', callback_data: 'admin:dm_user', style: 'primary' }, { text: '🚫 مسدود/رفع مسدودیت', callback_data: 'admin:block_user', style: 'danger' }],
+            [{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]
+          ]
+        },
         msgId
       );
+      return;
+    }
+    if (data === 'admin:alerts') {
+      const alerts = await listAdminAlerts(env, 10);
+      const lines = alerts.map((a, i) => `${i + 1}. ${a.resolved ? '✅' : '⚠️'} [<code>${escapeHtml(a.alert_type)}</code>] ${escapeHtml(a.message)}`).join('\n\n') || 'هیچ هشدار تخلفی ثبت نشده است.';
+      await renderView(
+        env, token, chatId, userId,
+        `<b>هشدارهای امنیتی و مصرف بالا</b>\n\n${lines}`,
+        {
+          inline_keyboard: [
+            [{ text: '✅ تأیید و بستن همه هشدارها', callback_data: 'admin:alerts_resolve', style: 'success' }],
+            [{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]
+          ]
+        },
+        msgId
+      );
+      return;
+    }
+    if (data === 'admin:alerts_resolve') {
+      await resolveAdminAlert(env, 'ALL');
+      await showAdminHomeView(env, token, chatId, userId, origin, msgId);
+      return;
+    }
+    if (data === 'admin:dm_user') {
+      sess.step = 'await_dm_user';
+      await saveSession(env, sess);
+      await renderView(
+        env, token, chatId, userId,
+        '<b>ارسال پیام مستقیم به کاربر دلخواه</b>\n\nآیدی عددی کاربر و متن پیام را با یک فاصله ارسال کنید:\n<code>7184081656 سلام، پیام ادمین...</code>',
+        { inline_keyboard: [[{ text: 'انصراف', callback_data: 'admin:home' }]] },
+        msgId
+      );
+      return;
+    }
+    if (data === 'admin:block_user') {
+      sess.step = 'await_block_user';
+      await saveSession(env, sess);
+      await renderView(
+        env, token, chatId, userId,
+        '<b>مسدودسازی یا رفع مسدودیت کاربر</b>\n\nبرای مسدود کردن:\n<code>7184081656 دلیل مسدودسازی</code>\n\nبرای رفع مسدودیت:\n<code>unblock 7184081656</code>',
+        { inline_keyboard: [[{ text: 'انصراف', callback_data: 'admin:home' }]] },
+        msgId
+      );
+      return;
+    }
+    if (data === 'admin:toggle_maint') {
+      const sec = await getAdminSecuritySettings(env);
+      await saveAdminSecuritySettings(env, { maintenance_mode: !sec.maintenance_mode });
+      await showAdminHomeView(env, token, chatId, userId, origin, msgId);
       return;
     }
     if (data === 'admin:broadcast') {
@@ -1781,16 +1888,24 @@ async function showToolsView(env: Env, token: string, chatId: number, userId: st
 }
 
 async function runDoctorFlow(env: Env, token: string, chatId: number, userId: string, url: string): Promise<void> {
-  const activeId = await renderView(env, token, chatId, userId, `<b>[■■■□□] در حال تست پینگ و بررسی ۱۱۰۱...</b>`);
-  const [ping, report] = await Promise.all([pingEndpoint(url), diagnosePanel1101(url)]);
+  const activeId = await renderView(env, token, chatId, userId, `<b>[■■■□□] در حال اسکن ۳ مرحله‌ای سرعت، D1 و خطای ۱۱۰۱...</b>`);
+  const [p1, p2, report] = await Promise.all([pingEndpoint(url), pingEndpoint(url), diagnosePanel1101(url)]);
+  const avgMs = Math.round((p1.ms + p2.ms) / 2);
+  const jitter = Math.abs(p1.ms - p2.ms);
+  let score = 0;
+  if (report.ok && !report.has1101) {
+    score = 60 + (avgMs < 200 ? 25 : avgMs < 500 ? 15 : 8) + (jitter < 60 ? 15 : 6);
+  }
+  const grade = score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : score >= 30 ? 'C' : 'F';
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>نتیجه پزشک ۱۱۰۱ و تست پینگ</b>',
+      `<b>پزشک هوشمند MiLiOS — امتیاز ${score}/100 (Grade ${grade})</b>`,
       '',
       `آدرس: <code>${escapeHtml(report.url)}</code>`,
-      `وضعیت: <b>${report.ok ? 'سالم و آنلاین' : 'دارای خطا'}</b> (HTTP ${ping.status})`,
-      `پینگ: <b>${ping.ms} ms</b> | دیتابیس: <code>${escapeHtml(ping.storage)}</code>`,
+      `وضعیت: <b>${report.ok ? '✅ سالم و آنلاین' : '❌ دارای خطا'}</b> (HTTP ${p1.status})`,
+      `پینگ: <b>${avgMs} ms</b> (±${jitter}ms) | دیتاسنتر: <code>${escapeHtml(p1.colo)}</code>`,
+      `دیتابیس: <code>${escapeHtml(p1.storage)}</code> | ضد ۱۱۰۱: <b>${report.has1101 ? '❌ خطا' : '✅ سالم'}</b>`,
       `تشخیص: ${escapeHtml(report.diagnosis)}`
     ].join('\n'),
     { inline_keyboard: [[{ text: 'تست آدرس دیگر', callback_data: 'menu:doctor', style: 'primary' }], backHomeRow()] },
@@ -1799,23 +1914,34 @@ async function runDoctorFlow(env: Env, token: string, chatId: number, userId: st
 }
 
 async function showAdminHomeView(env: Env, token: string, chatId: number, userId: string, origin: string, msgId?: number): Promise<void> {
-  const st = await getAdminAnalytics(env);
+  const [st, metrics, sec, alerts, users] = await Promise.all([
+    getAdminAnalytics(env),
+    getRequestMetrics(env),
+    getAdminSecuritySettings(env),
+    listAdminAlerts(env, 25),
+    listAdminUsersDetailed(env, { limit: 200 })
+  ]);
+  const unreadAlerts = alerts.filter((a) => !a.resolved).length;
+  const blockedCnt = users.filter((u) => u.is_blocked === 1).length;
+  const vipCnt = users.filter((u) => u.is_vip === 1).length;
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت MiLi-Bot v5.0.0</b>',
+      '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.0.1</b>',
       '',
-      `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
-      `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,
-      `Workers: <b>${st.workers_count}</b> | Pages: <b>${st.pages_count}</b>`,
-      `خطاهای امروز: <b>${st.errors_today}</b> (کل: ${st.total_errors}) | دیتابیس: <code>${st.storage}</code>`
+      `👥 کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | VIP: ${vipCnt} | مسدود: ${blockedCnt})`,
+      `⚡ نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today}) | Workers: <b>${st.workers_count}</b> / Pages: <b>${st.pages_count}</b>`,
+      `📊 ریکوئست امروز: <b>${metrics.today_total}</b> (CF API: ${metrics.today_cf_api} | وب‌هوک: ${metrics.today_webhook})`,
+      `🛡 هشدارهای باز: <b>${unreadAlerts}</b> | خطای امروز: <b>${st.errors_today}</b> | تعمیرات: <b>${sec.maintenance_mode ? '🔧 روشن' : '✅ خاموش'}</b>`
     ].join('\n'),
     {
       inline_keyboard: [
-        [{ text: 'ارسال پیام همگانی', callback_data: 'admin:broadcast', style: 'primary' }, { text: 'لیست کاربران', callback_data: 'admin:users' }],
-        [{ text: 'گزارش خطاها', callback_data: 'admin:errors', style: 'danger' }, { text: 'تعویض ربات (توکن)', callback_data: 'admin:swap_token', style: 'danger' }],
-        [{ text: 'تنظیم آیدی گروه اجباری', callback_data: 'admin:group_id' }, { text: 'بروزرسانی آمار', callback_data: 'admin:home', style: 'success' }],
-        [{ text: 'پنل مدیریت در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
+        [{ text: `⚠️ هشدارها (${unreadAlerts})`, callback_data: 'admin:alerts', style: unreadAlerts > 0 ? 'danger' : 'primary' }, { text: '👥 کاربران', callback_data: 'admin:users' }],
+        [{ text: '✉️ پیام مستقیم', callback_data: 'admin:dm_user', style: 'primary' }, { text: '🚫 مسدود/رفع مسدودیت', callback_data: 'admin:block_user', style: 'danger' }],
+        [{ text: '📢 پیام همگانی', callback_data: 'admin:broadcast', style: 'primary' }, { text: sec.maintenance_mode ? '✅ خروج از تعمیرات' : '🔧 حالت تعمیرات', callback_data: 'admin:toggle_maint' }],
+        [{ text: 'گزارش خطاها', callback_data: 'admin:errors', style: 'danger' }, { text: 'تعویض توکن ربات', callback_data: 'admin:swap_token' }],
+        [{ text: 'گروه اجباری', callback_data: 'admin:group_id' }, { text: '🔄 بروزرسانی', callback_data: 'admin:home', style: 'success' }],
+        [{ text: '🚀 باز کردن پنل کامل مدیریت در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
         backHomeRow()
       ]
     },
