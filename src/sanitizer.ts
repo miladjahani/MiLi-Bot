@@ -68,7 +68,7 @@ async function sha256Hex(input: string): Promise<string> {
  *     file size, AST structure, n-grams, and SHA-256 hash are 100% unique for every user.
  */
 export function polymorphicWrapBundle(sourceCode: string, buildId = randomHex(8)): { code: string; chunkCount: number } {
-  let code = sourceCode.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  let code = sourceCode.trim();
 
   // Unique per-deployment cipher parameters
   const keyLen = randInt(12, 20);
