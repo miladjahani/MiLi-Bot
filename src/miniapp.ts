@@ -1,13 +1,15 @@
 import { MILI_LOGO_PNG_B64 } from './logo';
+import { MINIAPP_AI_TRAP_HEAD, MINIAPP_AI_TRAP_BODY, MINIAPP_ANTI_CLONE_SCRIPT } from './security-shield';
 
 export function renderMiniAppHtml(): string {
   return `<!DOCTYPE html>
 <html lang="fa" dir="rtl" data-theme="obsidian">
 <head>
 <meta charset="utf-8">
+${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.0.1</title>
+<title>MiLiOS Mini App v5.1.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -246,7 +248,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.0.1 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.1.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -1625,6 +1627,8 @@ async function disableGroupCheck(){
   loadSavedPanels();
 })();
 </script>
+${MINIAPP_AI_TRAP_BODY}
+<script>${MINIAPP_ANTI_CLONE_SCRIPT}</script>
 </body>
 </html>`;
 }
