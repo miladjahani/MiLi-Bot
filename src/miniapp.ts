@@ -5,9 +5,9 @@ export function renderMiniAppHtml(): string {
 <html lang="fa" dir="rtl" data-theme="obsidian">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v4.6.3</title>
+<title>MiLiOS Mini App v5.0.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -72,10 +72,69 @@ html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--tx
 /* Inputs */
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:11.5px;font-weight:600;color:var(--mu)}
-input,textarea{
-  width:100%;padding:9px 11px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);
-  background:var(--bg);color:var(--tx);font-family:var(--font);font-size:12.5px;outline:none;
+input,textarea,select{
+  width:100%;padding:10px 12px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);
+  background:var(--bg);color:var(--tx);font-family:var(--font);font-size:16px;outline:none;
+  -webkit-user-select:text;user-select:text;touch-action:manipulation;pointer-events:auto;
+  -webkit-appearance:none;appearance:none;
 }
+body.kb-open .bnav{display:none!important}
+body.kb-open .app{padding-bottom:24px}
+
+/* Premium Add Account CTA */
+.btn-add-acc{
+  display:inline-flex;align-items:center;gap:6px;height:33px;padding:0 13px;border-radius:999px;
+  border:0.5px solid rgba(56,189,248,0.45);
+  background:linear-gradient(135deg,rgba(16,185,129,0.22),rgba(56,189,248,0.22));
+  color:#e0f2fe;font-family:var(--font);font-size:11.5px;font-weight:700;cursor:pointer;
+  box-shadow:0 4px 14px rgba(16,185,129,0.16),inset 0 1px 0 rgba(255,255,255,0.12);
+  transition:transform var(--sp),box-shadow .2s,border-color .2s;
+}
+.btn-add-acc:active{transform:scale(0.94)}
+.btn-add-acc .plus-ic{
+  width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--em),var(--sky));color:#042f2e;font-size:13px;font-weight:800;line-height:1;
+}
+
+/* Supercharged Health Score Ring & Tiles */
+.h-ring-wrap{position:relative;width:116px;height:116px;display:grid;place-items:center}
+.h-ring-wrap svg{width:116px;height:116px;transform:rotate(-90deg)}
+.h-ring-bg{fill:none;stroke:var(--s3);stroke-width:8}
+.h-ring-fg{fill:none;stroke:var(--em);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .7s cubic-bezier(0.22,1,0.36,1),stroke .3s}
+.h-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.h-tiles{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
+.h-tile{background:var(--s2);border:0.5px solid var(--bd);border-radius:13px;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
+.h-tile-k{font-size:10.5px;color:var(--mu)}
+.h-tile-v{font-size:13px;font-weight:700;font-family:var(--mono);color:var(--tx)}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:600;background:var(--s2);border:0.5px solid var(--bd-hi);color:var(--tx2);cursor:pointer}
+.chip.on{background:var(--em-s);border-color:rgba(16,185,129,0.45);color:var(--em)}
+.chip.rose{background:var(--rose-s);border-color:rgba(251,113,133,0.4);color:var(--rose)}
+
+/* Admin Sub-tabs, Bar Chart, Switches & Bottom-Sheet Modal */
+.ad-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:15px;background:var(--s1);border:0.5px solid var(--bd)}
+.ad-tab{border:none;background:transparent;color:var(--mu);padding:8px 4px;border-radius:11px;font-family:var(--font);font-size:11px;font-weight:700;cursor:pointer;position:relative;transition:background .15s,color .15s}
+.ad-tab.on{background:var(--rose-s);color:var(--rose)}
+.ad-badge{position:absolute;top:3px;left:5px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;background:var(--rose);color:#fff;font-size:9.5px;font-family:var(--mono);display:none;align-items:center;justify-content:center}
+.ad-badge.show{display:inline-flex}
+.ad-pane{display:none;flex-direction:column;gap:11px}
+.ad-pane.on{display:flex;animation:fadeUp .18s ease}
+.bars{display:flex;align-items:flex-end;gap:3px;height:66px;padding:6px 4px 2px;border-radius:12px;background:var(--bg);border:0.5px solid var(--bd)}
+.bar-col{flex:1;height:100%;display:flex;align-items:flex-end;position:relative}
+.bar-fill{width:100%;min-height:3px;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,var(--sky),var(--em));transition:height .35s ease}
+.bar-fill.err{background:var(--rose)}
+.sw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:var(--s2);border:0.5px solid var(--bd)}
+.sw{position:relative;width:42px;height:24px;border-radius:99px;background:var(--s3);border:0.5px solid var(--bd-hi);cursor:pointer;flex-shrink:0;transition:background .2s}
+.sw::after{content:'';position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.on{background:var(--em);border-color:transparent}
+.sw.on::after{transform:translateX(-18px)}
+.sw.danger.on{background:var(--rose)}
+
+/* Bottom Sheet Modal */
+.sheet-bg{position:fixed;inset:0;z-index:160;background:rgba(4,6,10,0.72);display:none;align-items:flex-end;justify-content:center;padding:0}
+.sheet-bg.show{display:flex;animation:fadeUp .18s ease}
+.sheet{width:min(520px,100%);max-height:86vh;overflow-y:auto;background:var(--s1);border-top:0.5px solid var(--bd-hi);border-radius:24px 24px 0 0;padding:16px 14px 26px;display:flex;flex-direction:column;gap:11px}
+.sheet-bar{width:40px;height:4px;border-radius:99px;background:var(--bd-hi);margin:0 auto 2px}
 input:focus,textarea:focus{border-color:var(--em)}
 .mono{font-family:var(--mono)!important;direction:ltr;text-align:left}
 
@@ -171,13 +230,23 @@ input:focus,textarea:focus{border-color:var(--em)}
   </div>
 </div>
 
+<!-- Blocked / Maintenance Gate -->
+<div class="gate" id="blockGate">
+  <div class="gate-card">
+    <div style="font-size:32px;line-height:1">🛡️</div>
+    <div style="font-size:16px;font-weight:700;color:var(--rose)" id="blockTitle">دسترسی محدود شده است</div>
+    <div style="font-size:12.5px;color:var(--tx2);line-height:1.6" id="blockReason"></div>
+    <a class="btn btn-sky full" href="https://t.me/miliconfig" target="_blank" rel="noopener">ارتباط با پشتیبانی (@miliconfig)</a>
+  </div>
+</div>
+
 <div class="app">
   <header class="top">
     <div class="brand">
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v4.6.3 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.0.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -192,7 +261,7 @@ input:focus,textarea:focus{border-color:var(--em)}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
           <span>حساب‌های کلودفلر من</span>
         </div>
-        <button type="button" class="pill sky" style="cursor:pointer;font-family:var(--font);font-size:11px;padding:5px 11px" onclick="toggleAddAccForm()">+ افزودن حساب</button>
+        <button type="button" class="btn-add-acc" onclick="toggleAddAccForm()"><span class="plus-ic">+</span><span>افزودن حساب</span></button>
       </div>
       <div id="cfAccountsList" style="display:flex;flex-direction:column;gap:8px">
         <div style="font-size:11.5px;color:var(--mu);text-align:center;padding:6px">در حال بارگذاری حساب‌ها...</div>
@@ -310,23 +379,39 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="c-head">
         <div class="c-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l5-5"/></svg>
-          <span>تست زنده سلامت و پینگ پنل</span>
+          <span>پزشک هوشمند و تست سلامت پنل</span>
         </div>
         <span class="pill" id="pingBadge">READY</span>
       </div>
+      <div id="healthQuickPick" class="chip-row" style="display:none"></div>
       <div class="field">
         <label>آدرس پنل (Worker یا Pages)</label>
-        <input type="text" id="testUrl" class="mono" placeholder="https://your-panel.workers.dev">
+        <input type="url" id="testUrl" class="mono" placeholder="https://your-panel.workers.dev" autocomplete="off">
       </div>
-      <button class="btn btn-em full" type="button" onclick="runAnimatedPing()">شروع تست زنده و بررسی خطای ۱۱۰۱</button>
-      <div class="radar-wrap">
-        <div class="radar" id="pingRadar">
-          <div style="text-align:center">
+      <button class="btn btn-em full" type="button" id="pingBtn" onclick="runAnimatedPing()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span>شروع اسکن کامل سلامت، سرعت و خطای ۱۱۰۱</span>
+      </button>
+      <div class="radar-wrap" style="padding:10px 4px">
+        <div class="h-ring-wrap">
+          <svg viewBox="0 0 116 116">
+            <circle class="h-ring-bg" cx="58" cy="58" r="50"/>
+            <circle class="h-ring-fg" id="healthRingFg" cx="58" cy="58" r="50" stroke-dasharray="314" stroke-dashoffset="314"/>
+          </svg>
+          <div class="h-ring-center" id="pingRadar">
             <div class="radar-ms" id="radarMs">--</div>
-            <div class="radar-sub" id="radarSub">MS · EDGE</div>
+            <div class="radar-sub" id="radarSub">SCORE · EDGE</div>
           </div>
         </div>
-        <div id="pingReport" style="font-size:12px;color:var(--tx2);text-align:center"></div>
+        <div id="healthChecks" class="chip-row" style="justify-content:center;display:none"></div>
+        <div class="h-tiles" id="healthTiles" style="display:none">
+          <div class="h-tile"><span class="h-tile-k">پینگ و جیتر</span><span class="h-tile-v" id="htPing">--</span></div>
+          <div class="h-tile"><span class="h-tile-k">دیتابیس و فضای ذخیره</span><span class="h-tile-v" id="htDb">--</span></div>
+          <div class="h-tile"><span class="h-tile-k">دیتاسنتر لبه (Colo)</span><span class="h-tile-v" id="htColo">--</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه هسته پنل</span><span class="h-tile-v" id="htVer">--</span></div>
+        </div>
+        <div id="pingReport" style="font-size:11.5px;color:var(--tx2);text-align:center"></div>
+        <button class="btn sm btn-amb full" id="healthRepairBtn" type="button" style="display:none" onclick="goTab('manage')">آپدیت یا تعمیر این پنل در تب مدیریت</button>
       </div>
     </div>
 
@@ -366,74 +451,171 @@ input:focus,textarea:focus{border-color:var(--em)}
     </div>
   </section>
 
-  <!-- TAB 4: ADMIN MANAGEMENT (STRICTLY VISIBLE ONLY FOR 367885817) -->
+  <!-- TAB 4: PRO ADMIN CENTER (STRICTLY VISIBLE ONLY FOR ADMIN) -->
   <section class="pane" id="pane-admin">
-    <div class="card">
-      <div class="c-head">
-        <div class="c-title">
-          <svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
-          <span>داشبورد مدیریت ادمین</span>
+    <div class="ad-tabs">
+      <button type="button" class="ad-tab on" data-ad="overview" onclick="goAdminSub('overview')">آمار و کلودفلر</button>
+      <button type="button" class="ad-tab" data-ad="users" onclick="goAdminSub('users')">کاربران</button>
+      <button type="button" class="ad-tab" data-ad="alerts" onclick="goAdminSub('alerts')">هشدارها<span class="ad-badge" id="adAlertBadge">0</span></button>
+      <button type="button" class="ad-tab" data-ad="tools" onclick="goAdminSub('tools')">ابزارها</button>
+    </div>
+
+    <!-- SUB-TAB 1: OVERVIEW, CLOUDFLARE REQUESTS & SECURITY RULES -->
+    <div class="ad-pane on" id="ad-overview">
+      <div class="card">
+        <div class="c-head">
+          <div class="c-title">
+            <svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
+            <span>نمای کلی اکوسیستم</span>
+          </div>
+          <button class="btn sm btn-rose" type="button" onclick="loadAdminStats()">بروزرسانی</button>
         </div>
-        <button class="btn sm btn-rose" type="button" onclick="loadAdminStats()">بروزرسانی آمار</button>
-      </div>
-      <div class="kpi-grid">
-        <div class="kpi"><span class="kpi-k">کل کاربران</span><span class="kpi-v" id="adUsers">0</span><span class="kpi-s" id="adUsersSub">فعال امروز: 0</span></div>
-        <div class="kpi"><span class="kpi-k">کل نصب‌ها</span><span class="kpi-v" id="adInst">0</span><span class="kpi-s" id="adInstSub">امروز: 0</span></div>
-        <div class="kpi"><span class="kpi-k">Workers / Pages</span><span class="kpi-v" id="adWP">0 / 0</span><span class="kpi-s" id="adFail">ناموفق: 0</span></div>
-        <div class="kpi"><span class="kpi-k">خطاهای امروز</span><span class="kpi-v" style="color:var(--rose)" id="adErr">0</span><span class="kpi-s" id="adErrTot">کل خطاها: 0</span></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="c-head">
-        <div class="c-title">
-          <svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/></svg>
-          <span>بکاپ و بازیابی کامل دیتابیس (همه کاربران)</span>
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-k">کل کاربران</span><span class="kpi-v" id="adUsers">0</span><span class="kpi-s" id="adUsersSub">فعال: 0 | VIP: 0</span></div>
+          <div class="kpi"><span class="kpi-k">کل نصب‌ها</span><span class="kpi-v" id="adInst">0</span><span class="kpi-s" id="adInstSub">امروز: 0</span></div>
+          <div class="kpi"><span class="kpi-k">ریکوئست امروز ربات</span><span class="kpi-v" style="color:var(--sky)" id="adReqs">0</span><span class="kpi-s" id="adReqsSub">CF API: 0</span></div>
+          <div class="kpi"><span class="kpi-k">مسدود / هشدار</span><span class="kpi-v" style="color:var(--rose)" id="adSecStat">0 / 0</span><span class="kpi-s" id="adErrSub">خطای امروز: 0</span></div>
         </div>
-        <span class="pill amb">FULL DB</span>
       </div>
-      <div style="font-size:11.5px;color:var(--mu)">خروجی کامل تمامی کاربران ربات، پنل‌های ثبت‌شده، حساب‌های کلودفلر و تنظیمات برای نگهداری یا انتقال به سرور/ربات جدید.</div>
-      <div class="row2">
-        <button class="btn btn-amb" type="button" onclick="downloadAdminBackup()">دانلود بکاپ کل ربات</button>
-        <button class="btn btn-sky" type="button" onclick="document.getElementById('adminBackupFile').click()">انتخاب فایل بکاپ</button>
+
+      <div class="card">
+        <div class="c-head">
+          <div class="c-title">
+            <svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            <span>نمودار ۲۴ ساعته و ریکوئست کلودفلر</span>
+          </div>
+          <button class="btn sm btn-sky" type="button" id="cfUsageBtn" onclick="loadCfLiveUsage()">آمار زنده CF</button>
+        </div>
+        <div class="bars" id="adReqBars"></div>
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu)" class="mono">
+          <span>24h ago</span><span id="adReqLegend">Workers / Pages: 0 / 0</span><span>Now</span>
+        </div>
+        <div class="h-tiles" id="cfUsageBox" style="display:none">
+          <div class="h-tile"><span class="h-tile-k">ریکوئست ۲۴h کلودفلر</span><span class="h-tile-v" style="color:var(--em)" id="cfReq24">--</span></div>
+          <div class="h-tile"><span class="h-tile-k">خطاهای ۲۴h کلودفلر</span><span class="h-tile-v" style="color:var(--rose)" id="cfErr24">--</span></div>
+          <div class="h-tile"><span class="h-tile-k">Workers / Pages</span><span class="h-tile-v" id="cfWPCount">--</span></div>
+          <div class="h-tile"><span class="h-tile-k">دیتابیس‌های D1</span><span class="h-tile-v" id="cfD1Count">--</span></div>
+        </div>
       </div>
-      <input type="file" id="adminBackupFile" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this, 'adminRestoreJson', restoreAdminBackup)">
-      <textarea id="adminRestoreJson" class="mono" rows="3" placeholder='{"scope":"admin_full","users":[...],"panels":[...]}'></textarea>
-      <button class="btn btn-em full" type="button" onclick="restoreAdminBackup()">وارد کردن و بازیابی کامل دیتابیس</button>
-    </div>
 
-    <div class="card">
-      <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی به همه کاربران</span></div>
-      <textarea id="bcText" rows="3" placeholder="متن پیام همگانی (پشتیبانی از HTML)..."></textarea>
-      <button class="btn btn-sky full" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
-    </div>
+      <div class="card">
+        <div class="c-title">
+          <svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>قوانین ضدتخلف، محدودیت و عضویت</span>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>هشدار ادمین بعد از N توکن</label>
+            <input type="number" id="secMaxTok" class="mono" min="2" max="100" value="10">
+          </div>
+          <div class="field">
+            <label>سقف نصب روزانه هر کاربر</label>
+            <input type="number" id="secMaxDep" class="mono" min="1" max="200" value="10">
+          </div>
+        </div>
+        <div class="sw-row">
+          <div><div style="font-size:12px;font-weight:700">مسدودسازی خودکار در تخلف توکن</div><div style="font-size:10.5px;color:var(--mu)">در صورت عبور از آستانه توکن، کاربر خودکار بلاک شود</div></div>
+          <button type="button" class="sw danger" id="swAutoBlk" onclick="this.classList.toggle('on')"></button>
+        </div>
+        <div class="sw-row">
+          <div><div style="font-size:12px;font-weight:700">حالت تعمیرات (Maintenance)</div><div style="font-size:10.5px;color:var(--mu)">محدودکردن موقت ربات و مینی‌اپ فقط برای ادمین</div></div>
+          <button type="button" class="sw danger" id="swMaint" onclick="this.classList.toggle('on')"></button>
+        </div>
+        <button class="btn sm btn-em full" type="button" onclick="saveSecurityRules()">ذخیره قوانین امنیتی و محدودیت‌ها</button>
 
-    <div class="card">
-      <div class="c-title"><svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>تعویض ربات (تغییر توکن)</span></div>
-      <div style="font-size:11.5px;color:var(--mu)">با وارد کردن توکن ربات جدید از BotFather، وب‌هوک و مینی‌اپ به‌صورت خودکار روی ربات جدید فعال می‌شوند.</div>
-      <input type="text" id="newBotTok" class="mono" placeholder="123456789:AA...">
-      <button class="btn btn-amb full" type="button" onclick="swapBotToken()">تأیید و تعویض ربات فعال</button>
-    </div>
-
-    <div class="card">
-      <div class="c-title"><svg style="color:var(--vio)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>شناسه عددی گروه عضویت اجباری (اختیاری)</span></div>
-      <div style="font-size:11px;color:var(--mu)">پیش‌فرض <b>خاموش</b> است (فقط عضویت کانال <span class="mono">@miliconfig</span> چک می‌شود). در صورت نیاز به چک گروه، آیدی عددی گروه را وارد کنید و ربات را ادمین کنید.</div>
-      <div style="display:flex;gap:7px">
-        <input type="text" id="grpChatId" class="mono" placeholder="خالی = خاموش (فقط کانال)">
-        <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره و تست</button>
+        <div style="border-top:0.5px solid var(--bd);padding-top:10px;display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:11.5px;font-weight:700">شناسه عددی گروه عضویت اجباری (اختیاری)</div>
+          <div style="display:flex;gap:7px">
+            <input type="text" id="grpChatId" class="mono" placeholder="خالی = خاموش (فقط کانال)">
+            <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره و تست</button>
+          </div>
+          <button class="btn sm btn-rose full" type="button" onclick="disableGroupCheck()">خاموش کردن چک گروه (فقط کانال @miliconfig)</button>
+          <div id="forceJoinDiag" style="font-size:11px;color:var(--mu);line-height:1.6"></div>
+        </div>
       </div>
-      <button class="btn sm btn-rose full" type="button" onclick="disableGroupCheck()">خاموش کردن چک گروه (فقط کانال @miliconfig)</button>
-      <div id="forceJoinDiag" style="font-size:11px;color:var(--mu);line-height:1.6"></div>
     </div>
 
-    <div class="card">
-      <div class="c-title"><svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>گزارش خطاهای اخیر</span></div>
-      <div class="list" id="adErrList"></div>
+    <!-- SUB-TAB 2: ADVANCED USER MANAGEMENT -->
+    <div class="ad-pane" id="ad-users">
+      <div class="card">
+        <div class="c-head">
+          <div class="c-title">
+            <svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>مدیریت پیشرفته کاربران</span>
+          </div>
+          <span class="pill sky" id="adUserCountPill">0 کاربر</span>
+        </div>
+        <input type="search" id="adUserSearch" placeholder="جستجو با نام، @یوزرنیم یا آیدی عددی..." oninput="debouncedLoadUsers()">
+        <div class="chip-row" id="adUserFilters">
+          <button type="button" class="chip on" data-f="all" onclick="setUserFilter('all')">همه</button>
+          <button type="button" class="chip" data-f="heavy" onclick="setUserFilter('heavy')">پرمصرف</button>
+          <button type="button" class="chip" data-f="warned" onclick="setUserFilter('warned')">هشداردار</button>
+          <button type="button" class="chip" data-f="vip" onclick="setUserFilter('vip')">VIP</button>
+          <button type="button" class="chip" data-f="blocked" onclick="setUserFilter('blocked')">مسدود</button>
+        </div>
+        <div class="list" id="adUserList" style="max-height:420px"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>کاربران اخیر ربات</span></div>
-      <div class="list" id="adUserList"></div>
+    <!-- SUB-TAB 3: SECURITY ALERTS & ERROR LOGS -->
+    <div class="ad-pane" id="ad-alerts">
+      <div class="card">
+        <div class="c-head">
+          <div class="c-title">
+            <svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>هشدارهای تخلف و مصرف بالا</span>
+          </div>
+          <button class="btn sm btn-tonal" type="button" onclick="resolveAlert('ALL')">تأیید همه</button>
+        </div>
+        <div class="list" id="adAlertsList" style="max-height:280px"></div>
+      </div>
+
+      <div class="card">
+        <div class="c-head">
+          <div class="c-title">
+            <svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+            <span>گزارش خطاهای اخیر سیستم</span>
+          </div>
+          <button class="btn sm btn-rose" type="button" onclick="clearAdminErrors()">پاک کردن</button>
+        </div>
+        <div class="list" id="adErrList"></div>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 4: ADMIN TOOLS (DIRECT MSG, BROADCAST, BOT SWAP, FULL BACKUP) -->
+    <div class="ad-pane" id="ad-tools">
+      <div class="card">
+        <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>ارسال پیام مستقیم به کاربر دلخواه</span></div>
+        <input type="text" id="dmUserId" class="mono" placeholder="شناسه عددی کاربر (مثلاً 7184081656)">
+        <textarea id="dmText" rows="2" placeholder="متن پیام مستقیم (پشتیبانی از HTML)..."></textarea>
+        <button class="btn btn-em full" type="button" onclick="sendDirectMsg()">ارسال پیام مستقیم</button>
+      </div>
+
+      <div class="card">
+        <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی به همه کاربران</span></div>
+        <textarea id="bcText" rows="3" placeholder="متن پیام همگانی (پشتیبانی از HTML)..."></textarea>
+        <button class="btn btn-sky full" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
+      </div>
+
+      <div class="card">
+        <div class="c-title"><svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>تعویض ربات (تغییر توکن)</span></div>
+        <input type="text" id="newBotTok" class="mono" placeholder="123456789:AA...">
+        <button class="btn btn-amb full" type="button" onclick="swapBotToken()">تأیید و تعویض ربات فعال</button>
+      </div>
+
+      <div class="card">
+        <div class="c-head">
+          <div class="c-title"><svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/></svg><span>بکاپ و بازیابی کل دیتابیس</span></div>
+          <span class="pill amb">FULL DB</span>
+        </div>
+        <div class="row2">
+          <button class="btn btn-amb" type="button" onclick="downloadAdminBackup()">دانلود بکاپ کل ربات</button>
+          <button class="btn btn-sky" type="button" onclick="document.getElementById('adminBackupFile').click()">انتخاب فایل بکاپ</button>
+        </div>
+        <input type="file" id="adminBackupFile" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this, 'adminRestoreJson', restoreAdminBackup)">
+        <textarea id="adminRestoreJson" class="mono" rows="2" placeholder='{"scope":"admin_full",...}'></textarea>
+        <button class="btn btn-em full" type="button" onclick="restoreAdminBackup()">بازیابی کامل دیتابیس</button>
+      </div>
     </div>
   </section>
 </div>
@@ -460,11 +642,69 @@ input:focus,textarea:focus{border-color:var(--em)}
   </div>
 </nav>
 
+<!-- Admin User Detail Bottom Sheet -->
+<div class="sheet-bg" id="userModal" onclick="if(event.target===this)closeUserModal()">
+  <div class="sheet">
+    <div class="sheet-bar"></div>
+    <div class="c-head">
+      <div>
+        <div style="font-size:15px;font-weight:700" id="umName">کاربر</div>
+        <div class="mono" style="font-size:11px;color:var(--mu)" id="umMeta">--</div>
+      </div>
+      <button type="button" class="btn sm" onclick="closeUserModal()">بستن</button>
+    </div>
+    <div class="h-tiles" id="umStats"></div>
+    <div class="sub-card">
+      <div style="font-size:12px;font-weight:700">ارسال پیام مستقیم به این کاربر</div>
+      <textarea id="umDmText" rows="2" placeholder="پیام دلخواه برای ارسال مستقیم از ربات..."></textarea>
+      <button type="button" class="btn sm btn-sky full" onclick="sendModalDm()">ارسال پیام</button>
+    </div>
+    <div class="sub-card">
+      <div style="font-size:12px;font-weight:700">محدودیت، VIP و مسدودسازی</div>
+      <div class="row2">
+        <div class="field"><label>سقف نصب/روز (0=پیش‌فرض)</label><input type="number" id="umDepLim" class="mono" min="0" max="200"></div>
+        <div class="field"><label>سقف توکن (0=پیش‌فرض)</label><input type="number" id="umTokLim" class="mono" min="0" max="100"></div>
+      </div>
+      <input type="text" id="umBlockReason" placeholder="دلیل مسدودسازی یا یادداشت ادمین...">
+      <div class="row3">
+        <button type="button" class="btn sm btn-em" onclick="saveModalLimits()">ذخیره سقف</button>
+        <button type="button" class="btn sm btn-amb" id="umVipBtn" onclick="toggleModalVip()">VIP</button>
+        <button type="button" class="btn sm btn-rose" id="umBlockBtn" onclick="toggleModalBlock()">مسدود</button>
+      </div>
+      <button type="button" class="btn sm full" onclick="resetModalTokens()">ریست شمارنده توکن‌ها و هشدارهای کاربر</button>
+    </div>
+    <div class="sub-card">
+      <div style="font-size:12px;font-weight:700">پنل‌های ثبت‌شده این کاربر</div>
+      <div class="list" id="umPanels" style="max-height:140px"></div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
+}
+/* Fix Telegram WebView first-tap keyboard focus bug */
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) {
+    document.body.classList.add('kb-open');
+    setTimeout(() => { try { t.scrollIntoView({ behavior:'smooth', block:'center' }); } catch {} }, 220);
+  }
+});
+document.addEventListener('focusout', () => {
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA')) {
+      document.body.classList.remove('kb-open');
+    }
+  }, 120);
+});
 const INIT_DATA = (tg && tg.initData) || '';
 let TARGET = 'worker';
 
@@ -712,6 +952,15 @@ async function checkMembership(showToast){
       grBtn.className = m.groupOk ? 'btn btn-em full' : 'btn btn-vio full';
     }
   }
+  const bGate = document.getElementById('blockGate');
+  if (bGate && r.access && !r.access.allowed && !IS_ADMIN) {
+    document.getElementById('blockTitle').textContent = r.access.maintenance ? 'حالت تعمیرات فعال است' : 'دسترسی حساب شما محدود شده است';
+    document.getElementById('blockReason').textContent = r.access.reason || '';
+    bGate.classList.add('show');
+    return;
+  } else if (bGate) {
+    bGate.classList.remove('show');
+  }
   if (r.verified && !IS_ADMIN && r.membership && !r.membership.ok) {
     gate.classList.add('show');
     if (showToast) {
@@ -866,62 +1115,66 @@ async function deleteProj(target, name){
 
 /* Animated Live Ping Test & Backup */
 async function runAnimatedPing(){
-  const url = document.getElementById('testUrl').value.trim();
-  if (!url) return toast('آدرس پنل را وارد کنید');
+  const url = (document.getElementById('testUrl').value || '').trim();
+  if (!url) return toast('آدرس پنل را وارد کنید یا از لیست بالا انتخاب نمایید');
   haptic('medium');
-  const radar = document.getElementById('pingRadar');
   const badge = document.getElementById('pingBadge');
-  radar.classList.add('active');
-  badge.textContent = 'TESTING'; badge.className = 'pill sky';
+  const ring = document.getElementById('healthRingFg');
+  const btn = document.getElementById('pingBtn');
+  badge.textContent = 'SCANNING...'; badge.className = 'pill sky';
   document.getElementById('radarMs').textContent = '...';
-  document.getElementById('pingReport').textContent = 'در حال ارسال پکت تست سلامت...';
+  document.getElementById('radarSub').textContent = '3 PROBES';
+  document.getElementById('pingReport').textContent = 'در حال تست ۳ مرحله‌ای سرعت، D1، خطای ۱۱۰۱ و نسخه...';
+  if (ring) { ring.style.strokeDashoffset = '220'; ring.style.stroke = 'var(--sky)'; }
+  if (btn) btn.disabled = true;
 
-  const cleanBase = url.replace(/\\/+$/, '').replace(/\\/(api\\/health|mili|p-[a-f0-9]+|m-[a-f0-9]+)$/i, '');
-  let r = null;
-  // 1. Direct browser-to-panel probe (measures REAL device ping & bypasses Cloudflare same-account workers.dev 404 block!)
-  try {
-    const t0 = performance.now();
-    const dr = await fetch(cleanBase + '/api/health', { cache: 'no-store' });
-    const ms = Math.max(1, Math.round(performance.now() - t0));
-    if (dr.ok) {
-      const dj = await dr.json().catch(() => ({}));
-      r = {
-        ok: true,
-        avgLatencyMs: ms,
-        colo: dj.colo || 'EDGE',
-        diagnosis: 'سالم | ' + (dj.storage || 'd1') + ' | ' + (dj.colo || 'EDGE') + ' | ' + ms + 'ms'
-      };
-    }
-  } catch {}
+  const r = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
+  if (btn) btn.disabled = false;
 
-  // 2. Fallback: server-side probe + browser no-cors reachability probe (for older panels without CORS header)
-  if (!r) {
-    const srv = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
-    if (srv && srv.ok) {
-      r = srv;
-    } else {
-      try {
-        const t1 = performance.now();
-        await fetch(cleanBase + '/api/health', { mode: 'no-cors', cache: 'no-store' });
-        const ms2 = Math.max(1, Math.round(performance.now() - t1));
-        r = { ok: true, avgLatencyMs: ms2, colo: 'DIRECT', diagnosis: 'آنلاین | تست مستقیم مرورگر | ' + ms2 + 'ms' };
-      } catch {
-        r = srv || { ok: false, httpStatus: 0, diagnosis: 'خطا در اتصال به پنل' };
-      }
-    }
+  const score = typeof r.score === 'number' ? r.score : (r.ok ? 85 : 0);
+  const grade = r.grade || (r.ok ? 'A' : 'F');
+  const offset = Math.round(314 - (314 * score) / 100);
+  if (ring) {
+    ring.style.strokeDashoffset = String(offset);
+    ring.style.stroke = score >= 75 ? 'var(--em)' : score >= 45 ? 'var(--amb)' : 'var(--rose)';
   }
 
-  radar.classList.remove('active');
+  const tiles = document.getElementById('healthTiles');
+  const checks = document.getElementById('healthChecks');
+  const repBtn = document.getElementById('healthRepairBtn');
+  if (tiles) tiles.style.display = 'grid';
+  if (checks) {
+    checks.style.display = 'flex';
+    checks.innerHTML = [
+      '<span class="chip ' + (r.httpsOk ? 'on' : 'rose') + '">' + (r.httpsOk ? '✓ HTTPS/TLS' : '✗ HTTP') + '</span>',
+      '<span class="chip ' + (!r.has1101 && r.ok ? 'on' : 'rose') + '">' + (r.has1101 ? '✗ خطای 1101' : (r.ok ? '✓ ضد ۱۱۰۱' : '✗ آفلاین')) + '</span>',
+      '<span class="chip ' + (r.dbOk ? 'on' : 'rose') + '">' + (r.dbOk ? '✓ دیتابیس D1' : '✗ خطای D1') + '</span>'
+    ].join('');
+  }
+
+  document.getElementById('htPing').textContent = (r.avgLatencyMs || r.latencyMs || 0) + ' ms (±' + (r.jitterMs || 0) + ')';
+  document.getElementById('htDb').textContent = (r.storage || '-').toUpperCase() + (r.dbLatencyMs != null ? ' · ' + r.dbLatencyMs + 'ms' : '');
+  document.getElementById('htColo').textContent = r.colo || 'EDGE';
+  document.getElementById('htVer').textContent = r.panelVersion && r.panelVersion !== 'unknown'
+    ? ('v' + r.panelVersion + (r.needsUpdate ? ' ⚠' : ' ✓'))
+    : '---';
+
   if (r.ok) {
-    badge.textContent = 'HEALTHY'; badge.className = 'pill';
-    document.getElementById('radarMs').textContent = String(r.avgLatencyMs || r.latencyMs || 0);
-    document.getElementById('radarSub').textContent = 'MS · ' + (r.colo || 'EDGE');
-    document.getElementById('pingReport').textContent = r.diagnosis || 'HTTP 200 OK';
+    badge.textContent = 'GRADE ' + grade + ' · ' + score;
+    badge.className = score >= 75 ? 'pill' : 'pill amb';
+    document.getElementById('radarMs').textContent = String(score);
+    document.getElementById('radarSub').textContent = 'GRADE ' + grade + ' · ' + (r.colo || 'EDGE');
+    document.getElementById('pingReport').textContent = r.needsUpdate
+      ? ('پنل سالم است اما نسخه جدیدتر v' + r.latestPanelVersion + ' منتشر شده است.')
+      : (r.diagnosis || 'پنل کاملاً سالم، سریع و بدون خطای ۱۱۰۱ است.');
+    if (repBtn) repBtn.style.display = r.needsUpdate ? 'inline-flex' : 'none';
   } else {
-    badge.textContent = r.has1101 ? 'ERR 1101' : 'OFFLINE'; badge.className = 'pill rose';
+    badge.textContent = r.has1101 ? 'ERR 1101' : 'OFFLINE';
+    badge.className = 'pill rose';
     document.getElementById('radarMs').textContent = 'ERR';
     document.getElementById('radarSub').textContent = 'HTTP ' + (r.httpStatus || 0);
-    document.getElementById('pingReport').textContent = r.diagnosis || r.error || 'خطا در اتصال';
+    document.getElementById('pingReport').textContent = r.diagnosis || r.error || 'خطا در اتصال به پنل';
+    if (repBtn) repBtn.style.display = 'inline-flex';
   }
 }
 
@@ -1029,6 +1282,13 @@ async function loadSavedPanels(){
   }).join('');
   if (mainBox) mainBox.innerHTML = richHtml;
   if (toolBox) toolBox.innerHTML = richHtml;
+  const qp = document.getElementById('healthQuickPick');
+  if (qp) {
+    qp.style.display = list.length ? 'flex' : 'none';
+    qp.innerHTML = list.slice(0, 6).map(p =>
+      '<button type="button" class="chip" onclick="document.getElementById(\'testUrl\').value=\'' + esc(p.url) + '\';runAnimatedPing()">⚡ ' + esc(p.project_name) + '</button>'
+    ).join('');
+  }
 }
 
 /* Custom In-UI Proxy Country Dropdown */
@@ -1060,37 +1320,247 @@ async function pickProxyCc(cc){
 }
 document.addEventListener('click', () => document.querySelectorAll('.m3-dd.open').forEach(d => d.classList.remove('open')));
 
-/* Admin Panel Functions (Locked Server-Side to 367885817) */
+/* Pro Admin Center Functions (Locked Server-Side to Admin) */
+let AD_USER_FILTER = 'all';
+let AD_CUR_USER = null;
+let AD_SEARCH_TIMER = null;
+
+function goAdminSub(sub){
+  haptic('light');
+  document.querySelectorAll('.ad-tab').forEach(b => b.classList.toggle('on', b.dataset.ad === sub));
+  document.querySelectorAll('.ad-pane').forEach(p => p.classList.toggle('on', p.id === 'ad-' + sub));
+  if (sub === 'users') loadAdminUsers();
+  if (sub === 'alerts') loadAdminStats();
+}
+
 async function loadAdminStats(){
   const r = await api('/api/admin/stats');
   if (!r.ok) return toast(r.error || 'خطای دسترسی ادمین');
   document.getElementById('adUsers').textContent = String(r.total_users || 0);
-  document.getElementById('adUsersSub').textContent = 'فعال امروز: ' + (r.active_today || 0) + ' | جدید: ' + (r.new_today || 0);
+  document.getElementById('adUsersSub').textContent = 'فعال: ' + (r.active_today || 0) + ' | VIP: ' + (r.vip_users_count || 0);
   document.getElementById('adInst').textContent = String(r.total_installs || 0);
-  document.getElementById('adInstSub').textContent = 'نصب امروز: ' + (r.installs_today || 0);
-  document.getElementById('adWP').textContent = (r.workers_count || 0) + ' / ' + (r.pages_count || 0);
-  document.getElementById('adFail').textContent = 'ناموفق: ' + (r.failed_installs || 0);
-  document.getElementById('adErr').textContent = String(r.errors_today || 0);
-  document.getElementById('adErrTot').textContent = 'کل خطاها: ' + (r.total_errors || 0);
+  document.getElementById('adInstSub').textContent = 'امروز: ' + (r.installs_today || 0) + ' | ناموفق: ' + (r.failed_installs || 0);
+  const m = r.metrics || {};
+  document.getElementById('adReqs').textContent = String(m.today_total || 0);
+  document.getElementById('adReqsSub').textContent = 'CF API: ' + (m.today_cf_api || 0) + ' | وب‌هوک: ' + (m.today_webhook || 0);
+  document.getElementById('adSecStat').textContent = (r.blocked_users_count || 0) + ' / ' + (r.unread_alerts_count || 0);
+  document.getElementById('adErrSub').textContent = 'خطای امروز: ' + (r.errors_today || 0);
+  document.getElementById('adReqLegend').textContent = 'Workers: ' + (r.workers_count || 0) + ' · Pages: ' + (r.pages_count || 0);
   document.getElementById('grpChatId').value = r.force_group_chat_id || '';
 
+  const badge = document.getElementById('adAlertBadge');
+  if (badge) {
+    const cnt = r.unread_alerts_count || 0;
+    badge.textContent = String(cnt);
+    badge.classList.toggle('show', cnt > 0);
+  }
+
+  // 24h bar chart
+  const barsEl = document.getElementById('adReqBars');
+  const h24 = m.last_24h || [];
+  if (barsEl && h24.length) {
+    const maxV = Math.max(1, ...h24.map(x => x.total || 0));
+    barsEl.innerHTML = h24.map(x => {
+      const pct = Math.max(5, Math.round(((x.total || 0) / maxV) * 100));
+      const isErr = (x.errors || 0) > 0 && (x.errors || 0) >= (x.total || 1) / 2;
+      return '<div class="bar-col" title="' + x.hour + ': ' + (x.total || 0) + ' req"><div class="bar-fill ' + (isErr ? 'err' : '') + '" style="height:' + pct + '%"></div></div>';
+    }).join('');
+  }
+
+  // Security settings
+  const sec = r.security || {};
+  document.getElementById('secMaxTok').value = String(sec.max_tokens_alert || 10);
+  document.getElementById('secMaxDep').value = String(sec.max_deploys_per_day || 10);
+  document.getElementById('swAutoBlk').classList.toggle('on', Boolean(sec.auto_block_on_token_abuse));
+  document.getElementById('swMaint').classList.toggle('on', Boolean(sec.maintenance_mode));
+
+  // Alerts list
+  const alerts = r.alerts || [];
+  document.getElementById('adAlertsList').innerHTML = alerts.length ? alerts.map(a => \`
+    <div class="sub-card" style="padding:9px 10px;\${a.resolved ? 'opacity:.55' : 'border-color:rgba(251,113,133,.45)'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <span class="pill \${a.severity === 'critical' ? 'rose' : 'amb'}">\${esc(a.alert_type)}</span>
+        <span style="font-size:10px;color:var(--mu)">\${new Date(a.created_at).toLocaleString('fa-IR')}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--tx2);line-height:1.5">\${esc(a.message)}</div>
+      <div class="row3">
+        \${a.tg_user_id ? \`<button type="button" class="btn sm btn-sky" onclick="openUserModal('\${esc(a.tg_user_id)}')">پروفایل</button>\` : ''}
+        \${a.tg_user_id ? \`<button type="button" class="btn sm btn-rose" onclick="quickBlockUser('\${esc(a.tg_user_id)}')">مسدود</button>\` : ''}
+        \${!a.resolved ? \`<button type="button" class="btn sm btn-tonal" onclick="resolveAlert('\${esc(a.id)}')">حل شد</button>\` : '<span class="pill" style="justify-content:center">بررسی شد</span>'}
+      </div>
+    </div>
+  \`).join('') : '<div style="text-align:center;color:var(--mu);padding:12px;font-size:12px">هیچ هشدار تخلفی ثبت نشده است ✓</div>';
+
+  // Error logs
   const errs = r.recent_errors || [];
   document.getElementById('adErrList').innerHTML = errs.length ? errs.map(e => \`
     <div class="item" style="flex-direction:column;align-items:stretch;gap:3px">
       <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--rose)">
-        <span class="mono">\${e.scope}</span><span>\${new Date(e.created_at).toLocaleString('fa-IR')}</span>
+        <span class="mono">\${esc(e.scope)}</span><span>\${new Date(e.created_at).toLocaleString('fa-IR')}</span>
       </div>
-      <div style="font-size:11.5px;color:var(--tx2);word-break:break-word">\${e.message}</div>
+      <div style="font-size:11.5px;color:var(--tx2);word-break:break-word">\${esc(e.message)}</div>
     </div>
   \`).join('') : '<div style="text-align:center;color:var(--mu);padding:10px">هیچ خطایی ثبت نشده است</div>';
+}
 
-  const us = r.recent_users || [];
-  document.getElementById('adUserList').innerHTML = us.length ? us.map(u => \`
-    <div class="item">
-      <div><b>\${u.first_name || 'User'}</b> <span class="mono" style="font-size:10.5px;color:var(--mu)">\${u.username ? '@'+u.username : u.tg_user_id}</span></div>
-      <span class="pill sky">\${u.tg_user_id}</span>
-    </div>
-  \`).join('') : '<div style="text-align:center;color:var(--mu);padding:10px">کاربری ثبت نشده است</div>';
+async function loadCfLiveUsage(){
+  const btn = document.getElementById('cfUsageBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  const r = await api('/api/admin/cf-usage', { method:'POST', body:JSON.stringify({ cfAccountRecordId: ACTIVE_ACC_ID }) });
+  if (btn) { btn.disabled = false; btn.textContent = 'آمار زنده CF'; }
+  if (!r.ok) return toast(r.error || 'خطا در خواندن آمار کلودفلر');
+  document.getElementById('cfUsageBox').style.display = 'grid';
+  document.getElementById('cfReq24').textContent = (r.requests24h || 0).toLocaleString('en-US') + ' / 100k';
+  document.getElementById('cfErr24').textContent = String(r.errors24h || 0);
+  document.getElementById('cfWPCount').textContent = (r.workersCount || 0) + ' / ' + (r.pagesCount || 0);
+  document.getElementById('cfD1Count').textContent = String(r.d1Count || 0);
+  toast('آمار زنده کلودفلر بروزرسانی شد');
+}
+
+async function saveSecurityRules(){
+  const max_tokens_alert = Number(document.getElementById('secMaxTok').value) || 10;
+  const max_deploys_per_day = Number(document.getElementById('secMaxDep').value) || 10;
+  const auto_block_on_token_abuse = document.getElementById('swAutoBlk').classList.contains('on');
+  const maintenance_mode = document.getElementById('swMaint').classList.contains('on');
+  const r = await api('/api/admin/settings', {
+    method:'POST',
+    body:JSON.stringify({ max_tokens_alert, max_deploys_per_day, auto_block_on_token_abuse, maintenance_mode })
+  });
+  toast(r.ok ? 'قوانین امنیتی و محدودیت‌ها ذخیره شد' : (r.error || 'خطا'));
+}
+
+function setUserFilter(f){
+  AD_USER_FILTER = f;
+  document.querySelectorAll('#adUserFilters .chip').forEach(c => c.classList.toggle('on', c.dataset.f === f));
+  loadAdminUsers();
+}
+function debouncedLoadUsers(){
+  clearTimeout(AD_SEARCH_TIMER);
+  AD_SEARCH_TIMER = setTimeout(loadAdminUsers, 260);
+}
+
+async function loadAdminUsers(){
+  const q = (document.getElementById('adUserSearch')?.value || '').trim();
+  const r = await api('/api/admin/users?filter=' + encodeURIComponent(AD_USER_FILTER) + '&q=' + encodeURIComponent(q));
+  if (!r.ok) return;
+  const list = r.users || [];
+  const cntEl = document.getElementById('adUserCountPill');
+  if (cntEl) cntEl.textContent = list.length + ' کاربر';
+  const box = document.getElementById('adUserList');
+  box.innerHTML = list.length ? list.map(u => {
+    const statusPill = u.is_blocked ? '<span class="pill rose">مسدود</span>' : (u.is_vip ? '<span class="pill amb">VIP</span>' : '<span class="pill">فعال</span>');
+    const tokStyle = u.distinct_tokens >= 8 ? 'color:var(--rose);font-weight:700' : 'color:var(--mu)';
+    return \`
+      <div class="item" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:6px" onclick="openUserModal('\${esc(u.tg_user_id)}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis">
+            <b>\${esc(u.first_name || 'User')}</b>
+            <span class="mono" style="font-size:10.5px;color:var(--mu)"> \${u.username ? '@'+esc(u.username) : esc(u.tg_user_id)}</span>
+          </div>
+          \${statusPill}
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu)">
+          <span>نصب: <b style="color:var(--tx)">\${u.deploy_count || 0}</b> · پنل: <b style="color:var(--tx)">\${u.panels_count || 0}</b></span>
+          <span style="\${tokStyle}">توکن‌ها: \${u.distinct_tokens || 0}\${u.warnings_count ? ' · ⚠ ' + u.warnings_count : ''}</span>
+        </div>
+      </div>
+    \`;
+  }).join('') : '<div style="text-align:center;color:var(--mu);padding:14px">کاربری با این فیلتر پیدا نشد</div>';
+}
+
+async function openUserModal(uid){
+  haptic('light');
+  const r = await api('/api/admin/user?id=' + encodeURIComponent(uid));
+  if (!r.ok || !r.user) return toast('اطلاعات کاربر یافت نشد');
+  AD_CUR_USER = r.user;
+  const u = r.user;
+  document.getElementById('umName').textContent = (u.first_name || 'کاربر') + (u.is_blocked ? ' (مسدود)' : u.is_vip ? ' ★ VIP' : '');
+  document.getElementById('umMeta').textContent = (u.username ? '@' + u.username + ' · ' : '') + 'ID: ' + u.tg_user_id;
+  document.getElementById('umStats').innerHTML = [
+    '<div class="h-tile"><span class="h-tile-k">کل نصب / امروز</span><span class="h-tile-v">' + (u.deploy_count||0) + ' / ' + (u.deploys_today||0) + '</span></div>',
+    '<div class="h-tile"><span class="h-tile-k">توکن‌های مختلف CF</span><span class="h-tile-v" style="color:' + ((u.distinct_tokens||0)>=8?'var(--rose)':'var(--sky)') + '">' + (u.distinct_tokens||0) + '</span></div>',
+    '<div class="h-tile"><span class="h-tile-k">پنل‌های ثبت‌شده</span><span class="h-tile-v">' + (u.panels_count||0) + '</span></div>',
+    '<div class="h-tile"><span class="h-tile-k">هشدارها</span><span class="h-tile-v" style="color:var(--amb)">' + (u.warnings_count||0) + '</span></div>'
+  ].join('');
+  document.getElementById('umDepLim').value = String(u.custom_deploy_limit || 0);
+  document.getElementById('umTokLim').value = String(u.custom_token_limit || 0);
+  document.getElementById('umBlockReason').value = u.block_reason || u.notes || '';
+  document.getElementById('umVipBtn').textContent = u.is_vip ? 'حذف VIP' : 'تبدیل به VIP';
+  document.getElementById('umBlockBtn').textContent = u.is_blocked ? 'رفع مسدودیت' : 'مسدود کردن';
+  document.getElementById('umDmText').value = '';
+  const ps = r.panels || [];
+  document.getElementById('umPanels').innerHTML = ps.length ? ps.map(p =>
+    '<div class="item"><span class="mono" style="font-size:11px">' + esc(p.project_name) + '</span><span class="pill sky">' + esc((p.target||'worker').toUpperCase()) + '</span></div>'
+  ).join('') : '<div style="font-size:11px;color:var(--mu);text-align:center;padding:6px">پنلی ثبت نشده است</div>';
+  document.getElementById('userModal').classList.add('show');
+}
+function closeUserModal(){ document.getElementById('userModal').classList.remove('show'); }
+
+async function sendModalDm(){
+  if (!AD_CUR_USER) return;
+  const text = (document.getElementById('umDmText').value || '').trim();
+  if (!text) return toast('متن پیام را وارد کنید');
+  const r = await api('/api/admin/user/message', { method:'POST', body:JSON.stringify({ tg_user_id: AD_CUR_USER.tg_user_id, text }) });
+  if (r.ok) { document.getElementById('umDmText').value = ''; toast('پیام مستقیم به کاربر ارسال شد'); }
+  else toast(r.error || 'خطا در ارسال پیام');
+}
+async function saveModalLimits(){
+  if (!AD_CUR_USER) return;
+  const r = await api('/api/admin/user/update', {
+    method:'POST',
+    body:JSON.stringify({
+      tg_user_id: AD_CUR_USER.tg_user_id,
+      custom_deploy_limit: Number(document.getElementById('umDepLim').value) || 0,
+      custom_token_limit: Number(document.getElementById('umTokLim').value) || 0,
+      notes: (document.getElementById('umBlockReason').value || '').trim()
+    })
+  });
+  if (r.ok) { toast('تنظیمات کاربر ذخیره شد'); openUserModal(AD_CUR_USER.tg_user_id); loadAdminUsers(); }
+}
+async function toggleModalVip(){
+  if (!AD_CUR_USER) return;
+  const r = await api('/api/admin/user/update', {
+    method:'POST',
+    body:JSON.stringify({ tg_user_id: AD_CUR_USER.tg_user_id, is_vip: !AD_CUR_USER.is_vip })
+  });
+  if (r.ok) { toast(AD_CUR_USER.is_vip ? 'وضعیت VIP حذف شد' : 'کاربر VIP شد'); openUserModal(AD_CUR_USER.tg_user_id); loadAdminUsers(); }
+}
+async function toggleModalBlock(){
+  if (!AD_CUR_USER) return;
+  const nextBlk = !AD_CUR_USER.is_blocked;
+  const reason = (document.getElementById('umBlockReason').value || '').trim() || 'نقض قوانین استفاده از ربات';
+  const r = await api('/api/admin/user/update', {
+    method:'POST',
+    body:JSON.stringify({ tg_user_id: AD_CUR_USER.tg_user_id, is_blocked: nextBlk, block_reason: nextBlk ? reason : '' })
+  });
+  if (r.ok) { toast(nextBlk ? 'کاربر مسدود شد' : 'مسدودیت کاربر برداشته شد'); openUserModal(AD_CUR_USER.tg_user_id); loadAdminUsers(); loadAdminStats(); }
+}
+async function resetModalTokens(){
+  if (!AD_CUR_USER) return;
+  const r = await api('/api/admin/user/update', { method:'POST', body:JSON.stringify({ tg_user_id: AD_CUR_USER.tg_user_id, reset_tokens: true }) });
+  if (r.ok) { toast('شمارنده توکن‌ها و هشدارها صفر شد'); openUserModal(AD_CUR_USER.tg_user_id); loadAdminUsers(); }
+}
+async function quickBlockUser(uid){
+  const r = await api('/api/admin/user/update', { method:'POST', body:JSON.stringify({ tg_user_id: uid, is_blocked: true, block_reason: 'استفاده بیش از حد از منابع ربات' }) });
+  if (r.ok) { toast('کاربر ' + uid + ' مسدود شد'); loadAdminStats(); }
+}
+async function resolveAlert(id){
+  await api('/api/admin/alerts/resolve', { method:'POST', body:JSON.stringify({ id }) });
+  toast('هشدار بررسی شد');
+  loadAdminStats();
+}
+async function clearAdminErrors(){
+  await api('/api/admin/errors/clear', { method:'POST' });
+  toast('گزارش خطاها پاک شد');
+  loadAdminStats();
+}
+async function sendDirectMsg(){
+  const uid = (document.getElementById('dmUserId').value || '').trim();
+  const text = (document.getElementById('dmText').value || '').trim();
+  if (!uid || !text) return toast('شناسه کاربر و متن پیام را وارد کنید');
+  const r = await api('/api/admin/user/message', { method:'POST', body:JSON.stringify({ tg_user_id: uid, text }) });
+  if (r.ok) { document.getElementById('dmText').value = ''; toast('پیام با موفقیت ارسال شد'); }
+  else toast(r.error || 'خطا در ارسال پیام');
 }
 
 async function sendBroadcast(){

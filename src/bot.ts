@@ -34,6 +34,14 @@ import {
   trackBotUser
 } from './storage';
 import type { Env, SavedPanel, TgCallbackQuery, TgMessage, TgUpdate } from './types';
+import {
+  checkUserAccess,
+  createAdminAlert,
+  ensureAdminSchema,
+  getAdminSecuritySettings,
+  recordUserTokenUsage,
+  updateAdminUser
+} from './admin-engine';
 
 export const FORCE_CHANNEL = '@miliconfig';
 export const FORCE_CHANNEL_URL = 'https://t.me/miliconfig';
@@ -374,6 +382,88 @@ function forceJoinKeyboard(mem?: MembershipStatus) {
   return { inline_keyboard: rows };
 }
 
+export async function notifyAdminAlert(
+  env: Env,
+  token: string,
+  title: string,
+  details: string
+): Promise<void> {
+  if (!token) return;
+  const targets = new Set<string>([ADMIN_NUMERIC_ID]);
+  if (env.ADMIN_ID && /^\d+$/.test(String(env.ADMIN_ID).trim())) {
+    targets.add(String(env.ADMIN_ID).trim());
+  }
+  const text = `<b>⚠️ ${escapeHtml(title)}</b>\n\n${details}`;
+  for (const adminId of targets) {
+    await tgCall(token, 'sendMessage', {
+      chat_id: Number(adminId),
+      parse_mode: 'HTML',
+      text
+    }).catch(() => {});
+  }
+}
+
+export async function sendDirectMessageToUser(
+  token: string,
+  targetUserId: string,
+  text: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!token) return { ok: false, error: 'توکن ربات فعال نیست.' };
+  const uid = String(targetUserId || '').trim();
+  if (!/^\d+$/.test(uid)) return { ok: false, error: 'شناسه عددی کاربر معتبر نیست.' };
+  const res = await tgCall(token, 'sendMessage', {
+    chat_id: Number(uid),
+    parse_mode: 'HTML',
+    text: text.trim()
+  });
+  return res.ok ? { ok: true } : { ok: false, error: res.description || 'ارسال پیام ناموفق بود.' };
+}
+
+export async function handleTokenAbuseCheck(
+  env: Env,
+  token: string,
+  user: { id: string; username?: string; firstName?: string; isAdmin?: boolean },
+  rawCfToken: string,
+  cfAccountId = ''
+): Promise<{ blockedNow: boolean; distinctTokens: number; limit: number }> {
+  if (user.isAdmin || !user.id || user.id === 'web-guest') {
+    return { blockedNow: false, distinctTokens: 0, limit: 10 };
+  }
+  const usage = await recordUserTokenUsage(env, user.id, rawCfToken, cfAccountId);
+  if (!usage.exceeded || !usage.newlyAdded) {
+    return { blockedNow: false, distinctTokens: usage.distinctTokens, limit: usage.limit };
+  }
+  const sec = await getAdminSecuritySettings(env);
+  const label = `${user.firstName || 'کاربر'} (${user.username ? '@' + user.username : user.id})`;
+  const msg = `کاربر ${label} تاکنون ${usage.distinctTokens} توکن کلودفلر مختلف ثبت کرده است (آستانه مجاز: ${usage.limit}).`;
+  await createAdminAlert(env, {
+    tgUserId: user.id,
+    alertType: 'token_abuse',
+    severity: 'critical',
+    message: msg
+  });
+  let blockedNow = false;
+  if (sec.auto_block_on_token_abuse) {
+    await updateAdminUser(env, user.id, {
+      is_blocked: true,
+      block_reason: `مسدودسازی خودکار: استفاده بیش از حد (${usage.distinctTokens} توکن مختلف کلودفلر)`
+    });
+    blockedNow = true;
+  }
+  await notifyAdminAlert(
+    env,
+    token,
+    'هشدار استفاده بیش از حد از توکن کلودفلر',
+    [
+      `👤 کاربر: <b>${escapeHtml(user.firstName || 'User')}</b> ${user.username ? `(@${escapeHtml(user.username)})` : ''}`,
+      `🆔 آیدی: <code>${escapeHtml(user.id)}</code>`,
+      `🔑 تعداد توکن‌های مختلف: <b>${usage.distinctTokens}</b> (سقف هشدار: ${usage.limit})`,
+      blockedNow ? '🚫 <b>مسدودسازی خودکار اعمال شد.</b>' : 'ℹ️ برای مدیریت یا مسدودسازی، تب «مدیریت → هشدارها» در مینی‌اپ را باز کنید.'
+    ].join('\n')
+  );
+  return { blockedNow, distinctTokens: usage.distinctTokens, limit: usage.limit };
+}
+
 export async function broadcastToAllUsers(
   env: Env,
   token: string,
@@ -550,7 +640,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
     ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v4.6.3</b>',
+    '<b>MiLiOS Cloud Deployer v5.0.0</b>',
     '',
     statusLine,
     'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
@@ -631,9 +721,21 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
   const text = (msg.text || '').trim();
   const admin = isAdminUser(env, userId);
 
+  await ensureAdminSchema(env);
   await trackBotUser(env, userId, msg.from?.username || '', msg.from?.first_name || '');
 
   if (!admin) {
+    const access = await checkUserAccess(env, userId, false);
+    if (!access.allowed) {
+      await tgCall(token, 'sendMessage', {
+        chat_id: chatId,
+        parse_mode: 'HTML',
+        text: access.maintenance
+          ? `<b>🔧 حالت تعمیرات فعال است</b>\n\n${escapeHtml(access.reason)}`
+          : `<b>🚫 دسترسی شما محدود شده است</b>\n\nدلیل: ${escapeHtml(access.reason)}`
+      });
+      return;
+    }
     const mem = await checkUserMembership(env, token, userId);
     if (!mem.ok) {
       await renderView(
@@ -895,6 +997,18 @@ async function handleCallback(
   const userId = String(cb.from.id);
   const data = cb.data || '';
   const admin = isAdminUser(env, userId);
+  await ensureAdminSchema(env);
+  if (!admin) {
+    const access = await checkUserAccess(env, userId, false);
+    if (!access.allowed) {
+      await tgCall(token, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: access.reason.slice(0, 180),
+        show_alert: true
+      });
+      return;
+    }
+  }
 
   if (msgId) {
     await setBotSetting(env, `ui_msg:${userId}`, String(msgId));
@@ -1689,7 +1803,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت MiLi-Bot v4.6.3</b>',
+      '<b>داشبورد مدیریت MiLi-Bot v5.0.0</b>',
       '',
       `کل کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | جدید امروز: ${st.new_today})`,
       `کل نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today})`,

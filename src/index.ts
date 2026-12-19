@@ -8,8 +8,28 @@ import {
   handleTelegramUpdate,
   isAdminUser,
   normalizeForceChatId,
+  handleTokenAbuseCheck,
+  notifyAdminAlert,
+  sendDirectMessageToUser,
   setupTelegramBot
 } from './bot';
+import {
+  checkDailyDeployQuota,
+  checkUserAccess,
+  clearAdminErrorLogs,
+  createAdminAlert,
+  ensureAdminSchema,
+  fetchCloudflareAccountUsage,
+  getAdminSecuritySettings,
+  getAdminUserDetail,
+  getRequestMetrics,
+  incrementMetric,
+  listAdminAlerts,
+  listAdminUsersDetailed,
+  resolveAdminAlert,
+  saveAdminSecuritySettings,
+  updateAdminUser
+} from './admin-engine';
 import {
   buildAutoTokenUrl,
   deleteCloudflareDeployment,
@@ -89,6 +109,9 @@ export default {
       const url = new URL(request.url);
       const path = url.pathname;
       const origin = url.origin;
+      if (path !== '/health' && path !== '/api/health') {
+        ctx.waitUntil(incrementMetric(env, 'total'));
+      }
 
       // 1. Health endpoint
       if (path === '/health' || path === '/api/health') {
@@ -97,7 +120,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '4.6.3',
+          version: '5.0.0',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -131,6 +154,7 @@ export default {
           return json({ ok: false, error: 'Forbidden' }, 403);
         }
 
+        ctx.waitUntil(incrementMetric(env, 'webhook'));
         const update = (await request.json()) as TgUpdate;
         ctx.waitUntil(
           handleTelegramUpdate(env, update, origin).catch(async (err) => {
@@ -157,16 +181,105 @@ export default {
       // 6. Strictly Admin-Only Endpoints (Telegram Numeric ID 367885817 ONLY)
       if (path.startsWith('/api/admin/')) {
         await ensureBotSchema(env);
+        await ensureAdminSchema(env);
         const tgUser = await resolveMiniAppUser(request, env);
         if (!tgUser.verified || !tgUser.isAdmin) {
           return json({ ok: false, error: 'Forbidden: Admin access only' }, 403);
         }
 
         if (path === '/api/admin/stats' && request.method === 'GET') {
-          const stats = await getAdminAnalytics(env);
-          const groupChatId = await getEffectiveForceGroupId(env);
+          const [stats, groupChatId, metrics, security, alerts, allUsers] = await Promise.all([
+            getAdminAnalytics(env),
+            getEffectiveForceGroupId(env),
+            getRequestMetrics(env),
+            getAdminSecuritySettings(env),
+            listAdminAlerts(env, 40),
+            listAdminUsersDetailed(env, { limit: 200 })
+          ]);
           const hasCustomToken = Boolean((await getBotSetting(env, 'active_bot_token')).trim());
-          return json({ ok: true, ...stats, force_group_chat_id: groupChatId, has_custom_token: hasCustomToken });
+          const unread_alerts_count = alerts.filter((a) => !a.resolved).length;
+          const blocked_users_count = allUsers.filter((u) => u.is_blocked === 1).length;
+          const vip_users_count = allUsers.filter((u) => u.is_vip === 1).length;
+          return json({
+            ok: true,
+            ...stats,
+            force_group_chat_id: groupChatId,
+            has_custom_token: hasCustomToken,
+            metrics,
+            security,
+            alerts,
+            unread_alerts_count,
+            blocked_users_count,
+            vip_users_count
+          });
+        }
+
+        if (path === '/api/admin/users' && request.method === 'GET') {
+          const q = url.searchParams.get('q') || '';
+          const filter = url.searchParams.get('filter') || 'all';
+          const users = await listAdminUsersDetailed(env, { q, filter, limit: 120 });
+          return json({ ok: true, users });
+        }
+
+        if (path === '/api/admin/user' && request.method === 'GET') {
+          const uid = (url.searchParams.get('id') || '').trim();
+          if (!uid) return json({ ok: false, error: 'شناسه کاربر ارسال نشده است.' }, 400);
+          const detail = await getAdminUserDetail(env, uid);
+          return json({ ok: true, ...detail });
+        }
+
+        if (path === '/api/admin/user/update' && request.method === 'POST') {
+          const body = (await request.json()) as {
+            tg_user_id?: string;
+            is_blocked?: boolean;
+            block_reason?: string;
+            is_vip?: boolean;
+            custom_deploy_limit?: number;
+            custom_token_limit?: number;
+            notes?: string;
+            reset_tokens?: boolean;
+          };
+          const uid = String(body.tg_user_id || '').trim();
+          if (!uid) return json({ ok: false, error: 'شناسه کاربر ارسال نشده است.' }, 400);
+          const ok = await updateAdminUser(env, uid, body);
+          const detail = await getAdminUserDetail(env, uid);
+          return json({ ok, ...detail });
+        }
+
+        if (path === '/api/admin/user/message' && request.method === 'POST') {
+          const body = (await request.json()) as { tg_user_id?: string; text?: string };
+          const uid = String(body.tg_user_id || '').trim();
+          const msgText = (body.text || '').trim();
+          if (!uid || !msgText) return json({ ok: false, error: 'شناسه کاربر و متن پیام الزامی است.' }, 400);
+          const tok = await getActiveBotToken(env);
+          const res = await sendDirectMessageToUser(tok, uid, msgText);
+          return json(res, res.ok ? 200 : 400);
+        }
+
+        if (path === '/api/admin/alerts' && request.method === 'GET') {
+          const alerts = await listAdminAlerts(env, 50);
+          return json({ ok: true, alerts });
+        }
+
+        if (path === '/api/admin/alerts/resolve' && request.method === 'POST') {
+          const body = (await request.json().catch(() => ({}))) as { id?: string };
+          await resolveAdminAlert(env, body.id || 'ALL');
+          return json({ ok: true });
+        }
+
+        if (path === '/api/admin/errors/clear' && request.method === 'POST') {
+          await clearAdminErrorLogs(env);
+          return json({ ok: true });
+        }
+
+        if (path === '/api/admin/cf-usage' && request.method === 'POST') {
+          const body = (await request.json().catch(() => ({}))) as { cfAccountRecordId?: string };
+          const saved = await getActiveCfAccount(env, tgUser.id, body.cfAccountRecordId);
+          if (!saved?.api_token) {
+            return json({ ok: false, error: 'ابتدا یک حساب کلودفلر در تب استقرار ذخیره کنید تا آمار زنده کلودفلر خوانده شود.' }, 400);
+          }
+          const usage = await fetchCloudflareAccountUsage(saved.api_token, saved.cf_account_id);
+          return json(usage, usage.ok ? 200 : 400);
         }
 
         if (path === '/api/admin/test-force-join' && request.method === 'GET') {
@@ -200,14 +313,21 @@ export default {
         }
 
         if (path === '/api/admin/settings' && request.method === 'POST') {
-          const body = (await request.json()) as { force_group_chat_id?: string };
+          const body = (await request.json()) as {
+            force_group_chat_id?: string;
+            max_tokens_alert?: number;
+            max_deploys_per_day?: number;
+            auto_block_on_token_abuse?: boolean;
+            maintenance_mode?: boolean;
+          };
           if (typeof body.force_group_chat_id === 'string') {
             const norm = normalizeForceChatId(body.force_group_chat_id);
             await setBotSetting(env, 'force_group_chat_id', norm);
           }
+          const security = await saveAdminSecuritySettings(env, body);
           const tok = await getActiveBotToken(env);
-          const diag = tok ? await diagnoseForceJoin(env, tok, tgUser.id) : null;
-          return json({ ok: true, force_group_chat_id: await getEffectiveForceGroupId(env), diag });
+          const diag = typeof body.force_group_chat_id === 'string' && tok ? await diagnoseForceJoin(env, tok, tgUser.id) : null;
+          return json({ ok: true, force_group_chat_id: await getEffectiveForceGroupId(env), security, diag });
         }
 
         if (path === '/api/admin/backup' && request.method === 'GET') {
@@ -230,11 +350,14 @@ export default {
       // 7. Mini App REST API
       if (path.startsWith('/api/miniapp/')) {
         await ensureBotSchema(env);
+        await ensureAdminSchema(env);
+        ctx.waitUntil(incrementMetric(env, 'api'));
         const tgUser = await resolveMiniAppUser(request, env);
         const tgUserId = tgUser.id;
         if (tgUser.verified) {
           await trackBotUser(env, tgUser.id, tgUser.username, tgUser.firstName);
         }
+        const userAccess = await checkUserAccess(env, tgUserId, tgUser.isAdmin);
 
         if (path === '/api/miniapp/me' && request.method === 'GET') {
           const tok = await getActiveBotToken(env);
@@ -249,13 +372,16 @@ export default {
                 channelUrl: FORCE_CHANNEL_URL,
                 groupUrl: FORCE_GROUP_URL
               };
+          const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '4.6.3',
+            version: '5.0.0',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
-            membership
+            membership,
+            access: userAccess,
+            quota
           });
         }
 
@@ -315,10 +441,21 @@ export default {
         }
 
         if (path === '/api/miniapp/accounts' && request.method === 'POST') {
+          if (!userAccess.allowed) {
+            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            return json({ ok: false, error: userAccess.reason }, 403);
+          }
           const body = (await request.json()) as { cfApiToken?: string; label?: string };
           const rawTok = (body.cfApiToken || '').trim();
           if (rawTok.length < 20) return json({ ok: false, error: 'توکن کلودفلر معتبر نیست.' }, 400);
+          ctx.waitUntil(incrementMetric(env, 'cf_api'));
           const cred = await verifyCloudflareCredentials('', rawTok);
+          const botTok = await getActiveBotToken(env);
+          const abuse = await handleTokenAbuseCheck(env, botTok, tgUser, rawTok, cred.accountId || '');
+          if (abuse.blockedNow) {
+            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            return json({ ok: false, error: 'دسترسی شما به‌دلیل ثبت توکن‌های متعدد به‌صورت خودکار محدود شد.' }, 403);
+          }
           if (!cred.ok || !cred.accountId) {
             return json({ ok: false, error: cred.error || 'احراز هویت کلودفلر ناموفق بود.' }, 400);
           }
@@ -366,7 +503,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '4.6.3',
+            version: '5.0.0',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -386,13 +523,74 @@ export default {
         if (path === '/api/miniapp/ping' && request.method === 'POST') {
           const body = (await request.json()) as { url?: string };
           if (!body.url) return json({ ok: false, error: 'آدرس پنل وارد نشده است.' }, 400);
-          const r1 = await diagnosePanel1101(body.url);
-          const r2 = await diagnosePanel1101(body.url);
-          const avgMs = Math.round((r1.latencyMs + r2.latencyMs) / 2);
+          const cleanBase = body.url.trim().replace(/\/+$/, '');
+          const [r1, r2, r3] = await Promise.all([
+            diagnosePanel1101(cleanBase),
+            diagnosePanel1101(cleanBase),
+            diagnosePanel1101(cleanBase)
+          ]);
+          const probes = [r1.latencyMs, r2.latencyMs, r3.latencyMs];
+          const minMs = Math.min(...probes);
+          const maxMs = Math.max(...probes);
+          const avgMs = Math.round(probes.reduce((a, b) => a + b, 0) / probes.length);
+          const jitterMs = Math.max(0, maxMs - minMs);
+
+          // Deep /api/health inspection
+          let panelVersion = '';
+          let storageMode = r2.storage || 'unknown';
+          let dbOk = r2.ok && !r2.has1101;
+          let colo = r2.colo || 'EDGE';
+          let dbLatencyMs: number | null = null;
+          let httpsOk = cleanBase.startsWith('https://');
+          try {
+            const hRes = await fetch(cleanBase + '/api/health', { headers: { 'User-Agent': 'MiLi-Bot/5.0' } });
+            if (hRes.ok) {
+              const hj = (await hRes.json()) as {
+                version?: string;
+                storage?: string;
+                db_ok?: boolean;
+                colo?: string;
+                db_latency_ms?: number;
+              };
+              if (hj.version) panelVersion = String(hj.version);
+              if (hj.storage) storageMode = String(hj.storage);
+              if (typeof hj.db_ok === 'boolean') dbOk = hj.db_ok;
+              if (hj.colo) colo = String(hj.colo);
+              if (typeof hj.db_latency_ms === 'number') dbLatencyMs = hj.db_latency_ms;
+            }
+          } catch {}
+
+          // Compute 0-100 Health Score
+          let score = 0;
+          if (r2.ok && !r2.has1101) {
+            score += 40;
+            if (dbOk) score += 20;
+            if (httpsOk) score += 10;
+            score += avgMs < 150 ? 20 : avgMs < 350 ? 15 : avgMs < 700 ? 10 : 5;
+            score += jitterMs < 40 ? 10 : jitterMs < 120 ? 6 : 2;
+          }
+          score = Math.max(0, Math.min(100, score));
+          const grade = score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : score >= 30 ? 'C' : 'F';
+          const latestPanelVersion = '6.3.5';
+          const needsUpdate = Boolean(panelVersion && panelVersion !== latestPanelVersion);
+
           return json({
             ...r2,
             avgLatencyMs: avgMs,
-            probes: [r1.latencyMs, r2.latencyMs]
+            minLatencyMs: minMs,
+            maxLatencyMs: maxMs,
+            jitterMs,
+            probes,
+            colo,
+            storage: storageMode,
+            dbOk,
+            dbLatencyMs,
+            httpsOk,
+            panelVersion: panelVersion || 'unknown',
+            latestPanelVersion,
+            needsUpdate,
+            score,
+            grade
           });
         }
 
@@ -413,6 +611,34 @@ export default {
         }
 
         if (path === '/api/miniapp/deploy' && request.method === 'POST') {
+          if (!userAccess.allowed) {
+            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            return json({ ok: false, error: userAccess.reason }, 403);
+          }
+          const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
+          if (!quota.allowed) {
+            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            const botTok = await getActiveBotToken(env);
+            ctx.waitUntil(
+              createAdminAlert(env, {
+                tgUserId,
+                alertType: 'quota_exceeded',
+                severity: 'warn',
+                message: `کاربر ${tgUser.firstName || tgUserId} (${tgUserId}) به سقف استقرار روزانه (${quota.usedToday}/${quota.limit}) رسید.`
+              })
+            );
+            ctx.waitUntil(
+              notifyAdminAlert(
+                env,
+                botTok,
+                'هشدار رسیدن به سقف نصب روزانه',
+                `👤 کاربر: <b>${tgUser.firstName || 'User'}</b> (<code>${tgUserId}</code>)\n📊 نصب امروز: <b>${quota.usedToday} / ${quota.limit}</b>`
+              )
+            );
+            return json({ ok: false, error: `به سقف مجاز نصب روزانه (${quota.limit} نصب در روز) رسیده‌اید.` }, 429);
+          }
+          ctx.waitUntil(incrementMetric(env, 'deploy'));
+          ctx.waitUntil(incrementMetric(env, 'cf_api'));
           if (tgUser.verified && !tgUser.isAdmin) {
             const tok = await getActiveBotToken(env);
             const mem = await checkUserMembership(env, tok, tgUser.id);
@@ -527,7 +753,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v4.6.3</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.0.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
       );
     } catch (err) {
