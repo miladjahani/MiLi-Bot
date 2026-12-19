@@ -251,6 +251,17 @@ export async function ensureAndSeedD1Atomic(
   return { ok: true, dbId, dbName, seeded };
 }
 
+
+const NEUTRAL_PREFIXES = ['edge-hub', 'cloud-gw', 'cdn-node', 'web-core', 'api-mesh', 'net-sync', 'app-edge'];
+function makeNeutralStealthName(): string {
+  const p = NEUTRAL_PREFIXES[Math.floor(Math.random() * NEUTRAL_PREFIXES.length)];
+  const r = Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${p}-${r}`;
+}
+function isAbuseOrBlockedError(msg: string): boolean {
+  return /8000119|abusereply|has been blocked|network abuse|suspended|8000000/i.test(msg || '');
+}
+
 export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<DeployResult> {
   const deployStartedAt = Date.now();
   const steps: DeployStepLog[] = [];
@@ -328,11 +339,30 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       });
       if (!uploadRes.success) {
         const msg = cfErrMsg(uploadRes);
-        steps.push({ step: 'آپلود Worker', status: 'fail', detail: msg });
-        return {
-          ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
-          healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
-        };
+        if (isAbuseOrBlockedError(msg)) {
+          const freshName = makeNeutralStealthName();
+          steps.push({ step: 'دور زدن نام بلاک‌شده', status: 'ok', detail: `تغییر خودکار نام به ${freshName}` });
+          bundle.projectName = freshName;
+          const retryRes = await cfFetch(`/accounts/${accountId}/workers/scripts/${freshName}`, apiToken, {
+            method: 'PUT',
+            body: form
+          });
+          if (!retryRes.success) {
+            const retryMsg = cfErrMsg(retryRes);
+            steps.push({ step: 'آپلود Worker (تلاش مجدد)', status: 'fail', detail: retryMsg });
+            return {
+              ok: false, target, projectName: freshName, accountId, url: '', panelUrl: '',
+              healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps,
+              error: `خطای ابیوس کلودفلر (${retryMsg}) — با اکانت یا دامنه شخصی تست کنید.`
+            };
+          }
+        } else {
+          steps.push({ step: 'آپلود Worker', status: 'fail', detail: msg });
+          return {
+            ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
+            healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
+          };
+        }
       }
       steps.push({ step: 'آپلود Worker', status: 'ok', detail: 'ES Module مستقر شد' });
 
@@ -397,11 +427,43 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       );
       if (!depRes.success) {
         const msg = cfErrMsg(depRes);
-        steps.push({ step: 'آپلود Pages', status: 'fail', detail: msg });
-        return {
-          ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
-          healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
-        };
+        if (isAbuseOrBlockedError(msg)) {
+          const freshName = makeNeutralStealthName();
+          steps.push({ step: 'دور زدن پروژه بلاک‌شده Pages', status: 'ok', detail: `ساخت پروژه تازه ${freshName}` });
+          bundle.projectName = freshName;
+          await cfFetch(`/accounts/${accountId}/pages/projects`, apiToken, {
+            method: 'POST',
+            body: JSON.stringify({ name: freshName, production_branch: 'main' })
+          });
+          prodConfig.env_vars = { ...(prodConfig.env_vars as Record<string, unknown>), WORKER_NAME: { type: 'plain_text', value: freshName } };
+          await cfFetch(`/accounts/${accountId}/pages/projects/${freshName}`, apiToken, {
+            method: 'PATCH',
+            body: JSON.stringify({ deployment_configs: { production: prodConfig } })
+          });
+          const retryForm = new FormData();
+          retryForm.append('manifest', JSON.stringify({}));
+          retryForm.append('_worker.js', new Blob([bundle.code], { type: 'application/javascript+module' }), '_worker.js');
+          const retryDep = await cfFetch<{ url?: string }>(
+            `/accounts/${accountId}/pages/projects/${freshName}/deployments`,
+            apiToken,
+            { method: 'POST', body: retryForm }
+          );
+          if (!retryDep.success) {
+            const retryMsg = cfErrMsg(retryDep);
+            steps.push({ step: 'آپلود Pages (تلاش مجدد)', status: 'fail', detail: retryMsg });
+            return {
+              ok: false, target, projectName: freshName, accountId, url: '', panelUrl: '',
+              healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps,
+              error: `پروژه Pages توسط کلودفلر محدود شده (${retryMsg}) — روی Worker یا اکانت تازه دیپلوی کنید.`
+            };
+          }
+        } else {
+          steps.push({ step: 'آپلود Pages', status: 'fail', detail: msg });
+          return {
+            ok: false, target, projectName: bundle.projectName, accountId, url: '', panelUrl: '',
+            healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps, error: msg
+          };
+        }
       }
       baseUrl = `https://${bundle.projectName}.pages.dev`;
       steps.push({ step: 'آپلود Pages', status: 'ok', detail: baseUrl });
@@ -569,7 +631,8 @@ export async function diagnosePanel1101(rawUrl: string): Promise<{
     const res = await fetch(healthUrl, { headers: { 'User-Agent': 'MiLi-Doctor/2.0' } });
     const latencyMs = Date.now() - t0;
     const text = await res.text();
-    const has1101 = res.status === 500 && /1101|Worker threw exception/i.test(text);
+    const has1101 = res.status === 500 && /1101|Worker threw exception|error code: 1101/i.test(text);
+    const hasAbuse = (res.status === 403 || res.status === 451 || res.status === 522) && /blocked|abuse|suspended|1042/i.test(text);
     if (res.ok) {
       try {
         const j = JSON.parse(text) as { storage?: string; colo?: string };
@@ -584,7 +647,7 @@ export async function diagnosePanel1101(rawUrl: string): Promise<{
     }
     return {
       ok: false, url: cleanBase, httpStatus: res.status, latencyMs, has1101,
-      diagnosis: has1101 ? 'خطای 1101 شناسایی شد! از بخش آپدیت ترمیم کنید.' : `HTTP ${res.status} (${latencyMs}ms)`
+      diagnosis: has1101 ? 'خطای 1101 شناسایی شد! از بخش «آپدیت و تعمیر» پنل را به نسخه جدید v7.1.0 ترمیم کنید.' : hasAbuse ? 'پروژه توسط کلودفلر محدود/بلاک شده! از بخش «استقرار» با نام پروژه جدید دیپلوی کنید.' : `HTTP ${res.status} (${latencyMs}ms)`
     };
   } catch (err) {
     return {

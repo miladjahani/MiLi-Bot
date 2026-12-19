@@ -1,6 +1,6 @@
 {
   "name": "mili-bot",
-  "version": "5.1.1",
+  "version": "5.2.0",
   "description": "MiLi Serverless Telegram Bot & Android 17/18 Mini App on Cloudflare Workers \u2014 One-Click Worker & Pages Deployer with Atomic D1 & Anti-1101 Protection",
   "type": "module",
   "scripts": {

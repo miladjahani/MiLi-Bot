@@ -1,7 +1,7 @@
 // MiLiOS Bot & Mini App v5.1.0 Security Shield
 // Anti-Clone, Anti-Bot, AI Crawler Blocker & Honeypot Traps (100% Telegram WebView & Webhook Safe)
 
-export const BOT_SHIELD_VERSION = '5.1.1';
+export const BOT_SHIELD_VERSION = '5.2.0';
 
 const AI_AND_SCRAPER_BOTS = [
   'GPTBot',
