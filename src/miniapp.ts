@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.4.0</title>
+<title>MiLiOS Mini App v5.5.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.4.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.5.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -626,6 +626,34 @@ input:focus,textarea:focus{border-color:var(--em)}
         <input type="text" id="dmUserId" class="mono" placeholder="شناسه عددی کاربر (مثلاً 7184081656)">
         <textarea id="dmText" rows="2" placeholder="متن پیام مستقیم (پشتیبانی از HTML)..."></textarea>
         <button class="btn btn-em full" type="button" onclick="sendDirectMsg()">ارسال پیام مستقیم</button>
+      </div>
+
+      <div class="card" id="botOtaCard">
+        <div class="c-head">
+          <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
+          <span class="pill em" id="botOtaBadge">v5.5.0</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.5.0</b>
+          </div>
+          <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
+            <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px">
+          <input type="text" id="botOtaProj" class="mono" dir="ltr" placeholder="نام پروژه کلودفلر (خودکار)">
+          <select id="botOtaTarget" style="background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:0 10px;font-size:12px">
+            <option value="pages">Pages</option>
+            <option value="worker">Worker</option>
+          </select>
+        </div>
+        <input type="password" id="botOtaTok" class="mono" dir="ltr" placeholder="توکن کلودفلر ربات (یک‌بار وارد کنید تا ذخیره شود)">
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" type="button" style="min-width:105px" onclick="checkBotSelfUpdate()">بررسی نسخه</button>
+          <button class="btn btn-em full" id="botOtaApplyBtn" type="button" onclick="applyBotSelfUpdate()">اعمال آپدیت خودکار ربات</button>
+        </div>
+        <div id="botOtaStatus" style="font-size:11.5px;color:var(--mut);margin-top:6px"></div>
       </div>
 
       <div class="card">
@@ -1630,6 +1658,63 @@ async function sendDirectMsg(){
   const r = await api('/api/admin/user/message', { method:'POST', body:JSON.stringify({ tg_user_id: uid, text }) });
   if (r.ok) { document.getElementById('dmText').value = ''; toast('پیام با موفقیت ارسال شد'); }
   else toast(r.error || 'خطا در ارسال پیام');
+}
+
+let BOT_OTA_BUSY = false;
+async function checkBotSelfUpdate(silent){
+  const stEl = document.getElementById('botOtaStatus');
+  if (!silent && stEl) stEl.textContent = 'در حال بررسی آخرین نسخه از گیت‌هاب...';
+  const r = await api('/api/admin/self-update/check');
+  if (!r || !r.ok) {
+    if (!silent && stEl) stEl.textContent = (r && r.error) || 'خطا در بررسی نسخه';
+    return;
+  }
+  const cur = document.getElementById('botCurVer'); if (cur) cur.textContent = 'v' + r.current;
+  const lat = document.getElementById('botLatVer'); if (lat) lat.textContent = 'v' + r.latest;
+  const bdg = document.getElementById('botOtaBadge');
+  if (bdg) {
+    bdg.textContent = r.updateAvailable ? ('آپدیت v' + r.latest) : 'به‌روز';
+    bdg.className = r.updateAvailable ? 'pill amb' : 'pill em';
+  }
+  const projEl = document.getElementById('botOtaProj');
+  if (projEl && !projEl.value && r.projectName) projEl.value = r.projectName;
+  const tgtEl = document.getElementById('botOtaTarget');
+  if (tgtEl && r.deployTarget) tgtEl.value = r.deployTarget;
+  const tokEl = document.getElementById('botOtaTok');
+  if (tokEl && !tokEl.value && r.hasSavedToken) tokEl.placeholder = '•••••••• (توکن کلودفلر ذخیره شده — آماده آپدیت ۱کلیکی)';
+  if (stEl) stEl.textContent = r.updateAvailable ? ('نسخه جدید v' + r.latest + ' آماده نصب روی ' + (r.projectName || 'کلودفلر') + ' است.') : 'ربات روی آخرین نسخه قرار دارد.';
+}
+
+async function applyBotSelfUpdate(){
+  if (BOT_OTA_BUSY) return toast('آپدیت در حال انجام است...');
+  const btn = document.getElementById('botOtaApplyBtn');
+  const stEl = document.getElementById('botOtaStatus');
+  const cfToken = (document.getElementById('botOtaTok').value || '').trim();
+  const projectName = (document.getElementById('botOtaProj').value || '').trim();
+  const deployTarget = (document.getElementById('botOtaTarget').value || 'pages').trim();
+  BOT_OTA_BUSY = true;
+  if (btn) btn.disabled = true;
+  if (stEl) stEl.textContent = 'در حال دانلود نسخه جدید از گیت‌هاب و استقرار روی کلودفلر...';
+  toast('شروع آپدیت خودکار هسته ربات...');
+  try {
+    const r = await api('/api/admin/self-update/apply', {
+      method: 'POST',
+      body: JSON.stringify({ cfToken, projectName, deployTarget })
+    });
+    if (r && r.ok) {
+      document.getElementById('botOtaTok').value = '';
+      if (stEl) stEl.textContent = 'نسخه v' + (r.version || 'جدید') + ' با موفقیت روی کلودفلر مستقر شد (' + (r.sizeKb || '') + ' KB). صفحه تا ۳ ثانیه دیگر بازخوانی می‌شود...';
+      toast('ربات با موفقیت آپدیت شد!');
+      setTimeout(() => location.reload(), 3000);
+    } else {
+      const msg = (r && r.error) || 'خطا در آپدیت ربات';
+      if (stEl) stEl.textContent = msg;
+      toast(msg, true);
+    }
+  } finally {
+    BOT_OTA_BUSY = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
 let BC_RUNNING = false;

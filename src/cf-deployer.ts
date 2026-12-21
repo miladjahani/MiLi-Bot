@@ -688,3 +688,74 @@ export async function deleteCloudflareDeployment(
   const res = await cfFetch(path, apiToken, { method: 'DELETE' });
   return res.success ? { ok: true } : { ok: false, error: cfErrMsg(res) };
 }
+
+
+export async function selfUpdateMiLiBot(
+  apiToken: string,
+  target: 'pages' | 'worker',
+  projectName: string
+): Promise<{ ok: boolean; version?: string; url?: string; sizeKb?: number; error?: string }> {
+  const cleanName = projectName.trim();
+  if (!cleanName) return { ok: false, error: 'نام پروژه کلودفلر مشخص نشده است.' };
+
+  const cred = await verifyCloudflareCredentials('', apiToken);
+  if (!cred.ok || !cred.accountId) {
+    return { ok: false, error: cred.error || 'توکن API کلودفلر نامعتبر است.' };
+  }
+  const accountId = cred.accountId;
+
+  const ts = Date.now();
+  const pkgUrl = `https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${ts}`;
+  const bundleUrl = target === 'worker'
+    ? `https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/dist/worker.js?t=${ts}`
+    : `https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/dist/_worker.js?t=${ts}`;
+
+  let latestVersion = '';
+  try {
+    const pr = await fetch(pkgUrl, { headers: { 'Cache-Control': 'no-cache' } });
+    if (pr.ok) {
+      const pj = (await pr.json()) as { version?: string };
+      latestVersion = String(pj.version || '').trim();
+    }
+  } catch {}
+
+  const codeRes = await fetch(bundleUrl, { headers: { 'Cache-Control': 'no-cache' } });
+  if (!codeRes.ok) {
+    return { ok: false, error: `دانلود باندل جدید ربات از گیت‌هاب ناموفق بود (HTTP ${codeRes.status})` };
+  }
+  const code = await codeRes.text();
+  if (code.length < 20000) {
+    return { ok: false, error: 'فایل دانلودشده ناقص است.' };
+  }
+  const sizeKb = Math.round((code.length / 1024) * 10) / 10;
+
+  if (target === 'worker') {
+    let existingBindings: unknown[] = [];
+    try {
+      const cur = await cfFetch<{ bindings?: unknown[] }>(`/accounts/${accountId}/workers/scripts/${cleanName}/settings`, apiToken);
+      if (cur.success && Array.isArray(cur.result?.bindings)) existingBindings = cur.result.bindings;
+    } catch {}
+    const metadata: Record<string, unknown> = {
+      main_module: 'worker.js',
+      compatibility_date: '2025-02-01',
+      bindings: existingBindings
+    };
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    form.append('worker.js', new Blob([code], { type: 'application/javascript+module' }), 'worker.js');
+    const upRes = await cfFetch(`/accounts/${accountId}/workers/scripts/${cleanName}`, apiToken, { method: 'PUT', body: form });
+    if (!upRes.success) return { ok: false, error: cfErrMsg(upRes) };
+    return { ok: true, version: latestVersion, sizeKb, url: `https://${cleanName}.${cred.subdomain || 'workers'}.workers.dev` };
+  }
+
+  const form = new FormData();
+  form.append('manifest', JSON.stringify({}));
+  form.append('_worker.js', new Blob([code], { type: 'application/javascript+module' }), '_worker.js');
+  const depRes = await cfFetch<{ url?: string }>(
+    `/accounts/${accountId}/pages/projects/${cleanName}/deployments`,
+    apiToken,
+    { method: 'POST', body: form }
+  );
+  if (!depRes.success) return { ok: false, error: cfErrMsg(depRes) };
+  return { ok: true, version: latestVersion, sizeKb, url: `https://${cleanName}.pages.dev` };
+}

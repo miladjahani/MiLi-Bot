@@ -37,6 +37,7 @@ import {
   deployMiLiPanel,
   diagnosePanel1101,
   listCloudflareDeployments,
+  selfUpdateMiLiBot,
   updateExistingPanel,
   updateWorkerPlacement,
   verifyCloudflareCredentials
@@ -132,7 +133,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.4.0',
+          version: '5.5.0',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -305,6 +306,51 @@ export default {
           return json(diag);
         }
 
+        if (path === '/api/admin/self-update/check' && request.method === 'GET') {
+          const savedTok = await getBotSetting(env, 'bot_cf_token');
+          const savedProj = await getBotSetting(env, 'bot_cf_project');
+          const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
+          const guessedProj = savedProj || url.hostname.split('.')[0] || '';
+          let latest = '5.5.0';
+          try {
+            const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
+              headers: { 'Cache-Control': 'no-cache' }
+            });
+            if (pr.ok) {
+              const pj = (await pr.json()) as { version?: string };
+              if (pj.version) latest = String(pj.version).trim();
+            }
+          } catch {}
+          return json({
+            ok: true,
+            current: '5.5.0',
+            latest,
+            updateAvailable: latest !== '5.5.0',
+            hasSavedToken: !!savedTok,
+            projectName: guessedProj,
+            deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
+          });
+        }
+
+        if (path === '/api/admin/self-update/apply' && request.method === 'POST') {
+          const body = (await request.json().catch(() => ({}))) as { cfToken?: string; projectName?: string; deployTarget?: string };
+          let cfTok = (body.cfToken || '').trim();
+          if (!cfTok || cfTok.startsWith('••')) {
+            cfTok = (await getBotSetting(env, 'bot_cf_token')).trim();
+          } else {
+            await setBotSetting(env, 'bot_cf_token', cfTok);
+          }
+          if (!cfTok) {
+            return json({ ok: false, error: 'لطفاً توکن API کلودفلر مربوط به اکانت ربات را وارد کنید (یک‌بار ذخیره می‌شود).' }, 400);
+          }
+          const proj = (body.projectName || (await getBotSetting(env, 'bot_cf_project')) || url.hostname.split('.')[0] || '').trim();
+          const tgt: 'pages' | 'worker' = (body.deployTarget || (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker')) === 'worker' ? 'worker' : 'pages';
+          await setBotSetting(env, 'bot_cf_project', proj);
+          await setBotSetting(env, 'bot_cf_target', tgt);
+          const res = await selfUpdateMiLiBot(cfTok, tgt, proj);
+          return json(res, res.ok ? 200 : 400);
+        }
+
         if (path === '/api/admin/broadcast' && request.method === 'POST') {
           const body = (await request.json().catch(() => ({}))) as { text?: string; offset?: number; limit?: number };
           const msgText = (body.text || '').trim();
@@ -391,7 +437,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.4.0',
+            version: '5.5.0',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -519,7 +565,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.4.0',
+            version: '5.5.0',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -769,7 +815,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.4.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.5.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
       );
     } catch (err) {
