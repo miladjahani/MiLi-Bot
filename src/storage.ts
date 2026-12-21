@@ -205,7 +205,7 @@ export async function trackBotUser(env: Env, tgUserId: string, username = '', fi
 export async function listAllBotUserIds(env: Env): Promise<string[]> {
   if (env.DB) {
     try {
-      const { results } = await env.DB.prepare(`SELECT tg_user_id FROM bot_users ORDER BY joined_at DESC LIMIT 5000`).all<{ tg_user_id: string }>();
+      const { results } = await env.DB.prepare(`SELECT tg_user_id FROM bot_users ORDER BY joined_at ASC, tg_user_id ASC LIMIT 10000`).all<{ tg_user_id: string }>();
       return (results || []).map((r) => r.tg_user_id).filter((id) => /^\d+$/.test(id));
     } catch {}
   }

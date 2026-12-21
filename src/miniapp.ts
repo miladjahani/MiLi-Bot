@@ -216,6 +216,41 @@ input:focus,textarea:focus{border-color:var(--em)}
 /* Toast */
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-16px);z-index:200;padding:8px 16px;border-radius:99px;background:var(--s3);border:0.5px solid var(--bd-hi);color:var(--tx);font-size:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Atomic Live Broadcast Monitor & Completion Animation */
+.bc-live{margin-top:12px;padding:12px;border-radius:16px;background:rgba(15,23,42,.72);border:1px solid rgba(56,189,248,.28);display:none;flex-direction:column;gap:10px;position:relative;overflow:hidden}
+.bc-live.show{display:flex;animation:bcPop .35s cubic-bezier(.22,1,.36,1)}
+.bc-live.done{border-color:rgba(16,185,129,.55);background:linear-gradient(160deg,rgba(6,78,59,.28),rgba(15,23,42,.82))}
+.bc-live.err{border-color:rgba(244,63,94,.45)}
+@keyframes bcPop{0%{opacity:0;transform:translateY(8px) scale(.97)}100%{opacity:1;transform:translateY(0) scale(1)}}
+.bc-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bc-status-wrap{display:flex;align-items:center;gap:10px;min-width:0}
+.bc-orb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;position:relative;background:rgba(56,189,248,.16);color:#38bdf8}
+.bc-orb::before{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(56,189,248,.45);animation:bcPulse 1.4s ease-out infinite}
+.bc-live.done .bc-orb{background:rgba(16,185,129,.22);color:#10b981}
+.bc-live.done .bc-orb::before{border-color:rgba(16,185,129,.65);animation:bcBurst .8s ease-out 1 forwards}
+@keyframes bcPulse{0%{transform:scale(.85);opacity:.9}100%{transform:scale(1.45);opacity:0}}
+@keyframes bcBurst{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.65);opacity:0}}
+.bc-orb svg{width:17px;height:17px}
+.bc-live:not(.done) .bc-orb svg{animation:bcFly 1.2s ease-in-out infinite}
+@keyframes bcFly{0%,100%{transform:translate(0,0)}50%{transform:translate(-2px,-2px) scale(1.08)}}
+.bc-headline{font-size:12.5px;font-weight:700;color:#f8fafc;line-height:1.35}
+.bc-subline{font-size:11px;color:#94a3b8;margin-top:2px}
+.bc-pct{font-family:ui-monospace,monospace;font-size:13px;font-weight:800;color:#38bdf8;flex-shrink:0}
+.bc-live.done .bc-pct{color:#10b981}
+.bc-bar{height:9px;border-radius:999px;background:rgba(148,163,184,.16);overflow:hidden;position:relative}
+.bc-bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#0ea5e9,#38bdf8,#10b981);background-size:200% 100%;transition:width .32s cubic-bezier(.22,1,.36,1);animation:bcShimmer 1.6s linear infinite}
+.bc-live.done .bc-bar-fill{background:linear-gradient(90deg,#059669,#10b981,#34d399);animation:none}
+@keyframes bcShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.bc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.bc-stat{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:11px;padding:7px 4px;text-align:center}
+.bc-stat-v{font-family:ui-monospace,monospace;font-size:13px;font-weight:800;color:#f8fafc;direction:ltr}
+.bc-stat-v.ok{color:#34d399}
+.bc-stat-v.sky{color:#38bdf8}
+.bc-stat-v.err{color:#fb7185}
+.bc-stat-v.amb{color:#fbbf24}
+.bc-stat-l{font-size:10px;color:#94a3b8;margin-top:2px}
+.bc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#94a3b8}
 </style>
 </head>
 <body>
@@ -594,9 +629,35 @@ input:focus,textarea:focus{border-color:var(--em)}
       </div>
 
       <div class="card">
-        <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی به همه کاربران</span></div>
+        <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی اتمیک به همه کاربران</span></div>
         <textarea id="bcText" rows="3" placeholder="متن پیام همگانی (پشتیبانی از HTML)..."></textarea>
-        <button class="btn btn-sky full" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sky full" id="bcSendBtn" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
+          <button class="btn" id="bcStopBtn" type="button" style="display:none;min-width:74px;background:rgba(244,63,94,.18);color:#fb7185;border:1px solid rgba(244,63,94,.35)" onclick="stopBroadcast()">توقف</button>
+        </div>
+        <div class="bc-live" id="bcLiveBox">
+          <div class="bc-head">
+            <div class="bc-status-wrap">
+              <div class="bc-orb" id="bcOrb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></div>
+              <div>
+                <div class="bc-headline" id="bcHeadline">در حال آماده‌سازی ارسال اتمیک...</div>
+                <div class="bc-subline" id="bcSubline">به‌صورت دسته‌ای بدون محدودیت کلودفلر</div>
+              </div>
+            </div>
+            <div class="bc-pct" id="bcPct">0%</div>
+          </div>
+          <div class="bc-bar"><div class="bc-bar-fill" id="bcBarFill"></div></div>
+          <div class="bc-stats">
+            <div class="bc-stat"><div class="bc-stat-v ok" id="bcSent">0</div><div class="bc-stat-l">ارسال موفق</div></div>
+            <div class="bc-stat"><div class="bc-stat-v sky" id="bcTotal">0</div><div class="bc-stat-l">کل کاربران</div></div>
+            <div class="bc-stat"><div class="bc-stat-v err" id="bcFail">0</div><div class="bc-stat-l">بلاک/ناموفق</div></div>
+            <div class="bc-stat"><div class="bc-stat-v amb" id="bcTime">0.0s</div><div class="bc-stat-l">زمان</div></div>
+          </div>
+          <div class="bc-foot">
+            <span id="bcMetaLeft">دسته ۰</span>
+            <span id="bcMetaRight">--</span>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -1571,15 +1632,142 @@ async function sendDirectMsg(){
   else toast(r.error || 'خطا در ارسال پیام');
 }
 
+let BC_RUNNING = false;
+let BC_ABORT = false;
+function stopBroadcast(){
+  if (!BC_RUNNING) return;
+  BC_ABORT = true;
+  toast('درخواست توقف ارسال ثبت شد...');
+}
+
 async function sendBroadcast(){
-  const text = document.getElementById('bcText').value.trim();
+  if (BC_RUNNING) return toast('ارسال همگانی در حال انجام است');
+  const textEl = document.getElementById('bcText');
+  const text = textEl.value.trim();
   if (!text) return toast('متن پیام را وارد کنید');
-  toast('در حال ارسال همگانی...');
-  const r = await api('/api/admin/broadcast', { method:'POST', body:JSON.stringify({ text }) });
-  if (r.ok) {
-    document.getElementById('bcText').value = '';
-    toast('ارسال شد: ' + r.sent + ' از ' + r.total);
-  } else toast(r.error || 'خطا در ارسال');
+
+  const box = document.getElementById('bcLiveBox');
+  const orb = document.getElementById('bcOrb');
+  const headline = document.getElementById('bcHeadline');
+  const subline = document.getElementById('bcSubline');
+  const pctEl = document.getElementById('bcPct');
+  const fill = document.getElementById('bcBarFill');
+  const sentEl = document.getElementById('bcSent');
+  const totalEl = document.getElementById('bcTotal');
+  const failEl = document.getElementById('bcFail');
+  const timeEl = document.getElementById('bcTime');
+  const metaL = document.getElementById('bcMetaLeft');
+  const metaR = document.getElementById('bcMetaRight');
+  const sendBtn = document.getElementById('bcSendBtn');
+  const stopBtn = document.getElementById('bcStopBtn');
+
+  BC_RUNNING = true;
+  BC_ABORT = false;
+  sendBtn.disabled = true;
+  stopBtn.style.display = '';
+  box.className = 'bc-live show';
+  orb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
+  headline.textContent = 'در حال ارسال همگانی اتمیک...';
+  subline.textContent = 'ارسال دسته‌ای امن (۲۴ کاربر در هر بسته)';
+  pctEl.textContent = '0%';
+  fill.style.width = '4%';
+  sentEl.textContent = '0';
+  totalEl.textContent = '...';
+  failEl.textContent = '0';
+  timeEl.textContent = '0.0s';
+  metaL.textContent = 'شروع ارسال...';
+  metaR.textContent = '';
+
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    const sec = ((Date.now() - t0) / 1000).toFixed(1);
+    timeEl.textContent = sec + 's';
+  }, 100);
+
+  const LIMIT = 24;
+  let offset = 0;
+  let total = 0;
+  let totalSent = 0;
+  let totalFail = 0;
+  let totalBlocked = 0;
+  let batchNo = 0;
+  let completedAll = false;
+  let fatalErr = '';
+
+  try {
+    while (!BC_ABORT) {
+      batchNo++;
+      let r = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        r = await api('/api/admin/broadcast', {
+          method: 'POST',
+          body: JSON.stringify({ text, offset, limit: LIMIT })
+        });
+        if (r && r.ok) break;
+        if (attempt < 3) await new Promise(res => setTimeout(res, 650 * attempt));
+      }
+      if (!r || !r.ok) {
+        fatalErr = (r && r.error) || 'خطا در ارسال دسته ' + batchNo;
+        break;
+      }
+      total = Number(r.total || 0);
+      totalSent += Number(r.sent || 0);
+      totalFail += Number(r.failed || 0);
+      totalBlocked += Number(r.blocked || 0);
+      offset = Number(r.nextOffset ?? (offset + Number(r.processed || 0)));
+
+      const pct = total > 0 ? Math.min(100, Math.round((offset / total) * 100)) : 100;
+      const elapsedSec = Math.max(0.1, (Date.now() - t0) / 1000);
+      const speed = (offset / elapsedSec).toFixed(1);
+      const totalBatches = Math.max(1, Math.ceil(total / LIMIT));
+
+      sentEl.textContent = String(totalSent);
+      totalEl.textContent = String(total);
+      failEl.textContent = String(totalFail);
+      pctEl.textContent = pct + '%';
+      fill.style.width = Math.max(6, pct) + '%';
+      metaL.textContent = 'دسته ' + batchNo + ' از ' + totalBatches + ' (' + offset + '/' + total + ')';
+      metaR.textContent = speed + ' کاربر/ثانیه';
+
+      if (r.done || offset >= total || Number(r.processed || 0) === 0) {
+        completedAll = true;
+        break;
+      }
+    }
+  } finally {
+    clearInterval(timer);
+    BC_RUNNING = false;
+    sendBtn.disabled = false;
+    stopBtn.style.display = 'none';
+  }
+
+  const finalSec = ((Date.now() - t0) / 1000).toFixed(1);
+  timeEl.textContent = finalSec + 's';
+  const finishClock = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  if (completedAll && !fatalErr) {
+    box.className = 'bc-live show done';
+    orb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    const rate = total > 0 ? Math.round((totalSent / total) * 100) : 100;
+    headline.textContent = total > 0 ? 'ارسال همگانی با موفقیت برای همه کاربران تکمیل شد!' : 'هیچ کاربری برای ارسال ثبت نشده است';
+    subline.textContent = 'موفقیت: ' + rate + '% · بلاک‌شده: ' + totalBlocked + ' · زمان کل: ' + finalSec + ' ثانیه';
+    pctEl.textContent = '100%';
+    fill.style.width = '100%';
+    metaL.textContent = 'تکمیل در ' + batchNo + ' بسته اتمیک';
+    metaR.textContent = 'اتمام: ' + finishClock;
+    textEl.value = '';
+    toast('ارسال همگانی کامل شد: ' + totalSent + ' از ' + total + ' (' + finalSec + 's)');
+  } else if (BC_ABORT) {
+    box.className = 'bc-live show err';
+    headline.textContent = 'ارسال همگانی توسط مدیر متوقف شد';
+    subline.textContent = 'ارسال‌شده تا لحظه توقف: ' + totalSent + ' از ' + total + ' (' + finalSec + ' ثانیه)';
+    metaR.textContent = 'توقف: ' + finishClock;
+  } else {
+    box.className = 'bc-live show err';
+    headline.textContent = 'خطا در ادامه ارسال همگانی';
+    subline.textContent = fatalErr + ' (ارسال‌شده تا این لحظه: ' + totalSent + ' از ' + total + ')';
+    toast(fatalErr, true);
+  }
 }
 
 async function swapBotToken(){

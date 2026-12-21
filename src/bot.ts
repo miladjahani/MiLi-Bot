@@ -86,16 +86,20 @@ export async function tgCall(
   botToken: string,
   method: string,
   body: Record<string, unknown>
-): Promise<{ ok: boolean; result?: unknown; description?: string }> {
-  const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+): Promise<{ ok: boolean; result?: unknown; description?: string; error_code?: number }> {
   try {
-    return (await res.json()) as { ok: boolean; result?: unknown; description?: string };
-  } catch {
-    return { ok: false, description: `HTTP ${res.status}` };
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    try {
+      return (await res.json()) as { ok: boolean; result?: unknown; description?: string; error_code?: number };
+    } catch {
+      return { ok: false, error_code: res.status, description: `HTTP ${res.status}` };
+    }
+  } catch (e: any) {
+    return { ok: false, description: String(e?.message || 'Network error') };
   }
 }
 
@@ -469,32 +473,87 @@ export async function handleTokenAbuseCheck(
   return { blockedNow, distinctTokens: usage.distinctTokens, limit: usage.limit };
 }
 
+export interface BroadcastBatchResult {
+  total: number;
+  offset: number;
+  processed: number;
+  sent: number;
+  failed: number;
+  blocked: number;
+  nextOffset: number;
+  done: boolean;
+  elapsedMs: number;
+}
+
+export async function broadcastBatchUsers(
+  env: Env,
+  token: string,
+  text: string,
+  offset = 0,
+  limit = 24
+): Promise<BroadcastBatchResult> {
+  const t0 = Date.now();
+  const ids = await listAllBotUserIds(env);
+  const total = ids.length;
+  const safeOffset = Math.max(0, Math.min(total, Math.floor(Number(offset) || 0)));
+  const safeLimit = Math.max(1, Math.min(24, Math.floor(Number(limit) || 24)));
+  const slice = ids.slice(safeOffset, safeOffset + safeLimit);
+  let sent = 0;
+  let failed = 0;
+  let blocked = 0;
+  const WAVE = 8;
+
+  for (let i = 0; i < slice.length; i += WAVE) {
+    const chunk = slice.slice(i, i + WAVE);
+    const results = await Promise.all(
+      chunk.map(async (cid) => {
+        let r = await tgCall(token, 'sendMessage', {
+          chat_id: Number(cid),
+          parse_mode: 'HTML',
+          text
+        });
+        if (!r.ok && /parse entities|can't find end|unsupported start tag/i.test(r.description || '')) {
+          r = await tgCall(token, 'sendMessage', {
+            chat_id: Number(cid),
+            text
+          });
+        }
+        return r;
+      })
+    );
+    for (const r of results) {
+      if (r.ok) {
+        sent++;
+      } else if (/blocked|chat not found|deactivated|kicked/i.test(r.description || '') || r.error_code === 403) {
+        blocked++;
+        failed++;
+      } else {
+        failed++;
+      }
+    }
+  }
+
+  const nextOffset = safeOffset + slice.length;
+  return {
+    total,
+    offset: safeOffset,
+    processed: slice.length,
+    sent,
+    failed,
+    blocked,
+    nextOffset,
+    done: nextOffset >= total,
+    elapsedMs: Date.now() - t0
+  };
+}
+
 export async function broadcastToAllUsers(
   env: Env,
   token: string,
   text: string
 ): Promise<{ total: number; sent: number; failed: number }> {
-  const ids = await listAllBotUserIds(env);
-  let sent = 0;
-  let failed = 0;
-  const BATCH = 15;
-  for (let i = 0; i < ids.length; i += BATCH) {
-    const slice = ids.slice(i, i + BATCH);
-    const results = await Promise.all(
-      slice.map((cid) =>
-        tgCall(token, 'sendMessage', {
-          chat_id: Number(cid),
-          parse_mode: 'HTML',
-          text
-        })
-      )
-    );
-    for (const r of results) {
-      if (r.ok) sent++;
-      else failed++;
-    }
-  }
-  return { total: ids.length, sent, failed };
+  const res = await broadcastBatchUsers(env, token, text, 0, 24);
+  return { total: res.total, sent: res.sent, failed: res.failed };
 }
 
 export async function setupTelegramBot(

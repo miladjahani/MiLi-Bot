@@ -1,4 +1,5 @@
 import {
+  broadcastBatchUsers,
   broadcastToAllUsers,
   checkUserMembership,
   diagnoseForceJoin,
@@ -305,12 +306,12 @@ export default {
         }
 
         if (path === '/api/admin/broadcast' && request.method === 'POST') {
-          const body = (await request.json()) as { text?: string };
+          const body = (await request.json().catch(() => ({}))) as { text?: string; offset?: number; limit?: number };
           const msgText = (body.text || '').trim();
           if (!msgText) return json({ ok: false, error: 'متن پیام همگانی خالی است.' }, 400);
           const tok = await getActiveBotToken(env);
           if (!tok) return json({ ok: false, error: 'توکن ربات فعال نیست.' }, 400);
-          const res = await broadcastToAllUsers(env, tok, msgText);
+          const res = await broadcastBatchUsers(env, tok, msgText, body.offset ?? 0, body.limit ?? 24);
           return json({ ok: true, ...res });
         }
 
