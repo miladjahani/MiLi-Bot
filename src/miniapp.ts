@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.2.0</title>
+<title>MiLiOS Mini App v5.4.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.2.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.4.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
