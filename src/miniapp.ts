@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.7.2</title>
+<title>MiLiOS Mini App v5.7.3</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.7.2 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.7.3 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -631,11 +631,11 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.7.2</span>
+          <span class="pill em" id="botOtaBadge">v5.7.3</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.7.2</b>
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.7.3</b>
           </div>
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
             <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
