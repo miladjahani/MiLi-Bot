@@ -306,9 +306,9 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       if (d1.ok) {
         d1Id = d1.dbId;
         seededProxies = d1.seeded;
-        steps.push({ step: 'ساخت اتمیک D1', status: 'ok', detail: `${d1Name} (${seededProxies} ProxyIP)` });
+        steps.push({ step: 'ساخت دیتابیس D1', status: 'ok', detail: `${d1Name} (${seededProxies} آدرس)` });
       } else {
-        steps.push({ step: 'ساخت اتمیک D1', status: 'warn', detail: `ادامه با حافظه Edge: ${d1.error}` });
+        steps.push({ step: 'ساخت دیتابیس D1', status: 'warn', detail: `ادامه با حافظه موقت: ${d1.error}` });
       }
     }
 

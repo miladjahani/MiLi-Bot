@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.7.1</title>
+<title>MiLiOS Mini App v5.7.2</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.7.1 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.7.2 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -339,12 +339,12 @@ input:focus,textarea:focus{border-color:var(--em)}
           <button type="button" class="seg-b on" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
           <button type="button" class="seg-b" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages</button>
         </div>
-        <div style="font-size:11px;color:var(--mu);margin-top:6px;line-height:1.5">هر استقرار با کلید رمزنگاری، نام متغیرها و امضای کاملاً یکتا ساخته می‌شود (مبهم‌سازی پلی‌مورفیک ضد ۱۱۰۱).</div>
+        <div style="font-size:11px;color:var(--mu);margin-top:6px;line-height:1.5">پنل به‌صورت خودکار و اختصاصی روی حساب کلودفلر شما راه‌اندازی می‌شود.</div>
       </div>
 
       <div class="field">
-        <label>نام پروژه (اختیاری — خالی = نام خنثی خودکار)</label>
-        <input type="text" id="projName" class="mono" placeholder="auto neutral name">
+        <label>نام پروژه (اختیاری — خالی = نام خودکار)</label>
+        <input type="text" id="projName" class="mono" placeholder="auto project name">
       </div>
 
       <button class="btn btn-em full" type="button" id="deployBtn" onclick="startAnimatedDeploy()">
@@ -631,11 +631,11 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.7.1</span>
+          <span class="pill em" id="botOtaBadge">v5.7.2</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.7.1</b>
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.7.2</b>
           </div>
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
             <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
@@ -1118,7 +1118,7 @@ async function checkMembership(showToast){
 }
 
 /* Animated 5-Step Deploy */
-const STEP_NAMES = ['تأیید توکن کلودفلر','بسته‌بندی هسته MiLiOS','ساخت اتمیک دیتابیس D1','استقرار روی کلودفلر','تست سلامت ۱۱۰۱'];
+const STEP_NAMES = ['بررسی حساب کلودفلر','آماده‌سازی فایل‌های پنل','ساخت دیتابیس و تنظیمات','انتشار روی کلودفلر','بررسی نهایی و آماده‌سازی'];
 function renderProgSteps(activeIdx, failed){
   document.getElementById('progSteps').innerHTML = STEP_NAMES.map((name, i) => {
     const cls = i < activeIdx ? 'ok' : (i === activeIdx ? (failed ? 'fail' : 'run') : '');
@@ -1185,7 +1185,7 @@ async function startAnimatedDeploy(){
           <b>پنل آماده است! (۲ آدرس فعال)</b><span class="pill vio">PAGES · ۲ آدرس</span>
         </div>
         <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);display:flex;flex-direction:column;gap:6px">
-          <div style="font-size:11px;color:var(--em);font-weight:700">آدرس ۱ — دسترسی سریع (سازگار با پروکسی تلگرام)</div>
+          <div style="font-size:11px;color:var(--em);font-weight:700">آدرس ۱ — آدرس بدون فیلتر</div>
           <div class="mono" style="font-size:11px;word-break:break-all;color:var(--em);direction:ltr;text-align:left">\${r.gatewayPanelUrl}</div>
           <div class="row2">
             <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.gatewayPanelUrl}')">ورود (آدرس ۱)</button>
@@ -1437,7 +1437,7 @@ async function loadSavedPanels(){
             <b class="mono" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis">\${p.project_name}</b>
             <span class="pill vio">PAGES · ۲ آدرس</span>
           </div>
-          <div style="font-size:10px;color:var(--em);font-weight:700">آدرس ۱ (دسترسی سریع):</div>
+          <div style="font-size:10px;color:var(--em);font-weight:700">آدرس ۱ (بدون فیلتر):</div>
           <div class="mono" style="font-size:10.5px;color:var(--em);overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left">\${gwFullUrl}</div>
           <div class="row2">
             <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${gwFullUrl}')">باز کردن ۱</button>

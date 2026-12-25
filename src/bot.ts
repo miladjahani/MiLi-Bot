@@ -851,7 +851,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
       await saveSession(env, sess);
       await renderView(
         env, token, chatId, userId,
-        `<b>استقرار روی Cloudflare Workers (پیش‌فرض)</b>\n\nحساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)\nبا یک کلیک استقرار اتمیک را شروع کنید:`,
+        `<b>استقرار روی Cloudflare Workers (پیش‌فرض)</b>\n\nحساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)\nبا یک کلیک استقرار خودکار را شروع کنید:`,
         {
           inline_keyboard: [
             [{ text: 'شروع استقرار فوری (Worker)', callback_data: 'deploy_now:worker', style: 'success' }],
@@ -1175,7 +1175,7 @@ async function handleCallback(
       await saveSession(env, sess);
       await renderView(
         env, token, chatId, userId,
-        `<b>استقرار روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>\n\nحساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)\nبا یک کلیک استقرار اتمیک را شروع کنید:`,
+        `<b>استقرار روی ${target === 'pages' ? 'Cloudflare Pages' : 'Cloudflare Workers'}</b>\n\nحساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)\nبا یک کلیک استقرار خودکار را شروع کنید:`,
         {
           inline_keyboard: [
             [{ text: `شروع استقرار فوری (${target === 'pages' ? 'Pages' : 'Worker'})`, callback_data: `deploy_now:${target}`, style: 'success' }],
@@ -1781,7 +1781,7 @@ async function runDeployFlow(
 
     const linkLines = result.gatewayPanelUrl
       ? [
-          `آدرس ۱ (دسترسی سریع / پروکسی تلگرام):`,
+          `آدرس ۱ (بدون فیلتر):`,
           `<a href="${escapeHtml(result.gatewayPanelUrl)}">${escapeHtml(result.gatewayPanelUrl)}</a>`,
           `آدرس ۲ (آدرس اصلی پنل):`,
           `<a href="${escapeHtml(result.panelUrl)}">${escapeHtml(result.panelUrl)}</a>`
@@ -1966,7 +1966,7 @@ async function showPanelDetailView(env: Env, token: string, chatId: number, user
 
   const detailLinks = gwFullUrl
     ? [
-        `آدرس ۱ (دسترسی سریع): <a href="${escapeHtml(gwFullUrl)}">${escapeHtml(gwFullUrl)}</a>`,
+        `آدرس ۱ (بدون فیلتر): <a href="${escapeHtml(gwFullUrl)}">${escapeHtml(gwFullUrl)}</a>`,
         `آدرس ۲ (آدرس اصلی): <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`
       ]
     : [`آدرس پنل: <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`];
