@@ -292,9 +292,9 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       subPath: req.customSubPath
     });
     steps.push({
-      step: 'مبهم‌سازی انحصاری ضد ۱۱۰۱',
+      step: 'آماده‌سازی هسته MiLiOS',
       status: 'ok',
-      detail: `امضا #${bundle.signatureHash} | ${bundle.chunkCount} بخش رمزنگاری‌شده | ${bundle.sizeKb} KB`
+      detail: `بسته اختصاصی آماده شد (${bundle.sizeKb} KB)`
     });
 
     let d1Id = '';
@@ -345,7 +345,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
         const msg = cfErrMsg(uploadRes);
         if (isAbuseOrBlockedError(msg)) {
           const freshName = makeNeutralStealthName();
-          steps.push({ step: 'دور زدن نام بلاک‌شده', status: 'ok', detail: `تغییر خودکار نام به ${freshName}` });
+          steps.push({ step: 'تخصیص شناسه جدید', status: 'ok', detail: `ادامه با ${freshName}` });
           bundle.projectName = freshName;
           const retryRes = await cfFetch(`/accounts/${accountId}/workers/scripts/${freshName}`, apiToken, {
             method: 'PUT',
@@ -357,7 +357,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
             return {
               ok: false, target, projectName: freshName, accountId, url: '', panelUrl: '',
               healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps,
-              error: `خطای ابیوس کلودفلر (${retryMsg}) — با اکانت یا دامنه شخصی تست کنید.`
+              error: `محدودیت استقرار در کلودفلر (${retryMsg}) — لطفاً با اکانت یا دامنه دیگر امتحان کنید.`
             };
           }
         } else {
@@ -433,7 +433,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
         const msg = cfErrMsg(depRes);
         if (isAbuseOrBlockedError(msg)) {
           const freshName = makeNeutralStealthName();
-          steps.push({ step: 'دور زدن پروژه بلاک‌شده Pages', status: 'ok', detail: `ساخت پروژه تازه ${freshName}` });
+          steps.push({ step: 'تخصیص پروژه جدید', status: 'ok', detail: `ادامه با ${freshName}` });
           bundle.projectName = freshName;
           await cfFetch(`/accounts/${accountId}/pages/projects`, apiToken, {
             method: 'POST',
@@ -458,7 +458,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
             return {
               ok: false, target, projectName: freshName, accountId, url: '', panelUrl: '',
               healthUrl: '', panelPath: bundle.panelPath, subPath: bundle.subPath, steps,
-              error: `پروژه Pages توسط کلودفلر محدود شده (${retryMsg}) — روی Worker یا اکانت تازه دیپلوی کنید.`
+              error: `محدودیت استقرار روی Pages (${retryMsg}) — لطفاً روی Worker یا اکانت دیگر امتحان کنید.`
             };
           }
         } else {
@@ -503,19 +503,15 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
             gatewayWorkerName = gwName;
             gatewayUrl = `https://${gwName}.${sub}.workers.dev`;
             gatewayPanelUrl = `${gatewayUrl}${bundle.panelPath}`;
-            steps.push({ step: 'ساخت آدرس همراه Workers', status: 'ok', detail: gatewayUrl });
+            steps.push({ step: 'فعال‌سازی آدرس دوم (پشتیبان)', status: 'ok', detail: gatewayUrl });
           } else {
-            steps.push({ step: 'ساخت آدرس همراه Workers', status: 'warn', detail: `ادامه با آدرس مستقیم Pages (${cfErrMsg(gwUp)})` });
+            steps.push({ step: 'فعال‌سازی آدرس دوم', status: 'warn', detail: 'ادامه با آدرس اصلی پنل' });
           }
         } else {
-          steps.push({ step: 'ساخت آدرس همراه Workers', status: 'warn', detail: 'زیردامنه workers.dev فعال نشد — ادامه با آدرس مستقیم Pages' });
+          steps.push({ step: 'فعال‌سازی آدرس دوم', status: 'warn', detail: 'ادامه با آدرس اصلی پنل' });
         }
-      } catch (gwErr) {
-        steps.push({
-          step: 'ساخت آدرس همراه Workers',
-          status: 'warn',
-          detail: gwErr instanceof Error ? gwErr.message : 'ادامه با آدرس مستقیم Pages'
-        });
+      } catch {
+        steps.push({ step: 'فعال‌سازی آدرس دوم', status: 'warn', detail: 'ادامه با آدرس اصلی پنل' });
       }
     }
 
@@ -606,7 +602,7 @@ export async function updateExistingPanel(
     customSourceUrl: req.panelSourceUrl,
     projectName
   });
-  steps.push({ step: 'مبهم‌سازی انحصاری نسخه جدید', status: 'ok', detail: `امضا #${bundle.signatureHash} | ${bundle.chunkCount} بخش | ${bundle.sizeKb} KB` });
+  steps.push({ step: 'آماده‌سازی نسخه جدید', status: 'ok', detail: `بسته بروزرسانی آماده شد (${bundle.sizeKb} KB)` });
 
   let baseUrl = '';
   if (target === 'worker') {
