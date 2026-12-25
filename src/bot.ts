@@ -1768,6 +1768,7 @@ async function runDeployFlow(
       target: result.target,
       project_name: result.projectName,
       url: result.url,
+      gateway_url: result.gatewayUrl || '',
       panel_path: result.panelPath,
       sub_path: result.subPath,
       cf_account_id: cred.accountId,
@@ -1778,23 +1779,38 @@ async function runDeployFlow(
       .map((s) => `${s.status === 'ok' ? '[OK]' : s.status === 'warn' ? '[!]' : '[X]'} <b>${escapeHtml(s.step)}:</b> ${escapeHtml(s.detail)}`)
       .join('\n');
 
+    const linkLines = result.gatewayPanelUrl
+      ? [
+          `آدرس ۱ (همراه Workers — پروکسی تلگرام):`,
+          `<a href="${escapeHtml(result.gatewayPanelUrl)}">${escapeHtml(result.gatewayPanelUrl)}</a>`,
+          `آدرس ۲ (مستقیم Pages — هسته اصلی):`,
+          `<a href="${escapeHtml(result.panelUrl)}">${escapeHtml(result.panelUrl)}</a>`
+        ]
+      : [`لینک پنل: <a href="${escapeHtml(result.panelUrl)}">${escapeHtml(result.panelUrl)}</a>`];
+
+    const kbRows: Array<Array<Record<string, unknown>>> = result.gatewayPanelUrl
+      ? [
+          [{ text: 'ورود سریع (آدرس Workers)', url: result.gatewayPanelUrl, style: 'success' }],
+          [{ text: 'ورود مستقیم (آدرس Pages)', url: result.panelUrl, style: 'primary' }],
+          [{ text: 'پنل‌های من', callback_data: 'menu:panels' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]
+        ]
+      : [
+          [{ text: 'ورود به پنل MiLiOS', url: result.panelUrl, style: 'success' }],
+          [{ text: 'پنل‌های من', callback_data: 'menu:panels', style: 'primary' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]
+        ];
+
     await renderView(
       env, token, chatId, userId,
       [
         '<b>[■■■■■] ۱۰۰٪ — پنل MiLiOS با موفقیت مستقر شد!</b>',
         '',
         `بستر: <code>${result.target}</code> | پروژه: <code>${escapeHtml(result.projectName)}</code>`,
-        `لینک پنل: <a href="${escapeHtml(result.panelUrl)}">${escapeHtml(result.panelUrl)}</a>`,
+        ...linkLines,
         `مسیر ساب: <code>${escapeHtml(result.subPath)}</code>`,
         '',
         stepLines
       ].join('\n'),
-      {
-        inline_keyboard: [
-          [{ text: 'ورود به پنل MiLiOS', url: result.panelUrl, style: 'success' }],
-          [{ text: 'پنل‌های من', callback_data: 'menu:panels', style: 'primary' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]
-        ]
-      },
+      { inline_keyboard: kbRows },
       activeId
     );
   } else {
@@ -1924,13 +1940,23 @@ async function showPanelsView(env: Env, token: string, chatId: number, userId: s
 
 async function showPanelDetailView(env: Env, token: string, chatId: number, userId: string, p: SavedPanel, idx: number, msgId?: number): Promise<void> {
   const fullUrl = `${p.url.replace(/\/+$/, '')}${p.panel_path}`;
-  const rows: Array<Array<Record<string, unknown>>> = [
-    [{ text: 'ورود به پنل', url: fullUrl, style: 'success' }],
-    [
-      { text: 'تست پینگ و پزشک ۱۱۰۱', callback_data: `panel:ping:${idx}`, style: 'primary' },
-      { text: 'آپدیت و تعمیر هسته', callback_data: `upd:${p.target}:${p.project_name}`, style: 'success' }
-    ]
-  ];
+  const gwFullUrl = p.gateway_url ? `${p.gateway_url.replace(/\/+$/, '')}${p.panel_path}` : '';
+  const rows: Array<Array<Record<string, unknown>>> = gwFullUrl
+    ? [
+        [{ text: 'ورود سریع (آدرس Workers)', url: gwFullUrl, style: 'success' }],
+        [{ text: 'ورود مستقیم (آدرس Pages)', url: fullUrl, style: 'primary' }],
+        [
+          { text: 'تست پینگ و پزشک ۱۱۰۱', callback_data: `panel:ping:${idx}`, style: 'primary' },
+          { text: 'آپدیت و تعمیر هسته', callback_data: `upd:${p.target}:${p.project_name}`, style: 'success' }
+        ]
+      ]
+    : [
+        [{ text: 'ورود به پنل', url: fullUrl, style: 'success' }],
+        [
+          { text: 'تست پینگ و پزشک ۱۱۰۱', callback_data: `panel:ping:${idx}`, style: 'primary' },
+          { text: 'آپدیت و تعمیر هسته', callback_data: `upd:${p.target}:${p.project_name}`, style: 'success' }
+        ]
+      ];
   if (p.target === 'worker') {
     rows.push([{ text: 'تنظیم Smart Placement', callback_data: `panel:place:${idx}` }, { text: 'حذف پنل', callback_data: `panel:delask:${idx}`, style: 'danger' }]);
   } else {
@@ -1938,13 +1964,20 @@ async function showPanelDetailView(env: Env, token: string, chatId: number, user
   }
   rows.push([{ text: 'بازگشت به پنل‌های من', callback_data: 'menu:panels' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]);
 
+  const detailLinks = gwFullUrl
+    ? [
+        `آدرس همراه (Workers): <a href="${escapeHtml(gwFullUrl)}">${escapeHtml(gwFullUrl)}</a>`,
+        `آدرس مستقیم (Pages): <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`
+      ]
+    : [`آدرس پنل: <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`];
+
   await renderView(
     env, token, chatId, userId,
     [
       `<b>مدیریت پنل: ${escapeHtml(p.project_name)}</b>`,
       '',
       `بستر: <code>${p.target}</code>`,
-      `آدرس پنل: <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`,
+      ...detailLinks,
       `مسیر اشتراک: <code>${escapeHtml(p.sub_path)}</code>`
     ].join('\n'),
     { inline_keyboard: rows },

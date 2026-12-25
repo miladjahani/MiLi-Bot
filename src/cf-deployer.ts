@@ -1,5 +1,5 @@
 import { CURATED_PROXY_POOL } from './proxy-data';
-import { fetchAndPreparePanelBundle } from './sanitizer';
+import { buildPagesEdgeGatewayBundle, fetchAndPreparePanelBundle } from './sanitizer';
 import type { DeployRequest, DeployResult, DeployStepLog, DeployTarget, Env, UpdatePanelRequest } from './types';
 
 const CF_API = 'https://api.cloudflare.com/client/v4';
@@ -136,21 +136,25 @@ export async function listCloudflareDeployments(apiToken: string): Promise<{
     cfFetch<Array<{ name: string; subdomain?: string; created_on?: string }>>(`/accounts/${accId}/pages/projects`, apiToken)
   ]);
 
+  const pages = (pRes.success && Array.isArray(pRes.result) ? pRes.result : [])
+    .filter((p) => !p.name.includes('mili-edge-bot') && !p.name.includes('mili-bot'))
+    .map((p) => ({
+      name: p.name,
+      url: `https://${p.subdomain || `${p.name}.pages.dev`}`,
+      target: 'pages' as const,
+      modifiedOn: p.created_on
+    }));
+
+  const companionWorkerNames = new Set(pages.map((p) => `${p.name.slice(0, 54)}-edge`));
+
   const workers = (wRes.success && Array.isArray(wRes.result) ? wRes.result : [])
-    .filter((w) => !w.id.includes('mili-edge-bot'))
+    .filter((w) => !w.id.includes('mili-edge-bot') && !companionWorkerNames.has(w.id))
     .map((w) => ({
       name: w.id,
       url: `https://${w.id}.${sub}.workers.dev`,
       target: 'worker' as const,
       modifiedOn: w.modified_on
     }));
-
-  const pages = (pRes.success && Array.isArray(pRes.result) ? pRes.result : []).filter((p) => !p.name.includes('mili-edge-bot') && !p.name.includes('mili-bot')).map((p) => ({
-    name: p.name,
-    url: `https://${p.subdomain || `${p.name}.pages.dev`}`,
-    target: 'pages' as const,
-    modifiedOn: p.created_on
-  }));
 
   return { ok: true, accountId: accId, subdomain: sub, workers, pages };
 }
@@ -469,6 +473,52 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
       steps.push({ step: 'آپلود Pages', status: 'ok', detail: baseUrl });
     }
 
+    let gatewayUrl: string | undefined;
+    let gatewayPanelUrl: string | undefined;
+    let gatewayWorkerName: string | undefined;
+
+    if (target === 'pages') {
+      try {
+        const sub = await ensureWorkersSubdomain(accountId, apiToken, cred.subdomain);
+        if (sub) {
+          const gwName = `${bundle.projectName.slice(0, 54)}-edge`;
+          const gwBundle = buildPagesEdgeGatewayBundle(`${bundle.projectName}.pages.dev`);
+          const gwMeta = {
+            main_module: 'worker.js',
+            compatibility_date: '2025-02-01'
+          };
+          const gwForm = new FormData();
+          gwForm.append('metadata', new Blob([JSON.stringify(gwMeta)], { type: 'application/json' }));
+          gwForm.append('worker.js', new Blob([gwBundle.code], { type: 'application/javascript+module' }), 'worker.js');
+
+          const gwUp = await cfFetch(`/accounts/${accountId}/workers/scripts/${gwName}`, apiToken, {
+            method: 'PUT',
+            body: gwForm
+          });
+          if (gwUp.success) {
+            await cfFetch(`/accounts/${accountId}/workers/scripts/${gwName}/subdomain`, apiToken, {
+              method: 'POST',
+              body: JSON.stringify({ enabled: true })
+            });
+            gatewayWorkerName = gwName;
+            gatewayUrl = `https://${gwName}.${sub}.workers.dev`;
+            gatewayPanelUrl = `${gatewayUrl}${bundle.panelPath}`;
+            steps.push({ step: 'ساخت آدرس همراه Workers', status: 'ok', detail: gatewayUrl });
+          } else {
+            steps.push({ step: 'ساخت آدرس همراه Workers', status: 'warn', detail: `ادامه با آدرس مستقیم Pages (${cfErrMsg(gwUp)})` });
+          }
+        } else {
+          steps.push({ step: 'ساخت آدرس همراه Workers', status: 'warn', detail: 'زیردامنه workers.dev فعال نشد — ادامه با آدرس مستقیم Pages' });
+        }
+      } catch (gwErr) {
+        steps.push({
+          step: 'ساخت آدرس همراه Workers',
+          status: 'warn',
+          detail: gwErr instanceof Error ? gwErr.message : 'ادامه با آدرس مستقیم Pages'
+        });
+      }
+    }
+
     const panelUrl = `${baseUrl}${bundle.panelPath}`;
     const healthUrl = `${baseUrl}/api/health`;
     // Smart ~15s edge propagation & SSL stabilization window before returning the link
@@ -507,7 +557,8 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
     return {
       ok: true, target, projectName: bundle.projectName, accountId, url: baseUrl, panelUrl,
       healthUrl, panelPath: bundle.panelPath, subPath: bundle.subPath, d1DatabaseId: d1Id || undefined,
-      d1DatabaseName: d1Name || undefined, seededProxies, bundleSizeKb: bundle.sizeKb, steps
+      d1DatabaseName: d1Name || undefined, seededProxies, bundleSizeKb: bundle.sizeKb,
+      gatewayUrl, gatewayPanelUrl, gatewayWorkerName, steps
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'خطای غیرمنتظره در استقرار';
@@ -686,6 +737,12 @@ export async function deleteCloudflareDeployment(
       ? `/accounts/${cred.accountId}/pages/projects/${projectName.trim()}`
       : `/accounts/${cred.accountId}/workers/scripts/${projectName.trim()}`;
   const res = await cfFetch(path, apiToken, { method: 'DELETE' });
+  if (target === 'pages' && res.success) {
+    try {
+      const gwName = `${projectName.trim().slice(0, 54)}-edge`;
+      await cfFetch(`/accounts/${cred.accountId}/workers/scripts/${gwName}`, apiToken, { method: 'DELETE' });
+    } catch {}
+  }
   return res.success ? { ok: true } : { ok: false, error: cfErrMsg(res) };
 }
 

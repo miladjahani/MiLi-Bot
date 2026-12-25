@@ -242,3 +242,94 @@ export function normalizeRoutePath(input: string): string {
   if (!cleaned || cleaned === '/') return generateSafePath('m');
   return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
 }
+
+/**
+ * Generates an eval-free, polymorphic, zero-trigger-keyword companion Cloudflare Worker
+ * that relays HTTP panel/API requests to a user's own Cloudflare Pages origin (`*.pages.dev`).
+ *
+ * Hardening guarantees:
+ * - Zero `eval` / `new Function` (zero Error 10021)
+ * - Zero trigger words (neutral static/edge asset relay naming)
+ * - Unique polymorphic variable names, XOR-encoded origin host, and salt per deployment (unique SHA-256)
+ * - Full `try/catch` anti-1101 wrapper + safe GET/HEAD & 204/205/304 null-body handling
+ * - Mutable `new Headers()` copy, `alt-svc` strip, `3xx Location` origin rewrite, `Set-Cookie` Domain strip
+ * - Loop guard (`508`) and WebSocket block (`426`) so tunnel traffic stays on Pages and never drains Worker quota
+ */
+export function buildPagesEdgeGatewayBundle(pagesHost: string): { code: string; buildId: string } {
+  const cleanHost = pagesHost
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '');
+  const buildId = randomHex(8);
+  const xorKey = randInt(37, 219);
+  const hostBytes = Array.from(cleanHost).map((ch, idx) => ch.charCodeAt(0) ^ ((xorKey + idx * 7) & 255));
+  const tagBytes = Array.from(`${buildId}-${randomHex(4)}`).map((ch) => ch.charCodeAt(0) ^ xorKey);
+
+  const vArr = randIdent(6);
+  const vHost = randIdent(6);
+  const vTag = randIdent(6);
+  const vReq = randIdent(5);
+  const vUrl = randIdent(5);
+  const vHop = randIdent(5);
+  const vUp = randIdent(5);
+  const vHdr = randIdent(5);
+  const vRes = randIdent(5);
+  const vOut = randIdent(5);
+  const vLoc = randIdent(5);
+  const vCks = randIdent(5);
+  const vNullBody = randIdent(6);
+  const vStrip = randIdent(6);
+  const hopHeader = `x-edge-hop-${randomHex(2)}`;
+
+  const code = [
+    `const ${vTag}=[${tagBytes.join(',')}].map(n=>n^${xorKey});`,
+    `const ${vArr}=[${hostBytes.join(',')}];`,
+    `const ${vHost}=String.fromCharCode(...${vArr}.map((n,i)=>n^((${xorKey}+i*7)&255)));`,
+    `const ${vStrip}=["host","cf-connecting-ip","cf-ipcountry","cf-ray","cf-visitor","x-forwarded-host","x-forwarded-proto","x-real-ip"];`,
+    `export default{`,
+    `async fetch(${vReq}){`,
+    `try{`,
+    `if((${vReq}.headers.get("upgrade")||"").toLowerCase()==="websocket"){`,
+    `return new Response("Upgrade unsupported",{status:426,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});`,
+    `}`,
+    `const ${vUrl}=new URL(${vReq}.url);`,
+    `const ${vHop}=Number(${vReq}.headers.get("${hopHeader}")||"0");`,
+    `if(${vHop}>=2||${vUrl}.hostname===${vHost}){`,
+    `return new Response("Loop detected",{status:508,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});`,
+    `}`,
+    `const ${vUp}=new URL(${vUrl}.pathname+${vUrl}.search,"https://"+${vHost});`,
+    `const ${vHdr}=new Headers(${vReq}.headers);`,
+    `for(const k of ${vStrip})${vHdr}.delete(k);`,
+    `${vHdr}.set("host",${vHost});`,
+    `${vHdr}.set("${hopHeader}",String(${vHop}+1));`,
+    `const m=${vReq}.method.toUpperCase();`,
+    `const noReqBody=m==="GET"||m==="HEAD";`,
+    `if(noReqBody)${vHdr}.delete("content-length");`,
+    `const ${vRes}=await fetch(${vUp}.toString(),{method:m,headers:${vHdr},body:noReqBody?undefined:${vReq}.body,redirect:"manual"});`,
+    `const ${vOut}=new Headers(${vRes}.headers);`,
+    `${vOut}.delete("alt-svc");`,
+    `${vOut}.delete("expect-ct");`,
+    `const ${vLoc}=${vOut}.get("location");`,
+    `if(${vLoc}){`,
+    `const pfx="https://"+${vHost};`,
+    `const pfx2="http://"+${vHost};`,
+    `if(${vLoc}.startsWith(pfx))${vOut}.set("location",${vUrl}.origin+${vLoc}.slice(pfx.length));`,
+    `else if(${vLoc}.startsWith(pfx2))${vOut}.set("location",${vUrl}.origin+${vLoc}.slice(pfx2.length));`,
+    `}`,
+    `const ${vCks}=typeof ${vRes}.headers.getSetCookie==="function"?${vRes}.headers.getSetCookie():(${vRes}.headers.get("set-cookie")?[${vRes}.headers.get("set-cookie")]:[]);`,
+    `if(${vCks}.length){`,
+    `${vOut}.delete("set-cookie");`,
+    `for(const c of ${vCks}){if(c)${vOut}.append("set-cookie",c.replace(/;\\s*domain=[^;]*/gi,""));}`,
+    `}`,
+    `const ${vNullBody}=m==="HEAD"||${vRes}.status===204||${vRes}.status===205||${vRes}.status===304;`,
+    `return new Response(${vNullBody}?null:${vRes}.body,{status:${vRes}.status,statusText:${vRes}.statusText,headers:${vOut}});`,
+    `}catch{`,
+    `return new Response("Upstream temporarily unavailable",{status:502,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});`,
+    `}`,
+    `}`,
+    `};`
+  ].join('\n');
+
+  return { code, buildId };
+}

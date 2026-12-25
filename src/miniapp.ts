@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.6.2</title>
+<title>MiLiOS Mini App v5.7.0</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.6.2 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.7.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -631,11 +631,11 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.6.2</span>
+          <span class="pill em" id="botOtaBadge">v5.7.0</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.6.2</b>
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.7.0</b>
           </div>
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
             <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
@@ -1179,16 +1179,40 @@ async function startAnimatedDeploy(){
     LOADED_PROJ_ACC_ID = '';
     loadSavedPanels();
     resBox.style.display = 'flex';
-    resBox.innerHTML = \`
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <b>پنل آماده است!</b><span class="pill">\${r.target.toUpperCase()}</span>
-      </div>
-      <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--sky)">\${r.panelUrl}</div>
-      <div class="row2">
-        <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود به پنل</button>
-        <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی لینک</button>
-      </div>
-    \`;
+    if (r.gatewayPanelUrl) {
+      resBox.innerHTML = \`
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b>پنل آماده است! (۲ آدرس فعال)</b><span class="pill vio">PAGES + WORKERS</span>
+        </div>
+        <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:11px;color:var(--em);font-weight:700">آدرس ۱ — همراه Workers (پروکسی تلگرام / دسترسی سریع)</div>
+          <div class="mono" style="font-size:11px;word-break:break-all;color:var(--em);direction:ltr;text-align:left">\${r.gatewayPanelUrl}</div>
+          <div class="row2">
+            <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.gatewayPanelUrl}')">ورود با Workers</button>
+            <button class="btn sm" type="button" onclick="cp('\${r.gatewayPanelUrl}')">کپی Workers</button>
+          </div>
+        </div>
+        <div style="padding:8px 10px;border-radius:12px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.22);display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:11px;color:var(--sky);font-weight:700">آدرس ۲ — مستقیم Pages (هسته اصلی)</div>
+          <div class="mono" style="font-size:11px;word-break:break-all;color:var(--sky);direction:ltr;text-align:left">\${r.panelUrl}</div>
+          <div class="row2">
+            <button class="btn sm btn-sky" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود مستقیم Pages</button>
+            <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی Pages</button>
+          </div>
+        </div>
+      \`;
+    } else {
+      resBox.innerHTML = \`
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b>پنل آماده است!</b><span class="pill">\${r.target.toUpperCase()}</span>
+        </div>
+        <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--sky);direction:ltr;text-align:left">\${r.panelUrl}</div>
+        <div class="row2">
+          <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود به پنل</button>
+          <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی لینک</button>
+        </div>
+      \`;
+    }
   } else {
     document.getElementById('progFill').style.background = 'var(--rose)';
     document.getElementById('progLabel').textContent = 'خطا در استقرار';
@@ -1405,6 +1429,30 @@ async function loadSavedPanels(){
   }
   const richHtml = list.map(p => {
     const fullUrl = (p.url || '').replace(/\\/+$/, '') + (p.panel_path || '');
+    const gwFullUrl = p.gateway_url ? (p.gateway_url || '').replace(/\\/+$/, '') + (p.panel_path || '') : '';
+    if (gwFullUrl) {
+      return \`
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <b class="mono" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis">\${p.project_name}</b>
+            <span class="pill vio">PAGES + WORKERS</span>
+          </div>
+          <div style="font-size:10px;color:var(--em);font-weight:700">همراه Workers (پروکسی تلگرام):</div>
+          <div class="mono" style="font-size:10.5px;color:var(--em);overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left">\${gwFullUrl}</div>
+          <div class="row2">
+            <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${gwFullUrl}')">باز کردن Workers</button>
+            <button class="btn sm" type="button" onclick="cp('\${gwFullUrl}')">کپی Workers</button>
+          </div>
+          <div style="font-size:10px;color:var(--mu);font-weight:700;margin-top:2px">مستقیم Pages:</div>
+          <div class="mono" style="font-size:10.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left">\${fullUrl}</div>
+          <div class="row3">
+            <button class="btn sm btn-sky" type="button" onclick="openExternalUrl('\${fullUrl}')">باز کردن Pages</button>
+            <button class="btn sm" type="button" onclick="cp('\${fullUrl}')">کپی Pages</button>
+            <button class="btn sm btn-amb" type="button" onclick="goTab('tools');document.getElementById('testUrl').value='\${p.url}';runAnimatedPing()">تست پینگ</button>
+          </div>
+        </div>
+      \`;
+    }
     return \`
       <div class="sub-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">

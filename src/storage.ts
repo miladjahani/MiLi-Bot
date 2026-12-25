@@ -80,6 +80,7 @@ export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | '
           target TEXT NOT NULL,
           project_name TEXT NOT NULL,
           url TEXT NOT NULL,
+          gateway_url TEXT DEFAULT '',
           panel_path TEXT NOT NULL,
           sub_path TEXT NOT NULL,
           cf_account_id TEXT DEFAULT '',
@@ -122,9 +123,12 @@ export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | '
         env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_deploy_time ON deploy_logs(created_at)`),
         env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_error_time ON error_logs(created_at)`)
       ]);
-      // Self-healing migration for existing bot_users table
+      // Self-healing migrations for existing tables
       try {
         await env.DB.prepare(`ALTER TABLE bot_users ADD COLUMN last_seen INTEGER DEFAULT 0`).run();
+      } catch {}
+      try {
+        await env.DB.prepare(`ALTER TABLE deployed_panels ADD COLUMN gateway_url TEXT DEFAULT ''`).run();
       } catch {}
       schemaReady = true;
       return { mode: 'd1', ok: true };
@@ -334,8 +338,8 @@ export async function savePanelRecord(env: Env, panel: SavedPanel): Promise<void
     try {
       await env.DB.prepare(
         `INSERT OR REPLACE INTO deployed_panels
-         (id, tg_user_id, target, project_name, url, panel_path, sub_path, cf_account_id, d1_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, tg_user_id, target, project_name, url, gateway_url, panel_path, sub_path, cf_account_id, d1_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           panel.id,
@@ -343,6 +347,7 @@ export async function savePanelRecord(env: Env, panel: SavedPanel): Promise<void
           panel.target,
           panel.project_name,
           panel.url,
+          panel.gateway_url || '',
           panel.panel_path,
           panel.sub_path,
           panel.cf_account_id,
@@ -351,7 +356,29 @@ export async function savePanelRecord(env: Env, panel: SavedPanel): Promise<void
         )
         .run();
       return;
-    } catch {}
+    } catch {
+      try {
+        await env.DB.prepare(
+          `INSERT OR REPLACE INTO deployed_panels
+           (id, tg_user_id, target, project_name, url, panel_path, sub_path, cf_account_id, d1_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+          .bind(
+            panel.id,
+            panel.tg_user_id,
+            panel.target,
+            panel.project_name,
+            panel.url,
+            panel.panel_path,
+            panel.sub_path,
+            panel.cf_account_id,
+            panel.d1_id,
+            panel.created_at
+          )
+          .run();
+        return;
+      } catch {}
+    }
   }
   if (env.KV) {
     try {
@@ -725,6 +752,7 @@ export async function importUserBackup(
         target: p.target === 'pages' ? 'pages' : 'worker',
         project_name: projectName,
         url,
+        gateway_url: String(p.gateway_url || '').trim(),
         panel_path: String(p.panel_path || '/').trim() || '/',
         sub_path: String(p.sub_path || '/sub').trim() || '/sub',
         cf_account_id: String(p.cf_account_id || '').trim(),
@@ -798,6 +826,7 @@ export async function importFullAdminDatabase(
         target: p.target === 'pages' ? 'pages' : 'worker',
         project_name: name,
         url,
+        gateway_url: String(p.gateway_url || ''),
         panel_path: String(p.panel_path || '/'),
         sub_path: String(p.sub_path || '/sub'),
         cf_account_id: String(p.cf_account_id || ''),

@@ -49,6 +49,9 @@ export interface DeployResult {
   d1DatabaseName?: string;
   seededProxies?: number;
   bundleSizeKb?: number;
+  gatewayUrl?: string;
+  gatewayPanelUrl?: string;
+  gatewayWorkerName?: string;
   steps: DeployStepLog[];
   error?: string;
 }
@@ -59,6 +62,7 @@ export interface SavedPanel {
   target: DeployTarget;
   project_name: string;
   url: string;
+  gateway_url?: string;
   panel_path: string;
   sub_path: string;
   cf_account_id: string;
