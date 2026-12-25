@@ -1,4 +1,3 @@
-import { getEffectiveGatewayPool, toGatewayUrl } from './gateway';
 import {
   buildAutoTokenUrl,
   deleteCloudflareDeployment,
@@ -588,8 +587,7 @@ export async function setupTelegramBot(
 
   const secret = await deriveWebhookSecret(token);
   const webhookUrl = `${origin}/webhook/${secret}`;
-  const gateways = await getEffectiveGatewayPool(env);
-  const miniAppUrl = toGatewayUrl(`${origin}/webapp`, gateways);
+  const miniAppUrl = `${origin}/webapp`;
 
   const wh = await tgCall(token, 'setWebhook', {
     url: webhookUrl,
@@ -713,10 +711,9 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
   ].join('\n');
 }
 
-function mainKeyboard(origin: string, admin = false, gateways: string[] = []) {
-  const miniAppUrl = toGatewayUrl(`${origin}/webapp`, gateways);
+function mainKeyboard(origin: string, admin = false) {
   const rows: Array<Array<Record<string, unknown>>> = [
-    [{ text: 'باز کردن مینی‌اپ MiLiOS', web_app: { url: miniAppUrl }, style: 'primary' }],
+    [{ text: 'باز کردن مینی‌اپ MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
     [
       { text: 'نصب روی Worker (پیش‌فرض)', callback_data: 'deploy:worker', style: 'success' },
       { text: 'نصب روی Pages', callback_data: 'deploy:pages', style: 'primary' }
@@ -822,7 +819,7 @@ async function handleMessage(env: Env, token: string, msg: TgMessage, origin: st
     await saveSession(env, sess);
     // Reset stored message id on /start so a fresh single dashboard message is anchored cleanly
     await setBotSetting(env, `ui_msg:${userId}`, '');
-    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin, await getEffectiveGatewayPool(env)));
+    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin));
     return;
   }
   if (text.startsWith('/panels')) {
@@ -1095,7 +1092,7 @@ ${grLine}`,
 
   // Fallback for random text: delete message and refresh single dashboard in place
   await tryDeleteMsg(token, chatId, msg.message_id);
-  await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin, await getEffectiveGatewayPool(env)));
+  await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin));
 }
 
 async function handleCallback(
@@ -1140,7 +1137,7 @@ async function handleCallback(
     }
     await tgCall(token, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'عضویت تأیید شد!' });
     const sess = await getSession(env, userId);
-    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin, await getEffectiveGatewayPool(env)), msgId);
+    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin), msgId);
     return;
   }
 
@@ -1164,7 +1161,7 @@ async function handleCallback(
   if (data === 'menu:home') {
     sess.step = 'idle';
     await saveSession(env, sess);
-    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin, await getEffectiveGatewayPool(env)), msgId);
+    await renderView(env, token, chatId, userId, mainText(await resolveBotCfAccount(env, userId, sess)), mainKeyboard(origin, admin), msgId);
     return;
   }
 
@@ -1750,29 +1747,20 @@ async function runDeployFlow(
       .map((s) => `${s.status === 'ok' ? '[OK]' : s.status === 'warn' ? '[!]' : '[X]'} <b>${escapeHtml(s.step)}:</b> ${escapeHtml(s.detail)}`)
       .join('\n');
 
-    const gateways = await getEffectiveGatewayPool(env);
-    const gwPanelUrl = toGatewayUrl(result.panelUrl, gateways);
-    const hasGw = gwPanelUrl !== result.panelUrl;
-    const depButtons: Array<Record<string, unknown>> = hasGw
-      ? [{ text: 'ورود بدون فیلترشکن (Gateway)', url: gwPanelUrl, style: 'success' }, { text: 'لینک مستقیم CF', url: result.panelUrl }]
-      : [{ text: 'ورود به پنل MiLiOS', url: result.panelUrl, style: 'success' }];
     await renderView(
       env, token, chatId, userId,
       [
         '<b>[■■■■■] ۱۰۰٪ — پنل MiLiOS با موفقیت مستقر شد!</b>',
         '',
         `بستر: <code>${result.target}</code> | پروژه: <code>${escapeHtml(result.projectName)}</code>`,
-        hasGw
-          ? `لینک بدون فیلترشکن: <a href="${escapeHtml(gwPanelUrl)}">${escapeHtml(gwPanelUrl)}</a>`
-          : `لینک پنل: <a href="${escapeHtml(result.panelUrl)}">${escapeHtml(result.panelUrl)}</a>`,
-        ...(hasGw ? [`لینک مستقیم کلودفلر: <code>${escapeHtml(result.panelUrl)}</code>`] : []),
+        `لینک پنل: <a href="${escapeHtml(result.panelUrl)}">${escapeHtml(result.panelUrl)}</a>`,
         `مسیر ساب: <code>${escapeHtml(result.subPath)}</code>`,
         '',
         stepLines
       ].join('\n'),
       {
         inline_keyboard: [
-          depButtons,
+          [{ text: 'ورود به پنل MiLiOS', url: result.panelUrl, style: 'success' }],
           [{ text: 'پنل‌های من', callback_data: 'menu:panels', style: 'primary' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]
         ]
       },
@@ -1905,12 +1893,8 @@ async function showPanelsView(env: Env, token: string, chatId: number, userId: s
 
 async function showPanelDetailView(env: Env, token: string, chatId: number, userId: string, p: SavedPanel, idx: number, msgId?: number): Promise<void> {
   const fullUrl = `${p.url.replace(/\/+$/, '')}${p.panel_path}`;
-  const gwUrl = toGatewayUrl(fullUrl, await getEffectiveGatewayPool(env));
-  const hasGw = gwUrl !== fullUrl;
   const rows: Array<Array<Record<string, unknown>>> = [
-    hasGw
-      ? [{ text: 'ورود بدون فیلترشکن', url: gwUrl, style: 'success' }, { text: 'لینک مستقیم CF', url: fullUrl }]
-      : [{ text: 'ورود به پنل', url: fullUrl, style: 'success' }],
+    [{ text: 'ورود به پنل', url: fullUrl, style: 'success' }],
     [
       { text: 'تست پینگ و پزشک ۱۱۰۱', callback_data: `panel:ping:${idx}`, style: 'primary' },
       { text: 'آپدیت و تعمیر هسته', callback_data: `upd:${p.target}:${p.project_name}`, style: 'success' }
@@ -2016,7 +2000,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
         [{ text: '📢 پیام همگانی', callback_data: 'admin:broadcast', style: 'primary' }, { text: sec.maintenance_mode ? '✅ خروج از تعمیرات' : '🔧 حالت تعمیرات', callback_data: 'admin:toggle_maint' }],
         [{ text: 'گزارش خطاها', callback_data: 'admin:errors', style: 'danger' }, { text: 'تعویض توکن ربات', callback_data: 'admin:swap_token' }],
         [{ text: 'گروه اجباری', callback_data: 'admin:group_id' }, { text: '🔄 بروزرسانی', callback_data: 'admin:home', style: 'success' }],
-        [{ text: '🚀 باز کردن پنل کامل مدیریت در مینی‌اپ', web_app: { url: toGatewayUrl(`${origin}/webapp`, await getEffectiveGatewayPool(env)) }, style: 'primary' }],
+        [{ text: '🚀 باز کردن پنل کامل مدیریت در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
         backHomeRow()
       ]
     },
@@ -2030,7 +2014,7 @@ async function runBroadcastFlow(env: Env, token: string, chatId: number, userId:
   await renderView(
     env, token, chatId, userId,
     `<b>ارسال همگانی تکمیل شد!</b>\nکل کاربران: <b>${res.total}</b>\nموفق: <b>${res.sent}</b> | ناموفق: <b>${res.failed}</b>`,
-    { inline_keyboard: [[{ text: 'بازگشت به داشبورد ادمین', callback_data: 'admin:home' }], [{ text: 'اپلیکیشن MiLiOS', web_app: { url: toGatewayUrl(`${origin}/webapp`, await getEffectiveGatewayPool(env)) } }]] },
+    { inline_keyboard: [[{ text: 'بازگشت به داشبورد ادمین', callback_data: 'admin:home' }], [{ text: 'اپلیکیشن MiLiOS', web_app: { url: `${origin}/webapp` } }]] },
     activeId
   );
 }

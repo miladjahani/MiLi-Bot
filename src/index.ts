@@ -1,4 +1,3 @@
-import { getEffectiveGatewayPool, parseGatewayPool, toGatewayUrl } from './gateway';
 import {
   broadcastBatchUsers,
   broadcastToAllUsers,
@@ -134,7 +133,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.6.0',
+          version: '5.5.0',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -222,7 +221,6 @@ export default {
             ok: true,
             ...stats,
             force_group_chat_id: groupChatId,
-            gateway_urls: (await getEffectiveGatewayPool(env)).join('\n'),
             has_custom_token: hasCustomToken,
             metrics,
             security,
@@ -313,7 +311,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.6.0';
+          let latest = '5.5.0';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -325,9 +323,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.6.0',
+            current: '5.5.0',
             latest,
-            updateAvailable: latest !== '5.6.0',
+            updateAvailable: latest !== '5.5.0',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -379,7 +377,6 @@ export default {
         if (path === '/api/admin/settings' && request.method === 'POST') {
           const body = (await request.json()) as {
             force_group_chat_id?: string;
-            gateway_urls?: string;
             max_tokens_alert?: number;
             max_deploys_per_day?: number;
             auto_block_on_token_abuse?: boolean;
@@ -389,16 +386,10 @@ export default {
             const norm = normalizeForceChatId(body.force_group_chat_id);
             await setBotSetting(env, 'force_group_chat_id', norm);
           }
-          if (typeof body.gateway_urls === 'string') {
-            const cleanedPool = parseGatewayPool(body.gateway_urls);
-            await setBotSetting(env, 'gateway_urls', cleanedPool.length ? cleanedPool.join('\n') : 'off');
-            await setupTelegramBot(env, origin).catch(() => null);
-          }
           const security = await saveAdminSecuritySettings(env, body);
           const tok = await getActiveBotToken(env);
           const diag = typeof body.force_group_chat_id === 'string' && tok ? await diagnoseForceJoin(env, tok, tgUser.id) : null;
-          const activeGateways = await getEffectiveGatewayPool(env);
-          return json({ ok: true, force_group_chat_id: await getEffectiveForceGroupId(env), gateway_urls: activeGateways.join('\n'), gateways: activeGateways, security, diag });
+          return json({ ok: true, force_group_chat_id: await getEffectiveForceGroupId(env), security, diag });
         }
 
         if (path === '/api/admin/backup' && request.method === 'GET') {
@@ -446,14 +437,13 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.6.0',
+            version: '5.5.0',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
             membership,
             access: userAccess,
-            quota,
-            gateways: await getEffectiveGatewayPool(env)
+            quota
           });
         }
 
@@ -575,7 +565,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.6.0',
+            version: '5.5.0',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -761,11 +751,6 @@ export default {
               created_at: Date.now()
             });
           }
-          if (result.ok) {
-            const gwPool = await getEffectiveGatewayPool(env);
-            const gwUrl = toGatewayUrl(result.panelUrl, gwPool);
-            if (gwUrl !== result.panelUrl) result.gatewayUrl = gwUrl;
-          }
           return json(result, result.ok ? 200 : 400);
         }
 
@@ -830,7 +815,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.6.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.5.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
       );
     } catch (err) {
