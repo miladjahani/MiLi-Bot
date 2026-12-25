@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.5.0</title>
+<title>MiLiOS Mini App v5.6.1</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.5.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.6.1 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -631,11 +631,11 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.5.0</span>
+          <span class="pill em" id="botOtaBadge">v5.6.1</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.5.0</b>
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.6.1</b>
           </div>
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
             <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
@@ -732,6 +732,31 @@ input:focus,textarea:focus{border-color:var(--em)}
     </button>
   </div>
 </nav>
+
+<!-- Delete Cloudflare Account Confirmation Modal -->
+<div class="sheet-bg" id="delAccModal" onclick="if(event.target===this)closeDelAccModal()">
+  <div class="sheet">
+    <div class="sheet-bar"></div>
+    <div class="c-head">
+      <div class="c-title" style="color:var(--rose)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        <span>تأیید حذف حساب کلودفلر</span>
+      </div>
+      <button class="btn sm" style="width:auto;padding:5px 10px" type="button" onclick="closeDelAccModal()">بستن</button>
+    </div>
+    <div class="sub-card" style="border-color:rgba(244,63,94,.35);background:rgba(244,63,94,.06);padding:10px 12px">
+      <div style="font-size:13px;font-weight:700" id="delAccName">--</div>
+      <div class="mono" style="font-size:11px;color:var(--mu);margin-top:3px" id="delAccMeta">--</div>
+    </div>
+    <div style="font-size:12px;color:var(--tx2);line-height:1.7">
+      آیا از حذف این حساب کلودفلر مطمئن هستید؟ پنل‌های مستقرشده روی کلودفلر حذف نمی‌شوند، اما توکن این حساب از ربات پاک خواهد شد.
+    </div>
+    <div class="row2">
+      <button class="btn btn-rose" id="confirmDelAccBtn" type="button" onclick="confirmRemoveCfAccount()">بله، حذف شود</button>
+      <button class="btn" type="button" onclick="closeDelAccModal()">انصراف</button>
+    </div>
+  </div>
+</div>
 
 <!-- Admin User Detail Bottom Sheet -->
 <div class="sheet-bg" id="userModal" onclick="if(event.target===this)closeUserModal()">
@@ -927,12 +952,36 @@ async function selectCfAccount(id, reloadProjects){
   if (reloadProjects) loadCfProjects();
 }
 
-async function removeCfAccount(id){
+let PENDING_DEL_ACC_ID = '';
+function removeCfAccount(id){
+  const acc = CF_ACCOUNTS.find(a => a.id === id);
+  PENDING_DEL_ACC_ID = id;
+  const nameEl = document.getElementById('delAccName');
+  const metaEl = document.getElementById('delAccMeta');
+  if (nameEl) nameEl.textContent = acc ? acc.label : 'حساب کلودفلر';
+  if (metaEl) metaEl.textContent = acc ? ((acc.token_masked || '') + (acc.cf_account_id ? ' · ' + acc.cf_account_id.slice(0, 8) : '')) : id;
+  const m = document.getElementById('delAccModal');
+  if (m) m.classList.add('show');
+  haptic('light');
+}
+function closeDelAccModal(){
+  PENDING_DEL_ACC_ID = '';
+  const m = document.getElementById('delAccModal');
+  if (m) m.classList.remove('show');
+}
+async function confirmRemoveCfAccount(){
+  const id = PENDING_DEL_ACC_ID;
+  if (!id) return closeDelAccModal();
+  const btn = document.getElementById('confirmDelAccBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'در حال حذف...'; }
   const r = await api('/api/miniapp/accounts/delete', { method:'POST', body:JSON.stringify({ id }) });
+  if (btn) { btn.disabled = false; btn.textContent = 'بله، حذف شود'; }
+  closeDelAccModal();
   if (!r.ok) return toast(r.error || 'خطا در حذف حساب');
   CF_ACCOUNTS = r.accounts || [];
   renderCfAccounts();
   toast('حساب حذف شد');
+  haptic('medium');
 }
 
 let IS_ADMIN = false;

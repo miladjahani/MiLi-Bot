@@ -1260,6 +1260,37 @@ async function handleCallback(
   }
   if (data.startsWith('cfacc:del:')) {
     const accRecId = data.slice('cfacc:del:'.length);
+    const accounts = await listCfAccounts(env, userId);
+    const targetAcc = accounts.find((a) => a.id === accRecId);
+    if (!targetAcc) {
+      await showTokenView(env, token, chatId, userId, sess.cf_api_token, sess.cf_account_id, msgId);
+      return;
+    }
+    await renderView(
+      env,
+      token,
+      chatId,
+      userId,
+      [
+        '<b>تأیید حذف حساب کلودفلر</b>',
+        '',
+        `حساب: <b>${escapeHtml(targetAcc.label)}</b> (<code>${escapeHtml(maskCfToken(targetAcc.api_token))}</code>)`,
+        'آیا از حذف این حساب از ربات مطمئن هستید؟ (پنل‌های مستقرشده روی کلودفلر حذف نمی‌شوند.)'
+      ].join('\n'),
+      {
+        inline_keyboard: [
+          [
+            { text: 'بله، حذف شود', callback_data: `cfacc:delok:${accRecId}`, style: 'danger' },
+            { text: 'انصراف', callback_data: 'menu:token' }
+          ]
+        ]
+      },
+      msgId
+    );
+    return;
+  }
+  if (data.startsWith('cfacc:delok:')) {
+    const accRecId = data.slice('cfacc:delok:'.length);
     await deleteCfAccount(env, userId, accRecId);
     const active = await getActiveCfAccount(env, userId);
     sess.cf_api_token = active ? active.api_token : '';
