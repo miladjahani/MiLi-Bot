@@ -45,14 +45,14 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.6.1');
+assert.equal(healthJson.version, '5.6.2');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
 const appRes = await worker.fetch(new Request('https://bot.mili.dev/webapp'), env, ctx);
 assert.equal(appRes.status, 200);
 const appHtml = await appRes.text();
-assert.ok(appHtml.includes('telegram-web-app.js'), 'Missing Telegram WebApp SDK');
+assert.ok(appHtml.includes('/tg-webapp.js'), 'Missing Telegram WebApp SDK');
 assert.ok(appHtml.includes('MiLiOS Deployer'), 'Missing MiLiOS Mini App branding');
 assert.ok(appHtml.includes('/auto-token'), 'Missing Auto-Token URL');
 assert.ok(appHtml.includes('/api/miniapp/update'), 'Missing Panel Update API hook');
@@ -62,6 +62,7 @@ assert.ok(appHtml.includes('disableGroupCheck'), 'Missing one-tap disable group 
 const scriptMatch = appHtml.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(scriptMatch && scriptMatch[1].length > 1000, 'Missing inline Mini App <script>');
 new Function(scriptMatch[1]);
+assert.ok(appHtml.includes('src="/tg-webapp.js"') && !appHtml.includes('https://telegram.org/js/telegram-web-app.js'), 'MiniApp must use same-origin /tg-webapp.js');
 assert.ok(appHtml.includes('id="delAccModal"') && appHtml.includes('confirmRemoveCfAccount'), 'Missing delete account confirmation modal');
 console.log('[PASS] /webapp renders Single-Page MiLiOS Mini App & inline JS syntax verified');
 
