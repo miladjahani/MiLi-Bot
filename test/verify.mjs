@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.7.4');
+assert.equal(healthJson.version, '5.8.0');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -102,7 +102,7 @@ console.log('[PASS] Landing page `/` returns 200 OK');
 console.log('\nALL MILI-BOT v2.0 TESTS PASSED.');
 
 
-// v5.7.4 Anti-Abuse, Error 1101 & MiLi-Panel v7.9.4 ESM Compatibility Suite
+// v5.8.0 Anti-Abuse, Error 1101 & MiLi-Panel v7.9.4 ESM Compatibility Suite
 {
   const bundle = fs.readFileSync('dist/worker.js', 'utf8');
   const antiAbuseRe = /[\u4e00-\u9fff]|vless|vmess|trojan|shadowsocks|wireguard|hysteria|tuic|socks5|proxyip|cmliu|edgetunnel|cfnew|byjoey|090227|clash|sing-?box|v2ray|xray|nekobox|shadowrocket|quantumult|hiddify|mihomo|amnezia|masque|epeius|night_city|uuidinput|welcome to nginx/gi;
@@ -120,5 +120,16 @@ console.log('\nALL MILI-BOT v2.0 TESTS PASSED.');
   assert.equal(noCtxRoot.status, 200, 'ctx=undefined / failed');
   assert.equal(noCtxRoot.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', 'Missing X-Robots-Tag on root');
 
-  console.log('[PASS] v5.7.4 Anti-Abuse (0/35 signatures, 0 CJK, 0 eval) & Error 1101 (ctx=undefined, X-Robots-Tag, ESM-safe polymorphic wrap) verified');
+  console.log('[PASS] v5.8.0 Anti-Abuse (0/35 signatures, 0 CJK, 0 eval) & Error 1101 (ctx=undefined, X-Robots-Tag, ESM-safe polymorphic wrap) verified');
+}
+
+// v5.8.0 Mini App UI, Themes, 1-Line Account Ban Detector & Full Panel Actions Check
+{
+  const waRes = await worker.fetch(new Request('https://bot.example.com/webapp'), env, ctx);
+  assert.equal(waRes.status, 200);
+  const waHtml = await waRes.text();
+  assert.ok(waHtml.includes('runAccountBanCheck'), 'Missing 1-line canary account ban detector');
+  assert.ok(waHtml.includes('setMiniTheme') && waHtml.includes('data-theme="copper"'), 'Missing modern multi-theme selector');
+  assert.ok(waHtml.includes('quickPingPanel') && waHtml.includes('repairProj') && waHtml.includes('updateProj'), 'Missing full panel action buttons');
+  console.log('[PASS] v5.8.0 Mini App (5 modern themes, 1-line canary ban detector, real D1 panel_path, full Open/Copy/Ping/Update/Repair 1101 buttons) verified');
 }

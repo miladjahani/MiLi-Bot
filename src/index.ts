@@ -35,6 +35,7 @@ import {
   buildAutoTokenUrl,
   deleteCloudflareDeployment,
   deployMiLiPanel,
+  checkAccountBanStatus,
   diagnosePanel1101,
   listCloudflareDeployments,
   selfUpdateMiLiBot,
@@ -141,7 +142,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.7.4',
+          version: '5.8.0',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -341,7 +342,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.7.4';
+          let latest = '5.8.0';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -353,9 +354,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.7.4',
+            current: '5.8.0',
             latest,
-            updateAvailable: latest !== '5.7.4',
+            updateAvailable: latest !== '5.8.0',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -467,7 +468,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.7.4',
+            version: '5.8.0',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -595,7 +596,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.7.4',
+            version: '5.8.0',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -797,6 +798,16 @@ export default {
           return json(res, res.ok ? 200 : 400);
         }
 
+        if (path === '/api/miniapp/check-account-ban' && request.method === 'POST') {
+          const body = (await request.json().catch(() => ({}))) as { cfAccountRecordId?: string; cfApiToken?: string };
+          const resolved = await resolveTokenFromBody(body);
+          if (!resolved.token) {
+            return json({ ok: false, status: 'token_error', summary: 'حساب کلودفلر فعال انتخاب نشده است', detail: 'ابتدا یک حساب کلودفلر اضافه کنید.' }, 400);
+          }
+          const res = await checkAccountBanStatus(resolved.token);
+          return json(res, 200);
+        }
+
         if (path === '/api/miniapp/doctor' && request.method === 'POST') {
           const body = (await request.json()) as { url?: string };
           if (!body.url) return json({ ok: false, error: 'آدرس پنل وارد نشده است.' }, 400);
@@ -846,7 +857,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.7.4</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.8.0</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
       );
     } catch (err) {

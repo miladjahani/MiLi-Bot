@@ -1,3 +1,4 @@
+import { randomHex } from './crypto';
 import { CURATED_PROXY_POOL } from './proxy-data';
 import { buildPagesEdgeGatewayBundle, fetchAndPreparePanelBundle } from './sanitizer';
 import type { DeployRequest, DeployResult, DeployStepLog, DeployTarget, Env, UpdatePanelRequest } from './types';
@@ -117,12 +118,39 @@ async function ensureWorkersSubdomain(
   return '';
 }
 
+async function resolveWorkerRealPanelPath(
+  accId: string,
+  apiToken: string,
+  scriptName: string
+): Promise<string> {
+  try {
+    const setRes = await cfFetch<{
+      bindings?: Array<{ type?: string; name?: string; text?: string; id?: string }>;
+    }>(`/accounts/${accId}/workers/scripts/${scriptName}/settings`, apiToken);
+    if (!setRes.success || !Array.isArray(setRes.result?.bindings)) return '';
+    const bindings = setRes.result.bindings;
+    const d1Bind = bindings.find((b) => b.type === 'd1' && b.id);
+    if (d1Bind?.id) {
+      const q = await cfFetch<Array<{ results?: Array<{ value?: string }> }>>(
+        `/accounts/${accId}/d1/database/${d1Bind.id}/query`,
+        apiToken,
+        { method: 'POST', body: JSON.stringify({ sql: "SELECT value FROM settings WHERE key = 'panel_path' LIMIT 1" }) }
+      );
+      const dbPath = q.success && Array.isArray(q.result) ? q.result[0]?.results?.[0]?.value : '';
+      if (dbPath && dbPath.startsWith('/')) return dbPath.trim();
+    }
+    const envPath = bindings.find((b) => b.type === 'plain_text' && b.name === 'PANEL_PATH')?.text || '';
+    if (envPath && envPath.startsWith('/')) return envPath.trim();
+  } catch {}
+  return '';
+}
+
 export async function listCloudflareDeployments(apiToken: string): Promise<{
   ok: boolean;
   accountId?: string;
   subdomain?: string;
-  workers: Array<{ name: string; url: string; target: 'worker'; modifiedOn?: string }>;
-  pages: Array<{ name: string; url: string; target: 'pages'; modifiedOn?: string }>;
+  workers: Array<{ name: string; url: string; panelPath?: string; panelUrl?: string; target: 'worker'; modifiedOn?: string }>;
+  pages: Array<{ name: string; url: string; panelPath?: string; panelUrl?: string; gatewayUrl?: string; target: 'pages'; modifiedOn?: string }>;
   error?: string;
 }> {
   const cred = await verifyCloudflareCredentials('', apiToken);
@@ -136,27 +164,162 @@ export async function listCloudflareDeployments(apiToken: string): Promise<{
     cfFetch<Array<{ name: string; subdomain?: string; created_on?: string }>>(`/accounts/${accId}/pages/projects`, apiToken)
   ]);
 
+  const rawWorkers = wRes.success && Array.isArray(wRes.result) ? wRes.result : [];
+  const rawWorkerNames = new Set(rawWorkers.map((w) => w.id));
+
   const pages = (pRes.success && Array.isArray(pRes.result) ? pRes.result : [])
     .filter((p) => !p.name.includes('mili-edge-bot') && !p.name.includes('mili-bot'))
-    .map((p) => ({
-      name: p.name,
-      url: `https://${p.subdomain || `${p.name}.pages.dev`}`,
-      target: 'pages' as const,
-      modifiedOn: p.created_on
-    }));
+    .map((p) => {
+      const gwName = `${p.name.slice(0, 54)}-edge`;
+      const hasGw = rawWorkerNames.has(gwName);
+      const baseUrl = `https://${p.subdomain || `${p.name}.pages.dev`}`;
+      return {
+        name: p.name,
+        url: baseUrl,
+        gatewayUrl: hasGw ? `https://${gwName}.${sub}.workers.dev` : undefined,
+        target: 'pages' as const,
+        modifiedOn: p.created_on
+      };
+    });
 
   const companionWorkerNames = new Set(pages.map((p) => `${p.name.slice(0, 54)}-edge`));
 
-  const workers = (wRes.success && Array.isArray(wRes.result) ? wRes.result : [])
-    .filter((w) => !w.id.includes('mili-edge-bot') && !companionWorkerNames.has(w.id))
-    .map((w) => ({
-      name: w.id,
-      url: `https://${w.id}.${sub}.workers.dev`,
-      target: 'worker' as const,
-      modifiedOn: w.modified_on
-    }));
+  const filteredWorkers = rawWorkers
+    .filter((w) => !w.id.includes('mili-edge-bot') && !w.id.startsWith('hc-probe-') && !companionWorkerNames.has(w.id));
+
+  // Resolve real panel_path from D1/env in parallel (capped at 12 workers for fast subrequest budget)
+  const workers = await Promise.all(
+    filteredWorkers.map(async (w, idx) => {
+      const baseUrl = `https://${w.id}.${sub}.workers.dev`;
+      const panelPath = idx < 12 ? await resolveWorkerRealPanelPath(accId, apiToken, w.id) : '';
+      return {
+        name: w.id,
+        url: baseUrl,
+        panelPath: panelPath || undefined,
+        panelUrl: panelPath ? `${baseUrl}${panelPath}` : undefined,
+        target: 'worker' as const,
+        modifiedOn: w.modified_on
+      };
+    })
+  );
 
   return { ok: true, accountId: accId, subdomain: sub, workers, pages };
+}
+
+/**
+ * Definitive Cloudflare Account Ban / Suspension Detector:
+ * Deploys a harmless 1-line canary Worker (`export default{fetch(){return new Response("ok")}}`),
+ * checks Cloudflare's API response & live edge response, and immediately deletes the canary Worker.
+ */
+export async function checkAccountBanStatus(apiToken: string): Promise<{
+  ok: boolean;
+  status: 'healthy' | 'banned' | 'token_error' | 'rate_limited';
+  accountId?: string;
+  subdomain?: string;
+  latencyMs: number;
+  summary: string;
+  detail: string;
+  steps: Array<{ title: string; ok: boolean; detail: string }>;
+}> {
+  const t0 = Date.now();
+  const steps: Array<{ title: string; ok: boolean; detail: string }> = [];
+  const cred = await verifyCloudflareCredentials('', apiToken);
+  if (!cred.ok || !cred.accountId) {
+    steps.push({ title: 'بررسی توکن و اکانت کلودفلر', ok: false, detail: cred.error || 'توکن نامعتبر است' });
+    return {
+      ok: false,
+      status: 'token_error',
+      latencyMs: Date.now() - t0,
+      summary: 'توکن API نامعتبر یا منقضی است',
+      detail: cred.error || 'لطفاً توکن جدید با دسترسی Workers بسازید.',
+      steps
+    };
+  }
+  const accId = cred.accountId;
+  const sub = await ensureWorkersSubdomain(accId, apiToken, cred.subdomain);
+  steps.push({ title: 'احراز هویت اکانت کلودفلر', ok: true, detail: `${cred.accountName || accId.slice(0, 8)} (${sub || 'workers'})` });
+
+  const probeName = `hc-probe-${randomHex(3)}`;
+  const canaryCode = 'export default{fetch(){return new Response("ok",{headers:{"content-type":"text/plain"}})}};';
+  let deployed = false;
+
+  try {
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify({ main_module: 'worker.js', compatibility_date: '2024-11-12' })], { type: 'application/json' }));
+    form.append('worker.js', new Blob([canaryCode], { type: 'application/javascript+module' }), 'worker.js');
+
+    const up = await cfFetch(`/accounts/${accId}/workers/scripts/${probeName}`, apiToken, { method: 'PUT', body: form });
+    if (!up.success) {
+      const rawErr = cfErrMsg(up);
+      const errCodes = (up.errors || []).map((e) => e.code).join(',');
+      const isBan = /suspend|abuse|block|ban|disable|terminat|violat|restrict|10075|10021|10035/i.test(`${rawErr} ${errCodes}`);
+      const isRate = /rate\s*limit|429|too many/i.test(rawErr);
+      const isAuth = /auth|permission|forbidden|unauthorized|10000|9109/i.test(`${rawErr} ${errCodes}`);
+      steps.push({ title: 'استقرار ورکر آزمایشی تک‌خطی', ok: false, detail: rawErr });
+      return {
+        ok: false,
+        status: isRate ? 'rate_limited' : (isBan ? 'banned' : (isAuth ? 'token_error' : 'banned')),
+        accountId: accId,
+        subdomain: sub,
+        latencyMs: Date.now() - t0,
+        summary: isRate
+          ? 'محدودیت موقت نرخ درخواست (Rate Limit)'
+          : isBan
+          ? 'حساب کلودفلر بن یا محدود شده است!'
+          : isAuth
+          ? 'توکن فاقد دسترسی Workers Scripts:Edit است'
+          : 'استقرار روی این حساب مسدود است (احتمال بن شدن)',
+        detail: rawErr,
+        steps
+      };
+    }
+
+    deployed = true;
+    steps.push({ title: 'استقرار ورکر آزمایشی تک‌خطی', ok: true, detail: `موفق (${probeName})` });
+
+    // Enable workers.dev subdomain briefly & verify edge execution
+    let edgeOk = true;
+    let edgeDetail = 'استقرار مجاز و فعال';
+    if (sub) {
+      await cfFetch(`/accounts/${accId}/workers/scripts/${probeName}/subdomain`, apiToken, {
+        method: 'POST',
+        body: JSON.stringify({ enabled: true })
+      });
+      try {
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 3500);
+        const r = await fetch(`https://${probeName}.${sub}.workers.dev/`, { signal: ctrl.signal });
+        clearTimeout(tm);
+        const txt = await r.text();
+        if (r.status === 200 && txt.trim() === 'ok') {
+          edgeDetail = `پاسخ زنده لبه کلودفلر: HTTP 200 OK`;
+        } else if (r.status === 403 || r.status === 451 || /account|suspend|abuse|disabled/i.test(txt)) {
+          edgeOk = false;
+          edgeDetail = `مسدود در لبه کلودفلر (HTTP ${r.status})`;
+        } else {
+          edgeDetail = `استقرار تأیید شد (انتشار ساب‌دامین: HTTP ${r.status})`;
+        }
+      } catch {
+        edgeDetail = 'استقرار API تأیید شد (پاسخ ساب‌دامین در حال انتشار)';
+      }
+    }
+    steps.push({ title: 'بررسی سلامت اجرای لبه کلودفلر', ok: edgeOk, detail: edgeDetail });
+
+    return {
+      ok: edgeOk,
+      status: edgeOk ? 'healthy' : 'banned',
+      accountId: accId,
+      subdomain: sub,
+      latencyMs: Date.now() - t0,
+      summary: edgeOk ? 'حساب کلودفلر کاملاً سالم و آماده استقرار است' : 'حساب در سطح دامنه workers.dev محدود یا بن شده است',
+      detail: edgeDetail,
+      steps
+    };
+  } finally {
+    if (deployed) {
+      await cfFetch(`/accounts/${accId}/workers/scripts/${probeName}`, apiToken, { method: 'DELETE' }).catch(() => {});
+    }
+  }
 }
 
 export async function ensureAndSeedD1Atomic(
