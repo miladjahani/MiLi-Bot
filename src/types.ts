@@ -2,6 +2,7 @@ export interface Env {
   BOT_TOKEN?: string;
   ADMIN_ID?: string;
   PANEL_REPO_RAW?: string;
+  GATEWAY_URL?: string;
   DB?: D1Database;
   KV?: KVNamespace;
 }
@@ -42,6 +43,7 @@ export interface DeployResult {
   accountId?: string;
   url: string;
   panelUrl: string;
+  gatewayUrl?: string;
   healthUrl: string;
   panelPath: string;
   subPath: string;

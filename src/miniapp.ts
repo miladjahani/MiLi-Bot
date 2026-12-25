@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.5.0</title>
+<title>MiLiOS Mini App v5.6.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -283,7 +283,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.5.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.6.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <span class="pill" id="rolePill">FREE</span>
@@ -569,6 +569,16 @@ input:focus,textarea:focus{border-color:var(--em)}
           <button class="btn sm btn-rose full" type="button" onclick="disableGroupCheck()">خاموش کردن چک گروه (فقط کانال @miliconfig)</button>
           <div id="forceJoinDiag" style="font-size:11px;color:var(--mu);line-height:1.6"></div>
         </div>
+
+        <div style="border-top:0.5px solid var(--bd);padding-top:10px;display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:11.5px;font-weight:700">استخر Auto-Gateway بدون فیلترشکن (هر خط یک لینک Netlify / Vercel)</div>
+          <textarea id="gwUrlsInput" class="mono" rows="3" style="width:100%;padding:9px;border-radius:12px;background:var(--bg2);border:0.5px solid var(--bd);color:var(--tx);font-size:11.5px;direction:ltr;resize:vertical" placeholder="https://mili-gw.netlify.app"></textarea>
+          <div class="row2">
+            <button class="btn sm btn-em" type="button" onclick="saveGatewayUrls()">ذخیره و همگام‌سازی گیت‌وی</button>
+            <button class="btn sm btn-rose" type="button" onclick="clearGatewayUrls()">غیرفعال کردن گیت‌وی</button>
+          </div>
+          <div style="font-size:10.5px;color:var(--mu);line-height:1.6">با ثبت یک یا چند لینک، هم مینی‌اپ و هم لینک پنل همه کاربران خودکار بدون فیلترشکن باز می‌شوند.</div>
+        </div>
       </div>
     </div>
 
@@ -631,11 +641,11 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.5.0</span>
+          <span class="pill em" id="botOtaBadge">v5.6.0</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.5.0</b>
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.6.0</b>
           </div>
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
             <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
@@ -989,6 +999,32 @@ function openExternalUrl(url){
   window.open(url, '_blank', 'noopener');
 }
 
+let GATEWAY_POOL = [];
+function toGwUrl(rawUrl) {
+  if (!rawUrl || !GATEWAY_POOL.length) return rawUrl;
+  try {
+    const u = new URL(rawUrl.startsWith('http') ? rawUrl : 'https://' + rawUrl);
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname.startsWith('/') ? u.pathname : '/' + u.pathname;
+    let mode = '', slug = '';
+    if (host.endsWith('.pages.dev')) {
+      slug = host.slice(0, -10);
+      if (!slug || slug.includes('.')) return rawUrl;
+      mode = 'p';
+    } else if (host.endsWith('.workers.dev')) {
+      slug = host.slice(0, -12);
+      if (!slug || slug.split('.').length !== 2) return rawUrl;
+      mode = 'w';
+    } else {
+      return rawUrl;
+    }
+    let h = 2166136261;
+    for (let i = 0; i < host.length; i++) { h ^= host.charCodeAt(i); h = Math.imul(h, 16777619); }
+    const gw = GATEWAY_POOL[(h >>> 0) % GATEWAY_POOL.length].replace(/\\/+$/, '');
+    return gw + '/' + mode + '/' + slug + path + u.search + u.hash;
+  } catch { return rawUrl; }
+}
+
 async function api(path, opts = {}){
   const r = await fetch(path, {
     headers: { 'Content-Type':'application/json', 'X-Telegram-Init-Data': INIT_DATA, ...(opts.headers || {}) },
@@ -1018,6 +1054,7 @@ function setTarget(t){
 async function checkMembership(showToast){
   const r = await api('/api/miniapp/me');
   if (!r.ok) return;
+  if (Array.isArray(r.gateways)) GATEWAY_POOL = r.gateways;
   IS_ADMIN = Boolean(r.is_admin);
   if (IS_ADMIN) {
     document.getElementById('navAdmin').style.display = 'flex';
@@ -1130,15 +1167,19 @@ async function startAnimatedDeploy(){
     LOADED_PROJ_ACC_ID = '';
     loadSavedPanels();
     resBox.style.display = 'flex';
+    const primaryUrl = r.gatewayUrl || toGwUrl(r.panelUrl);
+    const hasGw = primaryUrl !== r.panelUrl;
     resBox.innerHTML = \`
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b>پنل آماده است!</b><span class="pill">\${r.target.toUpperCase()}</span>
       </div>
-      <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--sky)">\${r.panelUrl}</div>
+      <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--em)">\${primaryUrl}</div>
+      \${hasGw ? '<div class="mono" style="font-size:10px;word-break:break-all;color:var(--mu)">CF: ' + r.panelUrl + '</div>' : ''}
       <div class="row2">
-        <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود به پنل</button>
-        <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی لینک</button>
+        <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${primaryUrl}')">\${hasGw ? 'ورود بدون فیلترشکن' : 'ورود به پنل'}</button>
+        <button class="btn sm" type="button" onclick="cp('\${primaryUrl}')">کپی لینک</button>
       </div>
+      \${hasGw ? '<button class="btn sm full" type="button" data-cfurl="' + esc(r.panelUrl) + '" onclick="cp(this.dataset.cfurl)">کپی لینک مستقیم کلودفلر</button>' : ''}
     \`;
   } else {
     document.getElementById('progFill').style.background = 'var(--rose)';
@@ -1355,7 +1396,8 @@ async function loadSavedPanels(){
     return;
   }
   const richHtml = list.map(p => {
-    const fullUrl = (p.url || '').replace(/\\/+$/, '') + (p.panel_path || '');
+    const rawFullUrl = (p.url || '').replace(/\\/+$/, '') + (p.panel_path || '');
+    const fullUrl = toGwUrl(rawFullUrl);
     return \`
       <div class="sub-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
@@ -1444,6 +1486,7 @@ async function loadAdminStats(){
   document.getElementById('adErrSub').textContent = 'خطای امروز: ' + (r.errors_today || 0);
   document.getElementById('adReqLegend').textContent = 'Workers: ' + (r.workers_count || 0) + ' · Pages: ' + (r.pages_count || 0);
   document.getElementById('grpChatId').value = r.force_group_chat_id || '';
+  if (document.getElementById('gwUrlsInput')) document.getElementById('gwUrlsInput').value = r.gateway_urls || '';
 
   const badge = document.getElementById('adAlertBadge');
   if (badge) {
@@ -1888,6 +1931,22 @@ async function disableGroupCheck(){
   const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ force_group_chat_id: 'off' }) });
   if (r.diag) renderForceDiag(r.diag);
   toast(r.ok ? 'چک گروه خاموش شد — فقط عضویت کانال @miliconfig چک می‌شود' : (r.error || 'خطا'));
+}
+async function saveGatewayUrls(){
+  const raw = (document.getElementById('gwUrlsInput')?.value || '').trim();
+  const r = await api('/api/admin/settings', { method:'POST', body:JSON.stringify({ gateway_urls: raw || 'off' }) });
+  if (r.ok) {
+    GATEWAY_POOL = Array.isArray(r.gateways) ? r.gateways : [];
+    if (document.getElementById('gwUrlsInput')) document.getElementById('gwUrlsInput').value = r.gateway_urls || '';
+    loadSavedPanels();
+    toast(GATEWAY_POOL.length ? ('استخر گیت‌وی ذخیره شد (' + GATEWAY_POOL.length + ' آدرس فعال)') : 'گیت‌وی غیرفعال شد');
+  } else {
+    toast(r.error || 'خطا در ذخیره گیت‌وی');
+  }
+}
+async function clearGatewayUrls(){
+  if (document.getElementById('gwUrlsInput')) document.getElementById('gwUrlsInput').value = '';
+  await saveGatewayUrls();
 }
 
 /* Init */
