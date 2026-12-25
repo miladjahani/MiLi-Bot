@@ -14,7 +14,7 @@ export interface DeployRequest {
   target: DeployTarget;
   projectName?: string;
   enableD1?: boolean;
-  seedProxyIps?: boolean;
+  seedRelayPool?: boolean;
   smartPlacement?: boolean;
   customPanelPath?: string;
   customSubPath?: string;

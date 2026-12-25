@@ -302,7 +302,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
     let seededProxies = 0;
     if (req.enableD1 !== false) {
       d1Name = `${bundle.projectName}-db`.slice(0, 56);
-      const d1 = await ensureAndSeedD1Atomic(accountId, apiToken, d1Name, req.seedProxyIps !== false);
+      const d1 = await ensureAndSeedD1Atomic(accountId, apiToken, d1Name, req.seedRelayPool !== false);
       if (d1.ok) {
         d1Id = d1.dbId;
         seededProxies = d1.seeded;

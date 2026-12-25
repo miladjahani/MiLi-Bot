@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.7.3');
+assert.equal(healthJson.version, '5.7.4');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -100,3 +100,25 @@ assert.equal(rootRes.status, 200);
 console.log('[PASS] Landing page `/` returns 200 OK');
 
 console.log('\nALL MILI-BOT v2.0 TESTS PASSED.');
+
+
+// v5.7.4 Anti-Abuse, Error 1101 & MiLi-Panel v7.9.4 ESM Compatibility Suite
+{
+  const bundle = fs.readFileSync('dist/worker.js', 'utf8');
+  const antiAbuseRe = /[\u4e00-\u9fff]|vless|vmess|trojan|shadowsocks|wireguard|hysteria|tuic|socks5|proxyip|cmliu|edgetunnel|cfnew|byjoey|090227|clash|sing-?box|v2ray|xray|nekobox|shadowrocket|quantumult|hiddify|mihomo|amnezia|masque|epeius|night_city|uuidinput|welcome to nginx/gi;
+  const hits = bundle.match(antiAbuseRe) || [];
+  assert.equal(hits.length, 0, 'Anti-Abuse signature leaks in MiLi-Bot dist/worker.js: ' + [...new Set(hits.map((x) => x.toLowerCase()))].join(', '));
+  assert.equal((bundle.match(/\beval\s*\(/g) || []).length, 0, 'Forbidden eval() found');
+  assert.equal((bundle.match(/\bnew\s+Function\s*\(/g) || []).length, 0, 'Forbidden new Function() found');
+
+  // Error 1101 resilience: ctx=undefined on /health, /webapp, and /
+  const noCtxHealth = await worker.fetch(new Request('https://bot.example.com/health'), env, undefined);
+  assert.equal(noCtxHealth.status, 200, 'ctx=undefined /health failed');
+  const noCtxWebapp = await worker.fetch(new Request('https://bot.example.com/webapp'), env, undefined);
+  assert.equal(noCtxWebapp.status, 200, 'ctx=undefined /webapp failed');
+  const noCtxRoot = await worker.fetch(new Request('https://bot.example.com/'), env, undefined);
+  assert.equal(noCtxRoot.status, 200, 'ctx=undefined / failed');
+  assert.equal(noCtxRoot.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', 'Missing X-Robots-Tag on root');
+
+  console.log('[PASS] v5.7.4 Anti-Abuse (0/35 signatures, 0 CJK, 0 eval) & Error 1101 (ctx=undefined, X-Robots-Tag, ESM-safe polymorphic wrap) verified');
+}

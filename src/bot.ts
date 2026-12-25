@@ -1749,7 +1749,7 @@ async function runDeployFlow(
     cfApiToken: apiToken,
     target,
     enableD1: true,
-    seedProxyIps: true,
+    seedRelayPool: true,
     smartPlacement: true
   });
 

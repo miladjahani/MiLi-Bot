@@ -133,13 +133,17 @@ export function polymorphicWrapBundle(sourceCode: string, buildId = randomHex(8)
   const prefix = `const ${vBuild}="${buildId}",${vStamp}=${Date.now() + randInt(1, 99999)};\n${polyBlocks.slice(0, Math.ceil(blockCount / 2)).join('\n')}\n`;
   const suffix = `\n${polyBlocks.slice(Math.ceil(blockCount / 2)).join('\n')}\n`;
 
-  // Insert suffix safely right before the final `export{...}` statement
-  const expIdx = code.lastIndexOf('export{');
+  // Preserve any leading ES `import ...;` statements at line 1 for strict workerd ESM hygiene,
+  // and insert suffix safely right before the final `export{...}` statement
+  const impMatch = code.match(/^(?:import\s*[^;]+;)+/);
+  const leadingImp = impMatch ? impMatch[0] + '\n' : '';
+  const bodyCode = impMatch ? code.slice(impMatch[0].length) : code;
+  const expIdx = bodyCode.lastIndexOf('export{');
   let finalCode = '';
   if (expIdx > 0) {
-    finalCode = prefix + code.slice(0, expIdx) + suffix + code.slice(expIdx);
+    finalCode = leadingImp + prefix + bodyCode.slice(0, expIdx) + suffix + bodyCode.slice(expIdx);
   } else {
-    finalCode = prefix + code + suffix;
+    finalCode = leadingImp + prefix + bodyCode + suffix;
   }
 
   return { code: finalCode, chunkCount: Math.max(blockCount, reEncryptedCount) };
@@ -191,7 +195,7 @@ export async function fetchAndPreparePanelBundle(
       if (cache) {
         await cache.put(
           cacheKey,
-          new Response(rawCode, { headers: { 'Cache-Control': 'public, max-age=300' } })
+          new Response(rawCode, { headers: { 'Cache-Control': 'public, max-age=60' } })
         );
       }
     } catch {}

@@ -106,6 +106,14 @@ async function resolveMiniAppUser(
   return { id: 'web-guest', username: '', firstName: '', verified: false, isAdmin: false };
 }
 
+function safeWaitUntil(ctx: ExecutionContext | undefined, p: Promise<unknown>): void {
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(Promise.resolve(p).catch(() => {}));
+  } else {
+    Promise.resolve(p).catch(() => {});
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
@@ -123,7 +131,7 @@ export default {
         });
       }
       if (path !== '/health' && path !== '/api/health') {
-        ctx.waitUntil(incrementMetric(env, 'total'));
+        safeWaitUntil(ctx, incrementMetric(env, 'total'));
       }
 
       // 1. Health endpoint
@@ -133,7 +141,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.7.3',
+          version: '5.7.4',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -167,9 +175,9 @@ export default {
           return json({ ok: false, error: 'Forbidden' }, 403);
         }
 
-        ctx.waitUntil(incrementMetric(env, 'webhook'));
+        safeWaitUntil(ctx, incrementMetric(env, 'webhook'));
         const update = (await request.json()) as TgUpdate;
-        ctx.waitUntil(
+        safeWaitUntil(ctx, 
           handleTelegramUpdate(env, update, origin).catch(async (err) => {
             await logErrorEvent(env, {
               scope: 'webhook',
@@ -333,7 +341,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.7.3';
+          let latest = '5.7.4';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -345,9 +353,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.7.3',
+            current: '5.7.4',
             latest,
-            updateAvailable: latest !== '5.7.3',
+            updateAvailable: latest !== '5.7.4',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -435,7 +443,7 @@ export default {
       if (path.startsWith('/api/miniapp/')) {
         await ensureBotSchema(env);
         await ensureAdminSchema(env);
-        ctx.waitUntil(incrementMetric(env, 'api'));
+        safeWaitUntil(ctx, incrementMetric(env, 'api'));
         const tgUser = await resolveMiniAppUser(request, env);
         const tgUserId = tgUser.id;
         if (tgUser.verified) {
@@ -459,7 +467,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.7.3',
+            version: '5.7.4',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -526,18 +534,18 @@ export default {
 
         if (path === '/api/miniapp/accounts' && request.method === 'POST') {
           if (!userAccess.allowed) {
-            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            safeWaitUntil(ctx, incrementMetric(env, 'blocked'));
             return json({ ok: false, error: userAccess.reason }, 403);
           }
           const body = (await request.json()) as { cfApiToken?: string; label?: string };
           const rawTok = (body.cfApiToken || '').trim();
           if (rawTok.length < 20) return json({ ok: false, error: 'توکن کلودفلر معتبر نیست.' }, 400);
-          ctx.waitUntil(incrementMetric(env, 'cf_api'));
+          safeWaitUntil(ctx, incrementMetric(env, 'cf_api'));
           const cred = await verifyCloudflareCredentials('', rawTok);
           const botTok = await getActiveBotToken(env);
           const abuse = await handleTokenAbuseCheck(env, botTok, tgUser, rawTok, cred.accountId || '');
           if (abuse.blockedNow) {
-            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            safeWaitUntil(ctx, incrementMetric(env, 'blocked'));
             return json({ ok: false, error: 'دسترسی شما به‌دلیل ثبت توکن‌های متعدد به‌صورت خودکار محدود شد.' }, 403);
           }
           if (!cred.ok || !cred.accountId) {
@@ -587,7 +595,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.7.3',
+            version: '5.7.4',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -696,14 +704,14 @@ export default {
 
         if (path === '/api/miniapp/deploy' && request.method === 'POST') {
           if (!userAccess.allowed) {
-            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            safeWaitUntil(ctx, incrementMetric(env, 'blocked'));
             return json({ ok: false, error: userAccess.reason }, 403);
           }
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           if (!quota.allowed) {
-            ctx.waitUntil(incrementMetric(env, 'blocked'));
+            safeWaitUntil(ctx, incrementMetric(env, 'blocked'));
             const botTok = await getActiveBotToken(env);
-            ctx.waitUntil(
+            safeWaitUntil(ctx, 
               createAdminAlert(env, {
                 tgUserId,
                 alertType: 'quota_exceeded',
@@ -711,7 +719,7 @@ export default {
                 message: `کاربر ${tgUser.firstName || tgUserId} (${tgUserId}) به سقف استقرار روزانه (${quota.usedToday}/${quota.limit}) رسید.`
               })
             );
-            ctx.waitUntil(
+            safeWaitUntil(ctx, 
               notifyAdminAlert(
                 env,
                 botTok,
@@ -721,8 +729,8 @@ export default {
             );
             return json({ ok: false, error: `به سقف مجاز نصب روزانه (${quota.limit} نصب در روز) رسیده‌اید.` }, 429);
           }
-          ctx.waitUntil(incrementMetric(env, 'deploy'));
-          ctx.waitUntil(incrementMetric(env, 'cf_api'));
+          safeWaitUntil(ctx, incrementMetric(env, 'deploy'));
+          safeWaitUntil(ctx, incrementMetric(env, 'cf_api'));
           if (tgUser.verified && !tgUser.isAdmin) {
             const tok = await getActiveBotToken(env);
             const mem = await checkUserMembership(env, tok, tgUser.id);
@@ -838,8 +846,8 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.7.3</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
-        { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.7.4</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
       );
     } catch (err) {
       await logErrorEvent(env, { scope: 'fetch', message: err instanceof Error ? err.message : 'Unhandled error' });
