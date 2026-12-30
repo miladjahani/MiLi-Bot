@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.9.5');
+assert.equal(healthJson.version, '5.9.6');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -153,7 +153,7 @@ assert.ok(waHtml.includes('setManageView') && waHtml.includes('acc-pill') && waH
 assert.ok(waHtml.includes('measureDownloadLive') && waHtml.includes('svcGrid') && waHtml.includes('htPlacement'), 'Missing v5.9.2 speed test, 8-service matrix & placement UI');
 assert.ok(waHtml.includes('min-width:768px') && waHtml.includes('min-width:1080px'), 'Missing adaptive tablet/desktop responsive breakpoints');
 console.log('[PASS] v5.9.2 Unified Manage UI, Placement, Speed Test, 8-Service Reachability & Adaptive Desktop/Tablet UI verified');
-// v5.9.5 Zero-Emoji Gate, Brand SVGs, Account->Panel Picker & In-Place Repair Check
+// v5.9.6 Zero-Emoji Gate, Brand SVGs, Account->Panel Picker & In-Place Repair Check
 {
   const botSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'bot.ts'), 'utf8');
   const emojiGateRe = /[\u{1F1E0}-\u{1FAFF}\u2600-\u27BF\u2300-\u23FF\u2B50\u2B55\uFE0F]/gu;
@@ -161,26 +161,26 @@ console.log('[PASS] v5.9.2 Unified Manage UI, Placement, Speed Test, 8-Service R
   assert.equal(botHits.length, 0, 'Bot source must contain zero emojis, found: ' + botHits.join(''));
   const waHits = (waHtml.match(emojiGateRe) || []).filter((c) => !['✓', '✗', '•', '→', '←', '↻', '★'].includes(c));
   assert.equal(waHits.length, 0, 'MiniApp HTML must contain zero emojis, found: ' + waHits.join(''));
-  assert.ok(waHtml.includes('repairTestedPanelInPlace') && waHtml.includes('dd-diagAcc') && waHtml.includes('dd-diagPanel'), 'Missing v5.9.5 in-place repair & Account->Panel picker');
-  assert.ok(waHtml.includes('measureDownloadLive') && waHtml.includes('measureUploadLive'), 'Missing v5.9.5 live visual speed test');
-  console.log('[PASS] v5.9.5 Zero-Emoji policy, Brand SVGs, Live Visual Scan & In-Place Repair verified');
+  assert.ok(waHtml.includes('repairTestedPanelInPlace') && waHtml.includes('dd-diagAcc') && waHtml.includes('dd-diagPanel'), 'Missing v5.9.6 in-place repair & Account->Panel picker');
+  assert.ok(waHtml.includes('measureDownloadLive') && waHtml.includes('measureUploadLive'), 'Missing v5.9.6 live visual speed test');
+  console.log('[PASS] v5.9.6 Zero-Emoji policy, Brand SVGs, Live Visual Scan & In-Place Repair verified');
 }
 
 
 
 }
 
-// v5.9.5 Live ProxyIP/Relay Scanner, 1-Tap Panel Apply & Dedicated Smart Placement Check
+// v5.9.6 Live ProxyIP/Relay Scanner, 1-Tap Panel Apply & Dedicated Smart Placement Check
 {
   const waRes = await worker.fetch(new Request('https://bot.example.com/webapp'), env, ctx);
   assert.equal(waRes.status, 200);
   const waHtml = await waRes.text();
-  assert.ok(waHtml.includes('runLiveProxyScan') && waHtml.includes('applyBestRelayToPanel') && waHtml.includes('proxyScanBanner'), 'Missing v5.9.5 live relay scanner & progress notice banner');
-  assert.ok(waHtml.includes('placementControlCard') && waHtml.includes('applyPanelPlacement') && waHtml.includes('setPlacementMode'), 'Missing v5.9.5 dedicated Smart Placement section');
-  console.log('[PASS] v5.9.5 Live Country Relay Scanner (DoH + Pool), Progress Notice Banner, 1-Tap Panel Apply & Dedicated Smart Placement verified');
+  assert.ok(waHtml.includes('runLiveProxyScan') && waHtml.includes('applyBestRelayToPanel') && waHtml.includes('proxyScanBanner'), 'Missing v5.9.6 live relay scanner & progress notice banner');
+  assert.ok(waHtml.includes('placementControlCard') && waHtml.includes('applyPanelPlacement') && waHtml.includes('setPlacementMode'), 'Missing v5.9.6 dedicated Smart Placement section');
+  console.log('[PASS] v5.9.6 Live Country Relay Scanner (DoH + Pool), Progress Notice Banner, 1-Tap Panel Apply & Dedicated Smart Placement verified');
 }
 
-// v5.9.5 Live Panel Version Check & Dropdown Overflow Guard
+// v5.9.6 Live Panel Version Check & Dropdown Overflow Guard
 {
   const idxSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'index.ts'), 'utf8');
   assert.ok(!idxSrc.includes("'6.3.5'"), 'Hardcoded stale panel version 6.3.5 must be removed');
@@ -189,5 +189,5 @@ console.log('[PASS] v5.9.2 Unified Manage UI, Placement, Speed Test, 8-Service R
   const waHtml = await waRes.text();
   assert.ok(waHtml.includes('outdatedPanelsBanner') && waHtml.includes('checkPanelsVersions') && waHtml.includes('navManageBadge'), 'Missing outdated panel alert UI');
   assert.ok(waHtml.includes('.row2 > *,.field{min-width:0}'), 'Missing dropdown grid overflow fix');
-  console.log('[PASS] v5.9.5 Dynamic Latest Panel Version, Backend Outdated Panel Alerts & Dropdown Overflow Fix verified');
+  console.log('[PASS] v5.9.6 Dynamic Latest Panel Version, Backend Outdated Panel Alerts & Dropdown Overflow Fix verified');
 }

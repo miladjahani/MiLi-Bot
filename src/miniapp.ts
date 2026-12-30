@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.5</title>
+<title>MiLiOS Mini App v5.9.6</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -328,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
-/* Unified Calm Panel Card & Account Filter (v5.9.5) */
+/* Unified Calm Panel Card & Account Filter (v5.9.6) */
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
@@ -381,7 +381,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .btn-calm:active{background:var(--em-s);color:var(--em)}
 .btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
 
-/* Rich Diagnostic Telemetry Suite (v5.9.5) */
+/* Rich Diagnostic Telemetry Suite (v5.9.6) */
 .diag-hero{display:flex;align-items:center;gap:12px;width:100%}
 .place-card{
   flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
@@ -469,7 +469,7 @@ input:focus,textarea:focus{border-color:var(--em)}
   .nb svg{width:21px;height:21px}
 }
 
-/* Live Relay Scanner & Dedicated Smart Placement (v5.9.5) */
+/* Live Relay Scanner & Dedicated Smart Placement (v5.9.6) */
 .scan-notice{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:14px;background:linear-gradient(155deg,rgba(14,165,233,.13),rgba(16,185,129,.08));border:1px solid rgba(56,189,248,.34);animation:bcPop .28s cubic-bezier(.22,1,.36,1)}
 .scan-notice.show{display:flex}
 .scan-notice.done{border-color:rgba(16,185,129,.45);background:linear-gradient(155deg,rgba(16,185,129,.14),rgba(15,23,42,.55))}
@@ -580,7 +580,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.5 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.6 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -874,25 +874,35 @@ input:focus,textarea:focus{border-color:var(--em)}
         <div class="h-tile"><span class="h-tile-k">دانلود مسیر</span><span class="h-tile-v" style="color:var(--sky)" id="relDownMbps">--</span></div>
         <div class="h-tile"><span class="h-tile-k">آپلود مسیر</span><span class="h-tile-v" style="color:var(--vio)" id="relUpMbps">--</span></div>
       </div>
-      <div class="list" id="proxyList"></div>
+      <div class="list" id="proxyList" style="max-height:360px;overflow-y:auto;padding-bottom:4px"></div>
     </div>
 
     <div class="card" id="placementControlCard">
       <div class="c-head">
         <div class="c-title">
           <svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-          <span>تنظیم Smart Placement کل پنل</span>
+          <span>تنظیم و تشخیص Smart Placement کل پنل</span>
         </div>
-        <span class="pill sky">EDGE</span>
+        <button class="btn sm btn-calm" type="button" id="btnDetectPl" onclick="detectPanelPlacement()">تشخیص دیتاسنتر</button>
       </div>
-      <div style="font-size:11.5px;color:var(--mu);line-height:1.55">حالت مسیریابی کل پنل را بین Smart Placement (هوشمند) و Nearest Edge (نزدیک کاربر) تغییر دهید. برای پنل‌های Pages به‌صورت خودکار روی دروازه -edge اعمال می‌شود.</div>
+      <div style="font-size:11.5px;color:var(--mu);line-height:1.55">دیتاسنتر و کشور فعلی اجرای پنل را تشخیص دهید و حالت Placement را روی هوشمند (Smart)، کشور/دیتاسنتر دلخواه یا نزدیک‌ترین لبه تنظیم کنید.</div>
       <div class="row2" id="plPickerWrap" style="display:none">
         <div class="field" style="margin:0"><label>حساب کلودفلر</label><div class="m3-dd" id="dd-plAcc"></div></div>
         <div class="field" style="margin:0"><label>پنل مقصد</label><div class="m3-dd" id="dd-plPanel"></div></div>
       </div>
-      <div class="seg" id="plModeSeg">
-        <button type="button" class="seg-b on" data-pl="smart" onclick="setPlacementMode('smart')">Smart Placement (هوشمند)</button>
-        <button type="button" class="seg-b" data-pl="off" onclick="setPlacementMode('off')">Nearest Edge (خاموش)</button>
+      <div class="h-tiles" id="plDetectBox" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="h-tile"><span class="h-tile-k">حالت فعلی</span><span class="h-tile-v" style="color:var(--sky);font-size:11.5px" id="plCurMode">--</span></div>
+        <div class="h-tile"><span class="h-tile-k">دیتاسنتر و کشور</span><span class="h-tile-v" style="color:var(--em);font-size:11px" id="plCurColo">--</span></div>
+        <div class="h-tile"><span class="h-tile-k">منطقه هدف</span><span class="h-tile-v" style="color:var(--vio);font-size:10.5px" id="plCurReg">--</span></div>
+      </div>
+      <div class="seg" id="plModeSeg" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <button type="button" class="seg-b on" data-pl="smart" onclick="setPlacementMode('smart')">هوشمند (Smart)</button>
+        <button type="button" class="seg-b" data-pl="targeted" onclick="setPlacementMode('targeted')">کشور / دیتاسنتر</button>
+        <button type="button" class="seg-b" data-pl="off" onclick="setPlacementMode('off')">نزدیک کاربر</button>
+      </div>
+      <div class="field" id="plRegionWrap" style="display:none;margin:0">
+        <label>انتخاب کشور و دیتاسنتر کلود</label>
+        <div class="m3-dd" id="dd-plRegion"></div>
       </div>
       <button class="btn btn-sky full" type="button" id="btnApplyPlacement" onclick="applyPanelPlacement()">اعمال Placement روی پنل انتخابی</button>
       <div class="pl-status" id="plStatusBox"></div>
@@ -1055,10 +1065,10 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
-          <span class="pill" id="botOtaBadge">v5.9.5</span>
+          <span class="pill" id="botOtaBadge">v5.9.6</span>
         </div>
         <div class="h-tiles">
-          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.5</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.6</span></div>
           <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
         </div>
         <div class="row2">
@@ -2509,7 +2519,7 @@ function quickTestPanel(idx){
   runAnimatedPing();
 }
 
-/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.5) */
+/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.6) */
 let CUR_CC = 'DE';
 let REL_ACC_ID = '';
 let REL_PANEL_KEY = '';
@@ -2598,13 +2608,94 @@ function renderRelayAndPlacementPickers(){
 }
 function pickRelAcc(id){ REL_ACC_ID = id; REL_PANEL_KEY = ''; document.getElementById('dd-relAcc').classList.remove('open'); renderRelayAndPlacementPickers(); }
 function pickRelPanel(k){ REL_PANEL_KEY = k; document.getElementById('dd-relPanel').classList.remove('open'); renderRelayAndPlacementPickers(); }
-function pickPlAcc(id){ PL_ACC_ID = id; PL_PANEL_KEY = ''; document.getElementById('dd-plAcc').classList.remove('open'); renderRelayAndPlacementPickers(); }
-function pickPlPanel(k){ PL_PANEL_KEY = k; document.getElementById('dd-plPanel').classList.remove('open'); renderRelayAndPlacementPickers(); }
+const PL_REGIONS = [
+  ['aws:eu-central-1', 'DE', 'Frankfurt · آلمان (AWS eu-central-1)'],
+  ['gcp:europe-west4', 'NL', 'Amsterdam · هلند (GCP europe-west4)'],
+  ['aws:eu-west-2', 'GB', 'London · انگلیس (AWS eu-west-2)'],
+  ['aws:eu-west-3', 'FR', 'Paris · فرانسه (AWS eu-west-3)'],
+  ['aws:eu-north-1', 'SE', 'Stockholm · سوئد (AWS eu-north-1)'],
+  ['gcp:europe-west6', 'CH', 'Zurich · سوئیس (GCP europe-west6)'],
+  ['aws:eu-west-1', 'IE', 'Dublin · ایرلند (AWS eu-west-1)'],
+  ['gcp:me-central1', 'QA', 'Doha · قطر (GCP me-central1)'],
+  ['aws:us-east-1', 'US', 'Virginia · آمریکا شرق (AWS us-east-1)'],
+  ['aws:us-west-2', 'US', 'Oregon · آمریکا غرب (AWS us-west-2)'],
+  ['aws:ap-southeast-1', 'SG', 'Singapore · سنگاپور (AWS ap-southeast-1)'],
+  ['aws:ap-northeast-1', 'JP', 'Tokyo · ژاپن (AWS ap-northeast-1)']
+];
+let PL_REGION = 'aws:eu-central-1';
+
+function renderPlRegionDD(){
+  const el = document.getElementById('dd-plRegion');
+  if (!el) return;
+  const cur = PL_REGIONS.find(r => r[0] === PL_REGION) || PL_REGIONS[0];
+  el.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-plRegion\\')">'
+    + '<span class="m3-dd-val">' + svgFlag(cur[1]) + '<span>' + cur[2] + '</span></span>'
+    + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+    + '<div class="m3-dd-panel">' + PL_REGIONS.map(([code, cc, label]) =>
+      '<button type="button" class="m3-dd-opt ' + (code === PL_REGION ? 'on' : '') + '" onclick="pickPlRegion(\\'' + code + '\\')">'
+      + '<span class="m3-dd-val">' + svgFlag(cc) + '<span>' + label + '</span></span></button>'
+    ).join('') + '</div>';
+}
+function pickPlRegion(code){
+  PL_REGION = code;
+  document.getElementById('dd-plRegion').classList.remove('open');
+  renderPlRegionDD();
+}
+
+function pickPlAcc(id){ PL_ACC_ID = id; PL_PANEL_KEY = ''; document.getElementById('dd-plAcc').classList.remove('open'); renderRelayAndPlacementPickers(); detectPanelPlacement(true); }
+function pickPlPanel(k){ PL_PANEL_KEY = k; document.getElementById('dd-plPanel').classList.remove('open'); renderRelayAndPlacementPickers(); detectPanelPlacement(true); }
 
 function setPlacementMode(mode){
-  PL_MODE = mode === 'off' ? 'off' : 'smart';
+  PL_MODE = mode === 'off' ? 'off' : (mode === 'targeted' ? 'targeted' : 'smart');
   document.querySelectorAll('#plModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.pl === PL_MODE));
+  const rw = document.getElementById('plRegionWrap');
+  if (rw) rw.style.display = PL_MODE === 'targeted' ? 'block' : 'none';
+  if (PL_MODE === 'targeted') renderPlRegionDD();
   haptic('light');
+}
+
+async function detectPanelPlacement(silent){
+  const ctx = getSelectedPlacementContext();
+  if (!ctx.acc || !ctx.panel) {
+    if (!silent) toast('ابتدا حساب کلودفلر و پنل مقصد را انتخاب کنید');
+    return;
+  }
+  const btn = document.getElementById('btnDetectPl');
+  const mEl = document.getElementById('plCurMode');
+  const cEl = document.getElementById('plCurColo');
+  const rEl = document.getElementById('plCurReg');
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  if (mEl) mEl.textContent = '...';
+  if (cEl) cEl.textContent = '...';
+  try {
+    const r = await api('/api/miniapp/placement/info', {
+      method: 'POST',
+      body: JSON.stringify({
+        cfAccountRecordId: ctx.acc.id,
+        cfAccountId: ctx.acc.cf_account_id,
+        projectName: ctx.panel.project_name,
+        target: ctx.panel.target || 'worker',
+        panelUrl: ctx.panel.url || ''
+      })
+    });
+    if (r && r.ok) {
+      const mLabel = r.mode === 'smart' ? 'Smart (هوشمند)' : (r.mode === 'targeted' ? 'Targeted (منطقه‌ای)' : 'Nearest Edge');
+      if (mEl) mEl.textContent = mLabel;
+      if (cEl) cEl.textContent = (r.colo || 'EDGE') + ' · ' + (r.country || r.city || '');
+      if (rEl) rEl.textContent = r.region || (r.mode === 'smart' ? 'خودکار' : 'پیش‌فرض');
+      if (r.region && PL_REGIONS.some(x => x[0] === r.region)) {
+        PL_REGION = r.region;
+        renderPlRegionDD();
+      }
+      if (!silent) toast('دیتاسنتر فعال: ' + (r.colo || 'EDGE') + ' (' + (r.city || '') + ')');
+    } else if (!silent) {
+      toast((r && r.error) || 'تشخیص وضعیت Placement ناموفق بود');
+    }
+  } catch {
+    if (!silent) toast('خطای ارتباط در تشخیص دیتاسنتر');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'تشخیص دیتاسنتر'; }
+  }
 }
 
 function setProxyScanBanner(show, pct, title, sub, stepIdx, isDone){
@@ -2847,7 +2938,8 @@ async function applyPanelPlacement(){
         cfAccountId: ctx.acc.cf_account_id,
         projectName: ctx.panel.project_name,
         target: ctx.panel.target || 'worker',
-        mode: PL_MODE
+        mode: PL_MODE,
+        region: PL_MODE === 'targeted' ? PL_REGION : ''
       })
     });
     if (!r.ok) {
@@ -2855,13 +2947,14 @@ async function applyPanelPlacement(){
       toast(r.error || 'خطا در تنظیم Placement');
       return;
     }
-    const modeLabel = PL_MODE === 'smart' ? 'Smart Placement (هوشمند)' : 'Nearest Edge (خاموش)';
+    const modeLabel = PL_MODE === 'smart' ? 'Smart Placement (هوشمند)' : (PL_MODE === 'targeted' ? ('منطقه ' + PL_REGION) : 'Nearest Edge (خاموش)');
     if (st) {
       st.className = 'pl-status show ok';
       st.textContent = 'تنظیم ' + modeLabel + ' با موفقیت روی سرویس ' + (r.scriptName || ctx.panel.project_name) + ' اعمال شد ✓';
     }
     haptic('success');
     toast('تنظیم Placement پنل ذخیره شد ✓');
+    setTimeout(() => detectPanelPlacement(true), 1200);
   } catch {
     if (st) { st.className = 'pl-status show err'; st.textContent = 'خطای ارتباط با سرور کلودفلر'; }
     toast('خطای شبکه');

@@ -867,18 +867,150 @@ export async function diagnosePanel1101(rawUrl: string): Promise<{
   }
 }
 
+const COLO_COUNTRY_MAP: Record<string, { city: string; country: string; cc: string }> = {
+  FRA: { city: 'Frankfurt', country: 'آلمان', cc: 'DE' },
+  MUC: { city: 'Munich', country: 'آلمان', cc: 'DE' },
+  DUS: { city: 'Dusseldorf', country: 'آلمان', cc: 'DE' },
+  HAM: { city: 'Hamburg', country: 'آلمان', cc: 'DE' },
+  AMS: { city: 'Amsterdam', country: 'هلند', cc: 'NL' },
+  LHR: { city: 'London', country: 'انگلیس', cc: 'GB' },
+  MAN: { city: 'Manchester', country: 'انگلیس', cc: 'GB' },
+  CDG: { city: 'Paris', country: 'فرانسه', cc: 'FR' },
+  MRS: { city: 'Marseille', country: 'فرانسه', cc: 'FR' },
+  ARN: { city: 'Stockholm', country: 'سوئد', cc: 'SE' },
+  HEL: { city: 'Helsinki', country: 'فنلاند', cc: 'FI' },
+  ZRH: { city: 'Zurich', country: 'سوئیس', cc: 'CH' },
+  VIE: { city: 'Vienna', country: 'اتریش', cc: 'AT' },
+  WAW: { city: 'Warsaw', country: 'لهستان', cc: 'PL' },
+  PRG: { city: 'Prague', country: 'چک', cc: 'CZ' },
+  MAD: { city: 'Madrid', country: 'اسپانیا', cc: 'ES' },
+  MXP: { city: 'Milan', country: 'ایتالیا', cc: 'IT' },
+  FCO: { city: 'Rome', country: 'ایتالیا', cc: 'IT' },
+  DUB: { city: 'Dublin', country: 'ایرلند', cc: 'IE' },
+  IST: { city: 'Istanbul', country: 'ترکیه', cc: 'TR' },
+  DXB: { city: 'Dubai', country: 'امارات', cc: 'AE' },
+  DOH: { city: 'Doha', country: 'قطر', cc: 'QA' },
+  BAH: { city: 'Bahrain', country: 'بحرین', cc: 'BH' },
+  KWI: { city: 'Kuwait', country: 'کویت', cc: 'KW' },
+  MCT: { city: 'Muscat', country: 'عمان', cc: 'OM' },
+  SIN: { city: 'Singapore', country: 'سنگاپور', cc: 'SG' },
+  NRT: { city: 'Tokyo', country: 'ژاپن', cc: 'JP' },
+  KIX: { city: 'Osaka', country: 'ژاپن', cc: 'JP' },
+  ICN: { city: 'Seoul', country: 'کره جنوبی', cc: 'KR' },
+  HKG: { city: 'Hong Kong', country: 'هنگ‌کنگ', cc: 'HK' },
+  SYD: { city: 'Sydney', country: 'استرالیا', cc: 'AU' },
+  BOM: { city: 'Mumbai', country: 'هند', cc: 'IN' },
+  IAD: { city: 'Virginia', country: 'آمریکا', cc: 'US' },
+  EWR: { city: 'Newark', country: 'آمریکا', cc: 'US' },
+  ORD: { city: 'Chicago', country: 'آمریکا', cc: 'US' },
+  DFW: { city: 'Dallas', country: 'آمریکا', cc: 'US' },
+  LAX: { city: 'Los Angeles', country: 'آمریکا', cc: 'US' },
+  SJC: { city: 'San Jose', country: 'آمریکا', cc: 'US' },
+  SEA: { city: 'Seattle', country: 'آمریکا', cc: 'US' },
+  MIA: { city: 'Miami', country: 'آمریکا', cc: 'US' },
+  YYZ: { city: 'Toronto', country: 'کانادا', cc: 'CA' },
+  GRU: { city: 'Sao Paulo', country: 'برزیل', cc: 'BR' }
+};
+
+export async function getPanelPlacementInfo(
+  accountId: string,
+  apiToken: string,
+  scriptName: string,
+  panelUrl?: string
+): Promise<{
+  ok: boolean;
+  scriptName: string;
+  mode: string;
+  region: string;
+  status: string;
+  colo: string;
+  city: string;
+  country: string;
+  cc: string;
+  error?: string;
+}> {
+  const cleanScript = scriptName.trim();
+  const cred = await verifyCloudflareCredentials(accountId, apiToken);
+  if (!cred.ok || !cred.accountId) {
+    return { ok: false, scriptName: cleanScript, mode: 'unknown', region: '', status: '', colo: '', city: '', country: '', cc: '', error: cred.error };
+  }
+
+  let mode = 'off';
+  let region = '';
+  let status = '';
+  let cfErr = '';
+  try {
+    const res = await cfFetch<{ placement?: { mode?: string; region?: string; status?: string; hint?: string } }>(
+      `/accounts/${cred.accountId}/workers/scripts/${cleanScript}/settings`,
+      apiToken
+    );
+    if (res.success && res.result?.placement) {
+      const pl = res.result.placement;
+      mode = pl.mode || 'off';
+      region = pl.region || pl.hint || '';
+      status = pl.status || '';
+    } else if (!res.success) {
+      cfErr = cfErrMsg(res);
+    }
+  } catch (e) {
+    cfErr = e instanceof Error ? e.message : 'خطای ارتباط با کلودفلر';
+  }
+
+  let colo = '';
+  if (panelUrl && panelUrl.startsWith('http')) {
+    const base = panelUrl.replace(/\/+$/, '');
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), 3000);
+    try {
+      const hr = await fetch(`${base}/api/health`, { headers: { 'User-Agent': 'MiLi-Bot/5.9' }, signal: ac.signal });
+      clearTimeout(tm);
+      const cfRay = hr.headers.get('cf-ray') || '';
+      if (cfRay.includes('-')) colo = cfRay.split('-').pop()!.trim().toUpperCase();
+      if (hr.ok) {
+        const hj = (await hr.json().catch(() => ({}))) as { colo?: string; placement?: string };
+        if (hj.colo) colo = String(hj.colo).trim().toUpperCase();
+      }
+    } catch {
+      clearTimeout(tm);
+    }
+  }
+
+  const info = COLO_COUNTRY_MAP[colo] || null;
+  return {
+    ok: !cfErr || !!colo,
+    scriptName: cleanScript,
+    mode,
+    region,
+    status,
+    colo: colo || 'EDGE',
+    city: info ? info.city : (colo ? colo : 'Cloudflare Edge'),
+    country: info ? info.country : 'نامشخص',
+    cc: info ? info.cc : '',
+    error: cfErr || undefined
+  };
+}
+
 export async function updateWorkerPlacement(
   accountId: string,
   apiToken: string,
   scriptName: string,
-  mode: 'smart' | 'off'
+  mode: 'smart' | 'targeted' | 'off',
+  region?: string
 ): Promise<{ ok: boolean; error?: string }> {
   const cred = await verifyCloudflareCredentials(accountId, apiToken);
   if (!cred.ok || !cred.accountId) return { ok: false, error: cred.error };
+  const placement: Record<string, string> =
+    mode === 'smart'
+      ? { mode: 'smart' }
+      : mode === 'targeted' && region
+      ? { mode: 'targeted', region: region.trim() }
+      : {};
+  const form = new FormData();
+  form.append('settings', JSON.stringify({ placement }));
   const res = await cfFetch(
     `/accounts/${cred.accountId}/workers/scripts/${scriptName.trim()}/settings`,
     apiToken,
-    { method: 'PATCH', body: JSON.stringify({ placement: mode === 'smart' ? { mode: 'smart' } : {} }) }
+    { method: 'PATCH', body: form }
   );
   return res.success ? { ok: true } : { ok: false, error: cfErrMsg(res) };
 }
@@ -1022,25 +1154,55 @@ async function resolveDoHRecords(host: string): Promise<string[]> {
 }
 
 async function probeSingleRelay(ip: string, port: number): Promise<{ alive: boolean; latencyMs: number; jitterMs: number }> {
-  const oneProbe = async (): Promise<{ ok: boolean; ms: number }> => {
+  const tcpProbe = async (): Promise<{ ok: boolean; ms: number } | null> => {
+    try {
+      const mod = await import('cloudflare:sockets');
+      const connectFn = mod?.connect;
+      if (typeof connectFn !== 'function') return null;
+      const t0 = Date.now();
+      const sock = connectFn({ hostname: ip, port });
+      const timeoutP = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2200));
+      try {
+        await Promise.race([sock.opened, timeoutP]);
+        const ms = Math.max(2, Date.now() - t0);
+        try { await sock.close(); } catch {}
+        return { ok: true, ms };
+      } catch {
+        try { await sock.close(); } catch {}
+        return { ok: false, ms: 9999 };
+      }
+    } catch {
+      return null;
+    }
+  };
+
+  const httpProbe = async (): Promise<{ ok: boolean; ms: number }> => {
     const t0 = Date.now();
     const ac = new AbortController();
     const tm = setTimeout(() => ac.abort(), 2200);
     try {
-      // Plain HTTP probe avoids CF Workers raw-IP TLS SNI rejection; HTTPS ports respond 400 in true RTT
       const res = await fetch(`http://${ip}:${port}/cdn-cgi/trace`, {
         method: 'GET',
         redirect: 'manual',
         signal: ac.signal,
         headers: { 'User-Agent': 'MiLi-Probe/5.9' }
       });
+      const txt = await res.text().catch(() => '');
       clearTimeout(tm);
-      const ms = Math.max(1, Date.now() - t0);
+      const ms = Math.max(2, Date.now() - t0);
+      // Reject Cloudflare local "Error 1003: Direct IP access not allowed" instant 0ms block
+      if (res.status === 403 && /1003|direct ip/i.test(txt)) return { ok: false, ms: 9999 };
       return { ok: res.status >= 100 && res.status < 520, ms };
     } catch {
       clearTimeout(tm);
-      return { ok: false, ms: Date.now() - t0 };
+      return { ok: false, ms: 9999 };
     }
+  };
+
+  const oneProbe = async (): Promise<{ ok: boolean; ms: number }> => {
+    const tcp = await tcpProbe();
+    if (tcp !== null) return tcp;
+    return httpProbe();
   };
   const p1 = await oneProbe();
   if (!p1.ok) return { alive: false, latencyMs: 9999, jitterMs: 0 };

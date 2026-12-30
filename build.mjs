@@ -15,6 +15,7 @@ await esbuild.build({
   target: 'es2022',
   outfile: 'dist/worker.js',
   legalComments: 'none',
+  external: ['cloudflare:sockets'],
   define: {
     'process.env.NODE_ENV': '"production"'
   }

@@ -710,7 +710,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
   ? '<b>مرحله بعدی:</b> روی <b>نصب Worker</b> یا <b>نصب Pages</b> بزنید، یا پنل‌ها را در <b>پنل‌های من</b> مدیریت کنید.'
   : '<b>مرحله بعدی:</b> روی <b>حساب‌های CF</b> بزنید و توکن کلودفلر خود را ثبت کنید.';
  return [
-  '<b>MiLiOS Cloud Deployer v5.9.5</b>',
+  '<b>MiLiOS Cloud Deployer v5.9.6</b>',
   '',
   statusLine,
   nextStep
@@ -1687,7 +1687,7 @@ async function handleCallback(
   }
   if (data === 'admin:self_update') {
    await renderView(env, token, chatId, userId, '<b>در حال بررسی آخرین نسخه MiLi-Bot از گیت‌هاب...</b>', undefined, msgId);
-   let latest = '5.9.5';
+   let latest = '5.9.6';
    try {
     const gh = await fetch('https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json', {
      headers: { 'User-Agent': 'MiLi-Bot/5.9' }
@@ -1697,13 +1697,13 @@ async function handleCallback(
      if (pkg?.version) latest = pkg.version;
     }
    } catch {}
-   const hasUpd = latest !== '5.9.5';
+   const hasUpd = latest !== '5.9.6';
    await renderView(
     env, token, chatId, userId,
     [
      '<b>وضعیت بروزرسانی خودکار MiLi-Bot</b>',
      '',
-     `نسخه فعلی: <code>v5.9.5</code>`,
+     `نسخه فعلی: <code>v5.9.6</code>`,
      `آخرین نسخه گیت‌هاب: <code>v${escapeHtml(latest)}</code>`,
      hasUpd ? 'نسخه جدید موجود است؛ برای نصب ۱ کلیک وارد بخش مدیریت در مینی‌اپ شوید.' : 'ربات شما روی آخرین نسخه رسمی قرار دارد.'
     ].join('\n'),
@@ -2231,7 +2231,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
  await renderView(
   env, token, chatId, userId,
   [
-   '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.5</b>',
+   '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.6</b>',
    '',
    `کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | VIP: ${vipCnt} | مسدود: ${blockedCnt})`,
    `نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today}) | Workers: <b>${st.workers_count}</b> / Pages: <b>${st.pages_count}</b>`,
