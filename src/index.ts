@@ -143,7 +143,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.9.1',
+          version: '5.9.2',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -353,7 +353,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.9.1';
+          let latest = '5.9.2';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -365,9 +365,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.9.1',
+            current: '5.9.2',
             latest,
-            updateAvailable: latest !== '5.9.1',
+            updateAvailable: latest !== '5.9.2',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -479,7 +479,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.9.1',
+            version: '5.9.2',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -607,7 +607,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.9.1',
+            version: '5.9.2',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -624,14 +624,88 @@ export default {
           return json({ ok: true, ...res });
         }
 
+        if (path === '/api/miniapp/speed-down' && request.method === 'GET') {
+          const reqBytes = Number(url.searchParams.get('bytes') || 524288);
+          const size = Math.max(65536, Math.min(1048576, Number.isFinite(reqBytes) ? Math.floor(reqBytes) : 524288));
+          const buf = new Uint8Array(size);
+          for (let i = 0; i < size; i += 4096) buf[i] = (i >> 8) & 255;
+          return new Response(buf, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'Cache-Control': 'no-store, no-cache, must-revalidate',
+              'X-Edge-Bytes': String(size),
+              'Access-Control-Allow-Origin': '*'
+            }
+          });
+        }
+
+        if (path === '/api/miniapp/speed-up' && request.method === 'POST') {
+          const t0 = Date.now();
+          const buf = await request.arrayBuffer();
+          const cfMeta = (request as Request & { cf?: { colo?: string; country?: string } }).cf;
+          return json({
+            ok: true,
+            bytes: buf.byteLength,
+            serverMs: Math.max(1, Date.now() - t0),
+            colo: cfMeta?.colo || 'EDGE',
+            country: cfMeta?.country || ''
+          });
+        }
+
         if (path === '/api/miniapp/ping' && request.method === 'POST') {
           const body = (await request.json()) as { url?: string };
           if (!body.url) return json({ ok: false, error: 'آدرس پنل وارد نشده است.' }, 400);
           const cleanBase = body.url.trim().replace(/\/+$/, '');
-          const [r1, r2, r3] = await Promise.all([
+          const cfReq = (request as Request & { cf?: { colo?: string; country?: string; city?: string } }).cf;
+
+          const probeService = async (id: string, name: string, targetUrl: string, kind: 'gen204' | 'ai' | 'social') => {
+            const st = Date.now();
+            const ac = new AbortController();
+            const timer = setTimeout(() => ac.abort(), 3200);
+            try {
+              const res = await fetch(targetUrl, {
+                method: kind === 'gen204' ? 'GET' : 'HEAD',
+                redirect: 'manual',
+                signal: ac.signal,
+                headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MiLiEdgeCheck/5.9)' }
+              });
+              clearTimeout(timer);
+              const ms = Math.max(1, Date.now() - st);
+              const code = res.status;
+              if (kind === 'gen204') {
+                const open = code === 204 || (code >= 200 && code < 400);
+                return { id, name, ok: open, status: code, ms, state: open ? 'open' : 'blocked' };
+              }
+              if (kind === 'ai') {
+                if (code >= 200 && code < 400) return { id, name, ok: true, status: code, ms, state: 'open' };
+                if (code === 401 || code === 405) return { id, name, ok: true, status: code, ms, state: 'open' };
+                if (code === 403 || code === 429) return { id, name, ok: false, status: code, ms, state: 'limited' };
+                return { id, name, ok: false, status: code, ms, state: 'blocked' };
+              }
+              const open = (code >= 200 && code < 400) || code === 404 || code === 405;
+              const limited = code === 403 || code === 429;
+              return { id, name, ok: open, status: code, ms, state: open ? 'open' : (limited ? 'limited' : 'blocked') };
+            } catch {
+              clearTimeout(timer);
+              return { id, name, ok: false, status: 0, ms: Date.now() - st, state: 'blocked' };
+            }
+          };
+
+          const [r1, r2, r3, services] = await Promise.all([
             diagnosePanel1101(cleanBase),
             diagnosePanel1101(cleanBase),
-            diagnosePanel1101(cleanBase)
+            diagnosePanel1101(cleanBase),
+            Promise.all([
+              probeService('youtube', 'YouTube', 'https://www.youtube.com/generate_204', 'gen204'),
+              probeService('gemini', 'Gemini', 'https://gemini.google.com/', 'ai'),
+              probeService('chatgpt', 'ChatGPT', 'https://chatgpt.com/', 'ai'),
+              probeService('claude', 'Claude', 'https://claude.ai/', 'ai'),
+              probeService('instagram', 'Instagram', 'https://www.instagram.com/', 'social'),
+              probeService('telegram', 'Telegram', 'https://api.telegram.org/', 'social'),
+              probeService('google', 'Google', 'https://www.google.com/generate_204', 'gen204'),
+              probeService('spotify', 'Spotify', 'https://open.spotify.com/', 'social')
+            ])
           ]);
           const probes = [r1.latencyMs, r2.latencyMs, r3.latencyMs];
           const minMs = Math.min(...probes);
@@ -643,8 +717,9 @@ export default {
           let panelVersion = '';
           let storageMode = r2.storage || 'unknown';
           let dbOk = r2.ok && !r2.has1101;
-          let colo = r2.colo || 'EDGE';
+          let colo = r2.colo || cfReq?.colo || 'EDGE';
           let dbLatencyMs: number | null = null;
+          let placementMode = 'Smart Placement · خودکار';
           let httpsOk = cleanBase.startsWith('https://');
           try {
             const hRes = await fetch(cleanBase + '/api/health', { headers: { 'User-Agent': 'MiLi-Bot/5.0' } });
@@ -655,14 +730,29 @@ export default {
                 db_ok?: boolean;
                 colo?: string;
                 db_latency_ms?: number;
+                placement?: string;
+                smart_placement?: boolean;
               };
               if (hj.version) panelVersion = String(hj.version);
               if (hj.storage) storageMode = String(hj.storage);
               if (typeof hj.db_ok === 'boolean') dbOk = hj.db_ok;
               if (hj.colo) colo = String(hj.colo);
               if (typeof hj.db_latency_ms === 'number') dbLatencyMs = hj.db_latency_ms;
+              if (hj.placement) placementMode = String(hj.placement);
+              else if (hj.smart_placement === false) placementMode = 'Standard Edge';
             }
           } catch {}
+
+          const coloNames: Record<string, string> = {
+            FRA: 'Frankfurt · DE', AMS: 'Amsterdam · NL', LHR: 'London · GB', CDG: 'Paris · FR',
+            ARN: 'Stockholm · SE', HEL: 'Helsinki · FI', ZRH: 'Zurich · CH', VIE: 'Vienna · AT',
+            WAW: 'Warsaw · PL', IST: 'Istanbul · TR', DXB: 'Dubai · AE', SIN: 'Singapore · SG',
+            NRT: 'Tokyo · JP', ICN: 'Seoul · KR', HKG: 'Hong Kong · HK', SYD: 'Sydney · AU',
+            IAD: 'Virginia · US', EWR: 'Newark · US', LAX: 'Los Angeles · US', SJC: 'San Jose · US',
+            YYZ: 'Toronto · CA', GRU: 'Sao Paulo · BR', MAD: 'Madrid · ES', MXP: 'Milan · IT'
+          };
+          const coloUpper = String(colo || 'EDGE').toUpperCase();
+          const coloCity = coloNames[coloUpper] || (cfReq?.city ? `${cfReq.city}${cfReq.country ? ' · ' + cfReq.country : ''}` : 'Cloudflare Edge');
 
           // Compute 0-100 Health Score
           let score = 0;
@@ -685,7 +775,11 @@ export default {
             maxLatencyMs: maxMs,
             jitterMs,
             probes,
-            colo,
+            colo: coloUpper,
+            coloCity,
+            placement: placementMode,
+            edgeColo: cfReq?.colo || coloUpper,
+            services,
             storage: storageMode,
             dbOk,
             dbLatencyMs,
@@ -868,7 +962,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.1</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.2</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
       );
     } catch (err) {

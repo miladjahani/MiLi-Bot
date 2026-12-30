@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.1</title>
+<title>MiLiOS Mini App v5.9.2</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -319,6 +319,143 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
+/* Unified Calm Panel Card & Account Filter (v5.9.2) */
+.step-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
+  font-family:var(--mono);font-size:11px;font-weight:800;flex-shrink:0;
+}
+.acc-strip{display:flex;flex-wrap:wrap;gap:6px}
+.acc-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  border:0.5px solid var(--bd-hi);background:var(--s2);color:var(--tx2);
+  font-family:var(--font);font-size:11.5px;font-weight:600;cursor:pointer;
+  transition:transform var(--m3-spring-fast),border-radius var(--m3-spring-fast),background var(--m3-effects-def),border-color var(--m3-effects-def),color var(--m3-effects-def);
+}
+.acc-pill:active{transform:scale(0.94);border-radius:11px}
+.acc-pill.on{background:var(--em-s);border-color:rgba(var(--pulse-rgb),0.55);color:var(--em)}
+.acc-cnt{
+  padding:1px 6px;border-radius:99px;font-family:var(--mono);font-size:10px;font-weight:700;
+  background:rgba(255,255,255,0.08);color:inherit;
+}
+.p-card{
+  background:var(--s2);border:0.5px solid var(--bd);border-radius:16px;padding:12px;
+  display:flex;flex-direction:column;gap:9px;
+  transition:border-color var(--m3-effects-def),transform var(--m3-effects-fast);
+}
+.p-card:hover{border-color:var(--bd-hi)}
+.p-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.p-name{font-family:var(--mono);font-size:12.8px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;color:var(--mu)}
+.url-row{
+  display:flex;align-items:center;gap:6px;padding:5px 6px 5px 9px;border-radius:11px;
+  background:var(--bg);border:0.5px solid var(--bd);
+}
+.url-row.em{border-color:rgba(var(--pulse-rgb),0.3)}
+.url-txt{
+  flex:1;min-width:0;font-family:var(--mono);font-size:10.8px;color:var(--tx2);
+  direction:ltr;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.url-row.em .url-txt{color:var(--em)}
+.url-cp{
+  border:none;background:var(--s2);color:var(--tx2);border-radius:8px;padding:4px 8px;
+  font-family:var(--font);font-size:10.5px;font-weight:600;cursor:pointer;flex-shrink:0;
+  transition:transform var(--m3-spring-fast),background var(--m3-effects-fast),color var(--m3-effects-fast);
+}
+.url-cp:active{transform:scale(0.92);background:var(--em-s);color:var(--em)}
+.p-act-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.p-act-main{flex:1;min-width:110px}
+.btn-calm{
+  background:var(--s3);color:var(--tx2);border:0.5px solid var(--bd);
+  height:32px;padding:0 10px;font-size:11px;border-radius:10px;
+}
+.btn-calm:active{background:var(--em-s);color:var(--em)}
+.btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
+
+/* Rich Diagnostic Telemetry Suite (v5.9.2) */
+.diag-hero{display:flex;align-items:center;gap:12px;width:100%}
+.place-card{
+  flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
+  padding:10px 11px;display:flex;flex-direction:column;gap:6px;
+}
+.place-row{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px}
+.place-k{color:var(--mu)}
+.place-v{font-family:var(--mono);font-weight:700;color:var(--tx);font-size:11.5px;text-align:left;direction:ltr}
+.speed-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%}
+.speed-card{
+  background:var(--s2);border:0.5px solid var(--bd);border-radius:14px;padding:9px 8px;
+  display:flex;flex-direction:column;gap:4px;text-align:center;
+}
+.speed-k{font-size:10px;color:var(--mu);font-weight:600}
+.speed-v{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--tx);line-height:1.15}
+.speed-s{font-family:var(--mono);font-size:9.5px;color:var(--mu)}
+.speed-bar{height:4px;border-radius:99px;background:var(--s3);overflow:hidden;margin-top:2px}
+.speed-bar-fill{height:100%;width:0%;border-radius:99px;background:var(--em);transition:width .65s cubic-bezier(0.22,1,0.36,1)}
+.speed-bar-fill.sky{background:var(--sky)}
+.speed-bar-fill.vio{background:var(--vio)}
+.svc-head{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:2px}
+.svc-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.svc-item{
+  display:flex;align-items:center;justify-content:space-between;gap:7px;
+  padding:7px 9px;border-radius:12px;background:var(--s2);border:0.5px solid var(--bd);
+  animation:cardStagger var(--m3-spring-fast) both;
+}
+.svc-item.open{border-color:rgba(16,185,129,0.28)}
+.svc-item.limited{border-color:rgba(245,158,11,0.3)}
+.svc-item.blocked{border-color:rgba(251,113,133,0.3)}
+.svc-l{display:flex;align-items:center;gap:7px;min-width:0}
+.svc-ic{
+  width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;
+  font-family:var(--mono);font-size:10.5px;font-weight:800;color:#fff;
+}
+.svc-name{font-size:11.5px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svc-ms{font-family:var(--mono);font-size:9.5px;color:var(--mu)}
+.svc-st{font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px;flex-shrink:0}
+.svc-st.open{background:var(--em-s);color:var(--em)}
+.svc-st.limited{background:var(--amb-s);color:var(--amb)}
+.svc-st.blocked{background:var(--rose-s);color:var(--rose)}
+
+
+/* Adaptive Responsive Layout: Tablet (768px+) & Desktop / Wide Monitor (1080px+) */
+@media (min-width:768px){
+  html,body{font-size:14px}
+  .app{max-width:940px;padding:18px 22px 96px;gap:14px}
+  .top{padding:11px 16px}
+  .card{padding:16px 18px;gap:13px}
+  #pane-deploy.on{display:grid;grid-template-columns:1fr 1.08fr;align-items:start;gap:14px}
+  #myPanelsList,#cfProjectsList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}
+  .svc-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  #adUserList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
+  #ad-tools.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+  #ad-alerts.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+  .bnav{
+    left:50%;right:auto;bottom:14px;transform:translateX(-50%);
+    width:min(540px,calc(100% - 32px));border-radius:999px;
+    border:0.5px solid var(--bd-hi);box-shadow:0 12px 34px rgba(0,0,0,0.45);
+    padding:6px 10px;
+  }
+  .sheet-bg{align-items:center;padding:24px}
+  .sheet{width:min(560px,100%);border-radius:24px;border:0.5px solid var(--bd-hi);max-height:84vh}
+}
+@media (min-width:1080px){
+  .app{max-width:1280px;padding:22px 118px 34px 28px;gap:16px}
+  #myPanelsList,#cfProjectsList{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+  #adUserList{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+  #pane-tools.on{display:grid;grid-template-columns:1.35fr 1fr;align-items:start;gap:16px}
+  #pane-tools.on > .card:first-child{grid-row:span 2}
+  #ad-overview.on{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:16px}
+  #ad-overview.on > .card:first-child{grid-column:1 / -1}
+  /* M3E Right-Side Navigation Rail for Wide Screens (RTL) */
+  .bnav{
+    left:auto;right:18px;top:50%;bottom:auto;transform:translateY(-50%);
+    width:84px;border-radius:26px;padding:12px 8px;
+  }
+  .bnav-in,.bnav-in.has-admin{grid-template-columns:1fr;gap:8px}
+  .nb{padding:11px 4px;border-radius:18px;gap:5px;font-size:11px}
+  .nb svg{width:21px;height:21px}
+}
+
 @media (prefers-reduced-motion:reduce){
   .pane.on,.pane.on.dir-next,.pane.on.dir-prev,.pane.on > .card,.ad-pane.on,.ad-pane.on.dir-next,.ad-pane.on.dir-prev,.ad-pane.on > .card,.nb.on svg,.sheet-bg.show,.sheet-bg.show .sheet,.m3-dd.open .m3-dd-panel,.next-step-pulse,.next-step-pulse::after{
     animation:none!important;transition:none!important;
@@ -400,7 +537,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.1 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.2 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -416,13 +553,13 @@ input:focus,textarea:focus{border-color:var(--em)}
     <button type="button" class="th-dot" data-th="rose" onclick="setMiniTheme('rose')"><span class="th-sw" style="background:#f472b6"></span>رز بنفش</button>
   </div>
 
-  <!-- TAB 1: DEPLOY (WITH ANIMATED STEPPER) -->
+  <!-- TAB 1: DEPLOY (CLEAN 2-STEP GUIDED FLOW) -->
   <section class="pane on" id="pane-deploy">
-    <!-- Cloudflare Multi-Account Manager -->
+    <!-- Step 1: Cloudflare Multi-Account Manager -->
     <div class="card">
       <div class="c-head">
         <div class="c-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span class="step-badge">۱</span>
           <span>حساب‌های کلودفلر من</span>
         </div>
         <button type="button" class="btn-add-acc" id="addAccToggleBtn" onclick="toggleAddAccForm()"><span class="plus-ic">+</span><span>افزودن حساب</span></button>
@@ -441,29 +578,29 @@ input:focus,textarea:focus{border-color:var(--em)}
         </div>
         <div class="row2">
           <button type="button" class="btn sm btn-em" id="saveAccBtn" onclick="addCfAccount()">تأیید و ذخیره حساب</button>
-          <a class="btn sm btn-sky" id="autoTokenBtn" href="/auto-token" target="_blank" rel="noopener">ساخت توکن ۱ کلیک</a>
+          <a class="btn sm btn-tonal" id="autoTokenBtn" href="/auto-token" target="_blank" rel="noopener">ساخت توکن ۱ کلیک</a>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:.5px solid var(--bd)">
-        <button type="button" class="btn sm btn-tonal full" id="banCheckBtn" onclick="runAccountBanCheck()">
+        <button type="button" class="btn sm btn-calm full" id="banCheckBtn" onclick="runAccountBanCheck()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          <span>تشخیص بن و سلامت حساب کلودفلر (تست ورکر تک‌خطی)</span>
+          <span>تست سلامت و تشخیص بن حساب کلودفلر</span>
         </button>
         <div class="ban-box" id="banCheckResult"></div>
       </div>
     </div>
 
-
+    <!-- Step 2: One-Click Deploy -->
     <div class="card">
       <div class="c-head">
         <div class="c-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
+          <span class="step-badge">۲</span>
           <span>استقرار تک‌کلیکی پنل MiLiOS</span>
         </div>
         <span class="pill" id="deployAccPill">در حال بررسی...</span>
       </div>
 
-      <div class="sub-card" id="deployActiveAccBar" style="padding:9px 11px;font-size:11.5px;color:var(--mu)">
+      <div class="sub-card" id="deployActiveAccBar" style="padding:8px 11px;font-size:11.5px;color:var(--mu)">
         در حال بارگذاری حساب فعال کلودفلر...
       </div>
 
@@ -473,7 +610,7 @@ input:focus,textarea:focus{border-color:var(--em)}
           <button type="button" class="seg-b on" id="tgt-worker" onclick="setTarget('worker')">Cloudflare Workers</button>
           <button type="button" class="seg-b" id="tgt-pages" onclick="setTarget('pages')">Cloudflare Pages</button>
         </div>
-        <div style="font-size:11px;color:var(--mu);margin-top:6px;line-height:1.5">پنل به‌صورت خودکار و اختصاصی روی حساب کلودفلر شما راه‌اندازی می‌شود.</div>
+        <div id="targetHint" style="font-size:11px;color:var(--mu);margin-top:4px;line-height:1.5">Workers: نصب سریع و مستقیم با Smart Placement خودکار روی لبه کلودفلر.</div>
       </div>
 
       <div class="field">
@@ -501,45 +638,44 @@ input:focus,textarea:focus{border-color:var(--em)}
     </div>
   </section>
 
-  <!-- TAB 2: MY PANELS, UPDATE & REPAIR -->
+  <!-- TAB 2: UNIFIED ACCOUNT-AWARE PANEL MANAGER -->
   <section class="pane" id="pane-manage">
     <div class="card">
       <div class="c-head">
         <div class="c-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-          <span>انتخاب حساب کلودفلر</span>
+          <span>فیلتر بر اساس حساب کلودفلر</span>
         </div>
         <span class="pill" id="manageAccCount">۰ حساب</span>
       </div>
-      <div id="cfAccountsManage" style="display:flex;flex-wrap:wrap;gap:6px">
+      <div id="cfAccountsManage" class="acc-strip">
         <div style="font-size:11.5px;color:var(--mu)">در حال بارگذاری...</div>
       </div>
+      <div id="manageAccSummary" style="font-size:11px;color:var(--mu)">برای دیدن پنل‌های هر حساب، روی نام آن بزنید.</div>
     </div>
 
     <div class="card">
       <div class="c-head">
         <div class="c-title">
           <svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>
-          <span>پنل‌های مستقرشده من</span>
+          <span>مدیریت، آپدیت و تعمیر پنل‌ها</span>
         </div>
-        <button class="btn sm btn-em" type="button" onclick="loadSavedPanels()">بروزرسانی</button>
+        <button class="btn sm btn-calm" id="manageFetchCfBtn" type="button" onclick="refreshActiveManageView()">↻ همگام‌سازی</button>
       </div>
-      <div class="list" id="myPanelsList">
-        <div style="text-align:center;color:var(--mu);padding:12px;font-size:12px">در حال بارگذاری پنل‌ها...</div>
+      <div class="seg">
+        <button type="button" class="seg-b on" id="mview-saved" onclick="setManageView('saved')">پنل‌های این حساب <span class="mono" id="mvSavedCnt">(0)</span></button>
+        <button type="button" class="seg-b" id="mview-cf" onclick="setManageView('cf')">کل پروژه‌های کلودفلر <span class="mono" id="mvCfCnt"></span></button>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="c-head">
-        <div class="c-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-          <span>پروژه‌های کلودفلر (آپدیت و تعمیر)</span>
+      <div id="manageSavedWrap">
+        <div class="list" id="myPanelsList" style="max-height:none;overflow:visible;gap:8px">
+          <div style="text-align:center;color:var(--mu);padding:12px;font-size:12px">در حال بارگذاری پنل‌ها...</div>
         </div>
-        <button class="btn sm btn-sky" id="manageFetchCfBtn" type="button" onclick="loadCfProjects()">دریافت از کلودفلر</button>
       </div>
-      <div style="font-size:12px;color:var(--mu)">با استفاده از توکن کلودفلر، تمام پروژه‌های Worker و Pages شما شناسایی شده و بدون حذف کاربران آپدیت یا تعمیر می‌شوند.</div>
-      <div class="list" id="cfProjectsList">
-        <div style="text-align:center;color:var(--mu);padding:14px;font-size:12px">دکمه دریافت لیست را بزنید</div>
+      <div id="manageCfWrap" style="display:none">
+        <div style="font-size:11px;color:var(--mu);margin-bottom:8px">پروژه‌های زنده Worker و Pages روی حساب انتخاب‌شده — بدون حذف کاربران آپدیت یا تعمیر می‌شوند.</div>
+        <div class="list" id="cfProjectsList" style="max-height:none;overflow:visible;gap:8px">
+          <div style="text-align:center;color:var(--mu);padding:14px;font-size:12px">دکمه همگام‌سازی را بزنید</div>
+        </div>
       </div>
     </div>
   </section>
@@ -563,25 +699,55 @@ input:focus,textarea:focus{border-color:var(--em)}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         <span>شروع اسکن کامل سلامت، سرعت و خطای ۱۱۰۱</span>
       </button>
-      <div class="radar-wrap" style="padding:10px 4px">
-        <div class="h-ring-wrap">
-          <svg viewBox="0 0 116 116">
-            <circle class="h-ring-bg" cx="58" cy="58" r="50"/>
-            <circle class="h-ring-fg" id="healthRingFg" cx="58" cy="58" r="50" stroke-dasharray="314" stroke-dashoffset="314"/>
-          </svg>
-          <div class="h-ring-center" id="pingRadar">
-            <div class="radar-ms" id="radarMs">--</div>
-            <div class="radar-sub" id="radarSub">SCORE · EDGE</div>
+      <div class="radar-wrap" style="padding:6px 0 2px;gap:11px">
+        <div class="diag-hero">
+          <div class="h-ring-wrap" style="width:102px;height:102px;flex-shrink:0">
+            <svg viewBox="0 0 116 116" style="width:102px;height:102px">
+              <circle class="h-ring-bg" cx="58" cy="58" r="50"/>
+              <circle class="h-ring-fg" id="healthRingFg" cx="58" cy="58" r="50" stroke-dasharray="314" stroke-dashoffset="314"/>
+            </svg>
+            <div class="h-ring-center" id="pingRadar">
+              <div class="radar-ms" id="radarMs">--</div>
+              <div class="radar-sub" id="radarSub">SCORE</div>
+            </div>
+          </div>
+          <div class="place-card">
+            <div class="place-row"><span class="place-k">Smart Placement</span><span class="pill" id="htPlacement">آماده اسکن</span></div>
+            <div class="place-row"><span class="place-k">دیتاسنتر لبه</span><span class="place-v" id="htColo">--</span></div>
+            <div class="place-row"><span class="place-k">دیتابیس / نسخه</span><span class="place-v" id="htDbVer">--</span></div>
           </div>
         </div>
-        <div id="healthChecks" class="chip-row" style="justify-content:center;display:none"></div>
-        <div class="h-tiles" id="healthTiles" style="display:none">
-          <div class="h-tile"><span class="h-tile-k">پینگ و جیتر</span><span class="h-tile-v" id="htPing">--</span></div>
-          <div class="h-tile"><span class="h-tile-k">دیتابیس و فضای ذخیره</span><span class="h-tile-v" id="htDb">--</span></div>
-          <div class="h-tile"><span class="h-tile-k">دیتاسنتر لبه (Colo)</span><span class="h-tile-v" id="htColo">--</span></div>
-          <div class="h-tile"><span class="h-tile-k">نسخه هسته پنل</span><span class="h-tile-v" id="htVer">--</span></div>
+
+        <div class="speed-grid" id="speedGrid" style="display:none">
+          <div class="speed-card">
+            <span class="speed-k">پینگ و جیتر</span>
+            <span class="speed-v" id="spPing">--</span>
+            <span class="speed-s" id="spJitter">jitter --</span>
+            <div class="speed-bar"><div class="speed-bar-fill" id="spPingBar"></div></div>
+          </div>
+          <div class="speed-card">
+            <span class="speed-k">سرعت دانلود</span>
+            <span class="speed-v" style="color:var(--sky)" id="spDown">--</span>
+            <span class="speed-s">Mbps · Edge</span>
+            <div class="speed-bar"><div class="speed-bar-fill sky" id="spDownBar"></div></div>
+          </div>
+          <div class="speed-card">
+            <span class="speed-k">سرعت آپلود</span>
+            <span class="speed-v" style="color:var(--vio)" id="spUp">--</span>
+            <span class="speed-s">Mbps · Edge</span>
+            <div class="speed-bar"><div class="speed-bar-fill vio" id="spUpBar"></div></div>
+          </div>
         </div>
-        <div id="pingReport" style="font-size:11.5px;color:var(--tx2);text-align:center"></div>
+
+        <div id="healthChecks" class="chip-row" style="justify-content:center;display:none"></div>
+
+        <div class="svc-head" id="svcHead" style="display:none">
+          <span style="font-size:12px;font-weight:700">دسترسی سرویس‌های محبوب</span>
+          <span class="pill" id="svcSummary">--</span>
+        </div>
+        <div class="svc-grid" id="svcGrid" style="display:none"></div>
+
+        <div id="pingReport" style="font-size:11.5px;color:var(--tx2);text-align:center;line-height:1.55"></div>
         <button class="btn sm btn-amb full" id="healthRepairBtn" type="button" style="display:none" onclick="goTab('manage')">آپدیت یا تعمیر این پنل در تب مدیریت</button>
       </div>
     </div>
@@ -593,21 +759,17 @@ input:focus,textarea:focus{border-color:var(--em)}
           <span>بکاپ و بازیابی پنل‌ها و حساب‌ها</span>
         </div>
       </div>
-      <div style="font-size:11.5px;color:var(--mu)">خروجی کامل شامل پنل‌های مستقرشده و حساب‌های کلودفلر شماست؛ هر زمان می‌توانید فایل JSON را دوباره وارد و بازیابی کنید.</div>
+      <div style="font-size:11.5px;color:var(--mu)">خروجی کامل JSON شامل تمام پنل‌ها و حساب‌های کلودفلر شماست.</div>
       <div class="row2">
-        <button class="btn btn-amb" type="button" onclick="downloadMiniBackup()">دانلود بکاپ JSON</button>
-        <button class="btn btn-sky" type="button" onclick="document.getElementById('userBackupFile').click()">انتخاب فایل بکاپ</button>
+        <button class="btn btn-tonal" type="button" onclick="downloadMiniBackup()">دانلود بکاپ JSON</button>
+        <button class="btn" type="button" onclick="document.getElementById('userBackupFile').click()">انتخاب فایل بکاپ</button>
       </div>
       <input type="file" id="userBackupFile" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this, 'userRestoreJson', restoreUserBackup)">
       <div class="field">
         <label>یا محتوای فایل بکاپ JSON را اینجا جای‌گذاری کنید</label>
-        <textarea id="userRestoreJson" class="mono" rows="3" placeholder='{"panels":[...],"accounts":[...]}'></textarea>
+        <textarea id="userRestoreJson" class="mono" rows="2" placeholder='{"panels":[...],"accounts":[...]}'></textarea>
       </div>
-      <div class="row2">
-        <button class="btn btn-em" type="button" onclick="restoreUserBackup()">وارد کردن و بازیابی بکاپ</button>
-        <button class="btn" type="button" onclick="loadSavedPanels()">نمایش پنل‌های من</button>
-      </div>
-      <div class="list" id="savedPanelsList" style="display:none"></div>
+      <button class="btn btn-em full" type="button" onclick="restoreUserBackup()">وارد کردن و بازیابی بکاپ</button>
     </div>
 
     <div class="card">
@@ -639,7 +801,7 @@ input:focus,textarea:focus{border-color:var(--em)}
             <svg style="color:var(--rose)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg>
             <span>نمای کلی اکوسیستم</span>
           </div>
-          <button class="btn sm btn-rose" type="button" onclick="loadAdminStats()">بروزرسانی</button>
+          <button class="btn sm btn-calm" type="button" onclick="loadAdminStats()">↻ بروزرسانی</button>
         </div>
         <div class="kpi-grid">
           <div class="kpi"><span class="kpi-k">کل کاربران</span><span class="kpi-v" id="adUsers">0</span><span class="kpi-s" id="adUsersSub">فعال: 0 | VIP: 0</span></div>
@@ -655,7 +817,7 @@ input:focus,textarea:focus{border-color:var(--em)}
             <svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
             <span>نمودار ۲۴ ساعته و ریکوئست کلودفلر</span>
           </div>
-          <button class="btn sm btn-sky" type="button" id="cfUsageBtn" onclick="loadCfLiveUsage()">آمار زنده CF</button>
+          <button class="btn sm btn-tonal" type="button" id="cfUsageBtn" onclick="loadCfLiveUsage()">آمار زنده CF</button>
         </div>
         <div class="bars" id="adReqBars"></div>
         <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu)" class="mono">
@@ -698,9 +860,9 @@ input:focus,textarea:focus{border-color:var(--em)}
           <div style="font-size:11.5px;font-weight:700">شناسه عددی گروه عضویت اجباری (اختیاری)</div>
           <div style="display:flex;gap:7px">
             <input type="text" id="grpChatId" class="mono" placeholder="خالی = خاموش (فقط کانال)">
-            <button class="btn sm btn-vio" type="button" onclick="saveGroupId()">ذخیره و تست</button>
+            <button class="btn sm btn-tonal" type="button" onclick="saveGroupId()">ذخیره و تست</button>
           </div>
-          <button class="btn sm btn-rose full" type="button" onclick="disableGroupCheck()">خاموش کردن چک گروه (فقط کانال @miliconfig)</button>
+          <button class="btn sm btn-calm danger full" type="button" onclick="disableGroupCheck()">خاموش کردن چک گروه (فقط کانال @miliconfig)</button>
           <div id="forceJoinDiag" style="font-size:11px;color:var(--mu);line-height:1.6"></div>
         </div>
       </div>
@@ -729,8 +891,8 @@ input:focus,textarea:focus{border-color:var(--em)}
         </div>
         <div class="list" id="adUserList" style="max-height:none;overflow:visible;gap:6px"></div>
         <div id="adUserPager" style="display:none;gap:8px;margin-top:6px">
-          <button type="button" class="btn sm btn-tonal" style="flex:1" id="adUserMoreBtn" onclick="loadMoreAdminUsers()">بارگذاری بیشتر</button>
-          <button type="button" class="btn sm btn-vio" style="flex:1" id="adUserAllBtn" onclick="loadAllAdminUsers()">نمایش همه کاربران</button>
+          <button type="button" class="btn sm btn-calm" style="flex:1" id="adUserMoreBtn" onclick="loadMoreAdminUsers()">بارگذاری بیشتر</button>
+          <button type="button" class="btn sm btn-tonal" style="flex:1" id="adUserAllBtn" onclick="loadAllAdminUsers()">نمایش همه کاربران</button>
         </div>
       </div>
     </div>
@@ -763,45 +925,59 @@ input:focus,textarea:focus{border-color:var(--em)}
     <!-- SUB-TAB 4: ADMIN TOOLS (DIRECT MSG, BROADCAST, BOT SWAP, FULL BACKUP) -->
     <div class="ad-pane" id="ad-tools">
       <div class="card">
-        <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>ارسال پیام مستقیم به کاربر دلخواه</span></div>
-        <input type="text" id="dmUserId" class="mono" placeholder="شناسه عددی کاربر (مثلاً 7184081656)">
-        <textarea id="dmText" rows="2" placeholder="متن پیام مستقیم (پشتیبانی از HTML)..."></textarea>
+        <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>ارسال پیام مستقیم به کاربر</span></div>
+        <div class="field">
+          <label>شناسه عددی تلگرام کاربر</label>
+          <input type="text" id="dmUserId" class="mono" placeholder="مثلاً 7184081656">
+        </div>
+        <div class="field">
+          <label>متن پیام (پشتیبانی از HTML)</label>
+          <textarea id="dmText" rows="2" placeholder="متن پیام خود را بنویسید..."></textarea>
+        </div>
         <button class="btn btn-em full" type="button" onclick="sendDirectMsg()">ارسال پیام مستقیم</button>
       </div>
 
       <div class="card" id="botOtaCard">
         <div class="c-head">
-          <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.9.0</span>
+          <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
+          <span class="pill" id="botOtaBadge">v5.9.2</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-          <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.9.0</b>
+        <div class="h-tiles">
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.2</span></div>
+          <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>نام پروژه کلودفلر</label>
+            <input type="text" id="botOtaProj" class="mono" dir="ltr" placeholder="auto">
           </div>
-          <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
+          <div class="field">
+            <label>نوع استقرار</label>
+            <select id="botOtaTarget" style="font-size:13px">
+              <option value="pages">Pages</option>
+              <option value="worker">Worker</option>
+            </select>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px">
-          <input type="text" id="botOtaProj" class="mono" dir="ltr" placeholder="نام پروژه کلودفلر (خودکار)">
-          <select id="botOtaTarget" style="background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:0 10px;font-size:12px">
-            <option value="pages">Pages</option>
-            <option value="worker">Worker</option>
-          </select>
+        <div class="field">
+          <label>توکن کلودفلر ربات (فقط یک‌بار برای ذخیره دائمی)</label>
+          <input type="password" id="botOtaTok" class="mono" dir="ltr" placeholder="cfat_...">
         </div>
-        <input type="password" id="botOtaTok" class="mono" dir="ltr" placeholder="توکن کلودفلر ربات (یک‌بار وارد کنید تا ذخیره شود)">
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="btn" type="button" style="min-width:105px" onclick="checkBotSelfUpdate()">بررسی نسخه</button>
-          <button class="btn btn-em full" id="botOtaApplyBtn" type="button" onclick="applyBotSelfUpdate()">اعمال آپدیت خودکار ربات</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-tonal" type="button" style="min-width:105px" onclick="checkBotSelfUpdate()">بررسی نسخه</button>
+          <button class="btn btn-em full" id="botOtaApplyBtn" type="button" onclick="applyBotSelfUpdate()">اعمال آپدیت خودکار</button>
         </div>
-        <div id="botOtaStatus" style="font-size:11.5px;color:var(--mut);margin-top:6px"></div>
+        <div id="botOtaStatus" style="font-size:11.5px;color:var(--mu)"></div>
       </div>
 
       <div class="card">
-        <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی اتمیک به همه کاربران</span></div>
-        <textarea id="bcText" rows="3" placeholder="متن پیام همگانی (پشتیبانی از HTML)..."></textarea>
+        <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>ارسال پیام همگانی اتمیک</span></div>
+        <div class="field">
+          <label>متن پیام برای تمامی کاربران (پشتیبانی از HTML)</label>
+          <textarea id="bcText" rows="3" placeholder="متن پیام همگانی را بنویسید..."></textarea>
+        </div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-sky full" id="bcSendBtn" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
+          <button class="btn btn-em full" id="bcSendBtn" type="button" onclick="sendBroadcast()">ارسال به تمامی کاربران ربات</button>
           <button class="btn" id="bcStopBtn" type="button" style="display:none;min-width:74px;background:rgba(244,63,94,.18);color:#fb7185;border:1px solid rgba(244,63,94,.35)" onclick="stopBroadcast()">توقف</button>
         </div>
         <div class="bc-live" id="bcLiveBox">
@@ -831,8 +1007,11 @@ input:focus,textarea:focus{border-color:var(--em)}
 
       <div class="card">
         <div class="c-title"><svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>تعویض ربات (تغییر توکن)</span></div>
-        <input type="text" id="newBotTok" class="mono" placeholder="123456789:AA...">
-        <button class="btn btn-amb full" type="button" onclick="swapBotToken()">تأیید و تعویض ربات فعال</button>
+        <div class="field">
+          <label>توکن جدید BotFather</label>
+          <input type="text" id="newBotTok" class="mono" placeholder="123456789:AA...">
+        </div>
+        <button class="btn btn-tonal full" type="button" onclick="swapBotToken()">تأیید و تعویض ربات فعال</button>
       </div>
 
       <div class="card">
@@ -841,11 +1020,14 @@ input:focus,textarea:focus{border-color:var(--em)}
           <span class="pill amb">FULL DB</span>
         </div>
         <div class="row2">
-          <button class="btn btn-amb" type="button" onclick="downloadAdminBackup()">دانلود بکاپ کل ربات</button>
-          <button class="btn btn-sky" type="button" onclick="document.getElementById('adminBackupFile').click()">انتخاب فایل بکاپ</button>
+          <button class="btn btn-tonal" type="button" onclick="downloadAdminBackup()">دانلود بکاپ کل ربات</button>
+          <button class="btn" type="button" onclick="document.getElementById('adminBackupFile').click()">انتخاب فایل بکاپ</button>
         </div>
         <input type="file" id="adminBackupFile" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this, 'adminRestoreJson', restoreAdminBackup)">
-        <textarea id="adminRestoreJson" class="mono" rows="2" placeholder='{"scope":"admin_full",...}'></textarea>
+        <div class="field">
+          <label>محتوای JSON بکاپ کامل ادمین</label>
+          <textarea id="adminRestoreJson" class="mono" rows="2" placeholder='{"scope":"admin_full",...}'></textarea>
+        </div>
         <button class="btn btn-em full" type="button" onclick="restoreAdminBackup()">بازیابی کامل دیتابیس</button>
       </div>
     </div>
@@ -944,6 +1126,11 @@ const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
+  try {
+    const plat = String(tg.platform || '').toLowerCase();
+    const isDesktopLike = ['tdesktop','macos','web','weba','webk'].includes(plat) || window.innerWidth >= 768;
+    if (isDesktopLike && typeof tg.requestFullscreen === 'function') tg.requestFullscreen();
+  } catch {}
   try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
 }
 /* Fix Telegram WebView first-tap keyboard focus bug */
@@ -999,22 +1186,27 @@ function renderCfAccounts(){
       const f = document.getElementById('addAccForm');
       if (f) f.style.display = 'flex';
     } else {
-      box.innerHTML = CF_ACCOUNTS.map(a => \`
-        <div class="sub-card" style="padding:9px 10px;\${a.is_default ? 'border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.06)' : ''}">
+      box.innerHTML = CF_ACCOUNTS.map(a => {
+        const pCnt = SAVED_PANELS.filter(p => p.cf_account_id === a.cf_account_id).length;
+        return \`
+        <div class="sub-card" style="padding:9px 10px;\${a.is_default ? 'border-color:rgba(var(--pulse-rgb),.45);background:var(--em-s)' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
             <div style="min-width:0">
               <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">\${esc(a.label)}</div>
-              <div class="mono" style="font-size:10.5px;color:var(--mu)">\${esc(a.token_masked)} · \${esc((a.cf_account_id || '').slice(0,8))}</div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:2px">
+                <span class="mono" style="font-size:10.5px;color:var(--mu)">\${esc(a.token_masked)}</span>
+                <button type="button" class="acc-cnt" style="border:none;cursor:pointer;color:var(--sky);background:var(--sky-s)" onclick="jumpAccountPanels('\${esc(a.id)}')">\${pCnt} پنل ←</button>
+              </div>
             </div>
             <div style="display:flex;gap:5px;flex-shrink:0">
               \${a.is_default
                 ? '<span class="pill">فعال</span>'
-                : \`<button type="button" class="btn sm btn-em" style="width:auto;padding:4px 9px" onclick="selectCfAccount('\${esc(a.id)}')">انتخاب</button>\`}
-              <button type="button" class="btn sm btn-rose" style="width:auto;padding:4px 8px" onclick="removeCfAccount('\${esc(a.id)}')">حذف</button>
+                : \`<button type="button" class="btn sm btn-tonal" style="width:auto;padding:4px 9px" onclick="selectCfAccount('\${esc(a.id)}')">انتخاب</button>\`}
+              <button type="button" class="btn sm btn-calm danger" style="width:auto;padding:4px 8px" onclick="removeCfAccount('\${esc(a.id)}')">حذف</button>
             </div>
           </div>
-        </div>
-      \`).join('');
+        </div>\`;
+      }).join('');
     }
   }
 
@@ -1049,11 +1241,28 @@ function renderCfAccounts(){
     if (!CF_ACCOUNTS.length) {
       mBox.innerHTML = '<div style="font-size:11.5px;color:var(--mu)">حسابی ذخیره نشده است؛ از تب استقرار یک حساب اضافه کنید.</div>';
     } else {
-      mBox.innerHTML = CF_ACCOUNTS.map(a => \`
-        <button type="button" class="btn sm \${a.is_default ? 'btn-em' : ''}" style="width:auto;padding:6px 11px;font-size:11.5px;border:0.5px solid \${a.is_default ? 'transparent' : 'var(--bd-hi)'}" onclick="selectCfAccount('\${esc(a.id)}', true)">
-          \${a.is_default ? '✓ ' : ''}\${esc(a.label)}
-        </button>
-      \`).join('');
+      const allBtn = CF_ACCOUNTS.length > 1
+        ? \`<button type="button" class="acc-pill \${MANAGE_ACC_FILTER === 'ALL' ? 'on' : ''}" onclick="setManageAccFilter('ALL')"><span>همه حساب‌ها</span><span class="acc-cnt">\${SAVED_PANELS.length}</span></button>\`
+        : '';
+      mBox.innerHTML = allBtn + CF_ACCOUNTS.map(a => {
+        const cnt = SAVED_PANELS.filter(p => p.cf_account_id === a.cf_account_id).length;
+        const isSel = MANAGE_ACC_FILTER === 'ALL' ? false : (a.is_default);
+        return \`<button type="button" class="acc-pill \${isSel ? 'on' : ''}" onclick="pickManageAccount('\${esc(a.id)}')">
+          <span>\${isSel ? '✓ ' : ''}\${esc(a.label)}</span>
+          <span class="acc-cnt">\${cnt} پنل</span>
+        </button>\`;
+      }).join('');
+    }
+  }
+  const sumEl = document.getElementById('manageAccSummary');
+  if (sumEl) {
+    if (MANAGE_ACC_FILTER === 'ALL' && CF_ACCOUNTS.length > 1) {
+      sumEl.textContent = 'نمایش تمام ' + SAVED_PANELS.length + ' پنل در همه حساب‌های کلودفلر شما.';
+    } else if (active) {
+      const cnt = SAVED_PANELS.filter(p => p.cf_account_id === active.cf_account_id).length;
+      sumEl.textContent = 'حساب فعال: ' + active.label + ' — ' + cnt + ' پنل مستقرشده روی این حساب.';
+    } else {
+      sumEl.textContent = 'هنوز حسابی متصل نیست.';
     }
   }
   updateNextStepHighlight();
@@ -1275,8 +1484,15 @@ function goTab(tab){
 }
 function setTarget(t){
   TARGET = t;
+  haptic('light');
   document.getElementById('tgt-worker').classList.toggle('on', t === 'worker');
   document.getElementById('tgt-pages').classList.toggle('on', t === 'pages');
+  const h = document.getElementById('targetHint');
+  if (h) {
+    h.textContent = t === 'pages'
+      ? 'Pages: ساخت خودکار ۲ آدرس مجزا (آدرس بدون فیلتر + آدرس اصلی پنل).'
+      : 'Workers: نصب سریع و مستقیم با Smart Placement خودکار روی لبه کلودفلر.';
+  }
 }
 
 /* Force-Join & Role Check */
@@ -1456,6 +1672,8 @@ async function loadCfProjects(){
   const all = [...(r.workers || []), ...(r.pages || [])];
   updateNextStepHighlight();
   if (!all.length) { box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:12px">هیچ پروژه‌ای روی این حساب یافت نشد</div>'; return; }
+  const cfCntEl = document.getElementById('mvCfCnt');
+  if (cfCntEl) cfCntEl.textContent = '(' + all.length + ')';
   box.innerHTML = all.map(p => {
     const saved = SAVED_PANELS.find(x => x.project_name === p.name);
     const realPath = p.panelPath || (saved && saved.panel_path) || '';
@@ -1463,23 +1681,23 @@ async function loadCfProjects(){
     const panelHref = p.panelUrl || (realPath ? (baseClean + realPath) : baseClean);
     const gwHref = p.gatewayUrl && realPath ? (p.gatewayUrl.replace(/\\/+$/, '') + realPath) : (saved && saved.gateway_url && realPath ? (saved.gateway_url.replace(/\\/+$/, '') + realPath) : '');
     const primaryHref = gwHref || panelHref;
-    const pathBadge = realPath ? '<span class="pill" style="font-size:9.5px">' + esc(realPath) + '</span>' : '<span class="pill amb" style="font-size:9.5px">مسیر نامشخص</span>';
+    const pathBadge = realPath ? '<span class="pill" style="font-size:9.5px">' + esc(realPath) + '</span>' : '<span class="pill amb" style="font-size:9.5px">بدون مسیر</span>';
     return \`
-    <div class="sub-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-        <b class="mono" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis">\${esc(p.name)}</b>
-        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">\${pathBadge}<span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${p.target.toUpperCase()}</span></div>
+    <div class="p-card">
+      <div class="p-head">
+        <span class="p-name">\${esc(p.name)}</span>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">\${pathBadge}<span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${p.target.toUpperCase()}</span></div>
       </div>
-      <div class="url-chip \${gwHref ? 'em' : ''}">\${esc(primaryHref)}</div>
-      <div class="row3">
-        <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${esc(primaryHref)}')">باز کردن</button>
-        <button class="btn sm btn-sky" type="button" onclick="cp('\${esc(primaryHref)}')">کپی لینک</button>
-        <button class="btn sm btn-tonal" type="button" onclick="quickPingPanel('\${esc(baseClean)}')">تست پینگ</button>
+      <div class="url-row \${gwHref ? 'em' : ''}">
+        <span class="url-txt">\${esc(primaryHref)}</span>
+        <button class="url-cp" type="button" onclick="cp('\${esc(primaryHref)}')">کپی</button>
       </div>
-      <div class="row3">
-        <button class="btn sm btn-vio" type="button" onclick="updateProj('\${p.target}','\${esc(p.name)}',this)">آپدیت</button>
-        <button class="btn sm btn-amb" type="button" onclick="repairProj('\${p.target}','\${esc(p.name)}','\${esc(baseClean)}',this)">تعمیر ۱۱۰۱</button>
-        <button class="btn sm btn-rose" type="button" onclick="deleteProj('\${p.target}','\${esc(p.name)}')">حذف</button>
+      <div class="p-act-row">
+        <button class="btn sm btn-em p-act-main" type="button" onclick="openExternalUrl('\${esc(primaryHref)}')">باز کردن پنل</button>
+        <button class="btn sm btn-calm" type="button" onclick="quickPingPanel('\${esc(baseClean)}')">تست</button>
+        <button class="btn sm btn-calm" type="button" onclick="updateProj('\${p.target}','\${esc(p.name)}',this)">آپدیت</button>
+        <button class="btn sm btn-calm" type="button" onclick="repairProj('\${p.target}','\${esc(p.name)}','\${esc(baseClean)}',this)">۱۱۰۱</button>
+        <button class="btn sm btn-calm danger" type="button" onclick="deleteProj('\${p.target}','\${esc(p.name)}')">حذف</button>
       </div>
     </div>\`;
   }).join('');
@@ -1568,23 +1786,60 @@ async function deleteProj(target, name){
   if (r.ok) { toast('حذف شد'); LOADED_PROJ_ACC_ID = ''; loadCfProjects(); loadSavedPanels(); } else toast(r.error || 'خطا');
 }
 
-/* Animated Live Ping Test & Backup */
+/* Rich Diagnostic Telemetry: Ping, Placement, 8 Services, Live Download & Upload */
+const SVC_META = {
+  youtube:   { bg: '#dc2626', lbl: 'YT' },
+  gemini:    { bg: '#4f46e5', lbl: 'GM' },
+  chatgpt:   { bg: '#059669', lbl: 'AI' },
+  claude:    { bg: '#d97706', lbl: 'CL' },
+  instagram: { bg: '#db2777', lbl: 'IG' },
+  telegram:  { bg: '#0284c7', lbl: 'TG' },
+  google:    { bg: '#2563eb', lbl: 'GO' },
+  spotify:   { bg: '#16a34a', lbl: 'SP' }
+};
+
+async function measureEdgeSpeed(){
+  let downMbps = 0, upMbps = 0;
+  try {
+    const t0 = performance.now();
+    const res = await fetch('/api/miniapp/speed-down?bytes=524288&t=' + Date.now(), {
+      headers: { 'X-Telegram-Init-Data': INIT_DATA },
+      cache: 'no-store'
+    });
+    const buf = await res.arrayBuffer();
+    const sec = Math.max(0.02, (performance.now() - t0) / 1000);
+    downMbps = Math.round(((buf.byteLength * 8) / sec / 1e6) * 10) / 10;
+  } catch {}
+  try {
+    const payload = new Uint8Array(262144);
+    for (let i = 0; i < payload.length; i += 2048) payload[i] = 77;
+    const t1 = performance.now();
+    await fetch('/api/miniapp/speed-up', {
+      method: 'POST',
+      headers: { 'X-Telegram-Init-Data': INIT_DATA, 'Content-Type': 'application/octet-stream' },
+      body: payload
+    });
+    const sec = Math.max(0.02, (performance.now() - t1) / 1000);
+    upMbps = Math.round(((payload.byteLength * 8) / sec / 1e6) * 10) / 10;
+  } catch {}
+  return { downMbps, upMbps };
+}
+
 async function runAnimatedPing(){
   const url = (document.getElementById('testUrl').value || '').trim();
-  if (!url) return toast('آدرس پنل را وارد کنید یا از لیست بالا انتخاب نمایید');
+  if (!url) return toast('آدرس پنل را وارد کنید یا از چیپ‌های بالا انتخاب نمایید');
   haptic('medium');
   const badge = document.getElementById('pingBadge');
   const ring = document.getElementById('healthRingFg');
   const btn = document.getElementById('pingBtn');
   badge.textContent = 'SCANNING...'; badge.className = 'pill sky';
   document.getElementById('radarMs').textContent = '...';
-  document.getElementById('radarSub').textContent = '3 PROBES';
-  document.getElementById('pingReport').textContent = 'در حال تست ۳ مرحله‌ای سرعت، D1، خطای ۱۱۰۱ و نسخه...';
+  document.getElementById('radarSub').textContent = 'PROBING';
+  document.getElementById('pingReport').textContent = 'مرحله ۱ از ۲: بررسی پینگ، Smart Placement، خطای ۱۱۰۱ و ۸ سرویس محبوب...';
   if (ring) { ring.style.strokeDashoffset = '220'; ring.style.stroke = 'var(--sky)'; }
   if (btn) btn.disabled = true;
 
   const r = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
-  if (btn) btn.disabled = false;
 
   const score = typeof r.score === 'number' ? r.score : (r.ok ? 85 : 0);
   const grade = r.grade || (r.ok ? 'A' : 'F');
@@ -1594,10 +1849,29 @@ async function runAnimatedPing(){
     ring.style.stroke = score >= 75 ? 'var(--em)' : score >= 45 ? 'var(--amb)' : 'var(--rose)';
   }
 
-  const tiles = document.getElementById('healthTiles');
+  const plEl = document.getElementById('htPlacement');
+  if (plEl) {
+    plEl.textContent = r.placement || 'Smart Placement';
+    plEl.className = (r.placement || '').includes('Standard') ? 'pill sky' : 'pill';
+  }
+  const coloEl = document.getElementById('htColo');
+  if (coloEl) coloEl.textContent = (r.colo || 'EDGE') + (r.coloCity ? ' · ' + r.coloCity : '');
+  const dbVerEl = document.getElementById('htDbVer');
+  if (dbVerEl) {
+    const verTxt = r.panelVersion && r.panelVersion !== 'unknown' ? ('v' + r.panelVersion) : '---';
+    dbVerEl.textContent = (r.storage || '-').toUpperCase() + ' · ' + verTxt;
+  }
+
+  const spGrid = document.getElementById('speedGrid');
+  if (spGrid) spGrid.style.display = 'grid';
+  const pingMs = r.avgLatencyMs || r.latencyMs || 0;
+  document.getElementById('spPing').textContent = pingMs + ' ms';
+  document.getElementById('spJitter').textContent = '±' + (r.jitterMs || 0) + ' ms';
+  document.getElementById('spPingBar').style.width = Math.max(12, Math.min(100, Math.round(100 - pingMs / 8))) + '%';
+  document.getElementById('spDown').textContent = '...';
+  document.getElementById('spUp').textContent = '...';
+
   const checks = document.getElementById('healthChecks');
-  const repBtn = document.getElementById('healthRepairBtn');
-  if (tiles) tiles.style.display = 'grid';
   if (checks) {
     checks.style.display = 'flex';
     checks.innerHTML = [
@@ -1607,23 +1881,48 @@ async function runAnimatedPing(){
     ].join('');
   }
 
-  document.getElementById('htPing').textContent = (r.avgLatencyMs || r.latencyMs || 0) + ' ms (±' + (r.jitterMs || 0) + ')';
-  document.getElementById('htDb').textContent = (r.storage || '-').toUpperCase() + (r.dbLatencyMs != null ? ' · ' + r.dbLatencyMs + 'ms' : '');
-  document.getElementById('htColo').textContent = r.colo || 'EDGE';
-  document.getElementById('htVer').textContent = r.panelVersion && r.panelVersion !== 'unknown'
-    ? ('v' + r.panelVersion + (r.needsUpdate ? ' ⚠' : ' ✓'))
-    : '---';
+  // Render 8-Service Reachability Matrix
+  const svcs = Array.isArray(r.services) ? r.services : [];
+  const svcHead = document.getElementById('svcHead');
+  const svcGrid = document.getElementById('svcGrid');
+  const svcSum = document.getElementById('svcSummary');
+  if (svcs.length && svcGrid && svcHead) {
+    const openCnt = svcs.filter(s => s.state === 'open').length;
+    svcHead.style.display = 'flex';
+    svcGrid.style.display = 'grid';
+    if (svcSum) {
+      svcSum.textContent = openCnt + ' از ' + svcs.length + ' سرویس باز';
+      svcSum.className = openCnt >= 6 ? 'pill' : openCnt >= 4 ? 'pill amb' : 'pill rose';
+    }
+    svcGrid.innerHTML = svcs.map((s, idx) => {
+      const m = SVC_META[s.id] || { bg: '#334155', lbl: s.name.slice(0,2).toUpperCase() };
+      const stTxt = s.state === 'open' ? 'باز ✓' : (s.state === 'limited' ? 'محدود' : 'بسته ✗');
+      return '<div class="svc-item ' + esc(s.state) + '" style="animation-delay:' + (idx * 35) + 'ms">'
+        + '<div class="svc-l"><span class="svc-ic" style="background:' + m.bg + '">' + m.lbl + '</span>'
+        + '<div style="min-width:0"><div class="svc-name">' + esc(s.name) + '</div><div class="svc-ms">' + (s.ms || 0) + ' ms</div></div></div>'
+        + '<span class="svc-st ' + esc(s.state) + '">' + stTxt + '</span></div>';
+    }).join('');
+  }
 
+  // Phase 2: Real Client Download & Upload Speed Test
+  document.getElementById('pingReport').textContent = 'مرحله ۲ از ۲: اندازه‌گیری سرعت واقعی دانلود و آپلود...';
+  const sp = await measureEdgeSpeed();
+  document.getElementById('spDown').textContent = sp.downMbps > 0 ? sp.downMbps.toFixed(1) : '--';
+  document.getElementById('spUp').textContent = sp.upMbps > 0 ? sp.upMbps.toFixed(1) : '--';
+  document.getElementById('spDownBar').style.width = Math.min(100, Math.max(8, Math.round(sp.downMbps * 1.6))) + '%';
+  document.getElementById('spUpBar').style.width = Math.min(100, Math.max(8, Math.round(sp.upMbps * 2.5))) + '%';
+  if (btn) btn.disabled = false;
+
+  const repBtn = document.getElementById('healthRepairBtn');
   if (r.ok) {
     badge.textContent = 'GRADE ' + grade + ' · ' + score;
     badge.className = score >= 75 ? 'pill' : 'pill amb';
     document.getElementById('radarMs').textContent = String(score);
-    document.getElementById('radarSub').textContent = 'GRADE ' + grade + ' · ' + (r.colo || 'EDGE');
+    document.getElementById('radarSub').textContent = 'GRADE ' + grade;
     document.getElementById('pingReport').textContent = r.needsUpdate
       ? ('پنل سالم است اما نسخه جدیدتر v' + r.latestPanelVersion + ' منتشر شده است.')
       : (r.diagnosis || 'پنل کاملاً سالم، سریع و بدون خطای ۱۱۰۱ است.');
     if (repBtn) repBtn.style.display = r.needsUpdate ? 'inline-flex' : 'none';
-  updateNextStepHighlight();
   } else {
     badge.textContent = r.has1101 ? 'ERR 1101' : 'OFFLINE';
     badge.className = 'pill rose';
@@ -1632,6 +1931,7 @@ async function runAnimatedPing(){
     document.getElementById('pingReport').textContent = r.diagnosis || r.error || 'خطا در اتصال به پنل';
     if (repBtn) repBtn.style.display = 'inline-flex';
   }
+  updateNextStepHighlight();
 }
 
 function triggerJsonDownload(obj, filename){
@@ -1706,70 +2006,96 @@ async function restoreAdminBackup(){
   loadSavedPanels();
 }
 
-async function loadSavedPanels(){
+let MANAGE_VIEW = 'saved';
+let MANAGE_ACC_FILTER = 'ACTIVE';
+
+function setManageView(v){
+  MANAGE_VIEW = v;
+  haptic('light');
+  document.getElementById('mview-saved').classList.toggle('on', v === 'saved');
+  document.getElementById('mview-cf').classList.toggle('on', v === 'cf');
+  document.getElementById('manageSavedWrap').style.display = v === 'saved' ? 'block' : 'none';
+  document.getElementById('manageCfWrap').style.display = v === 'cf' ? 'block' : 'none';
+  if (v === 'cf' && ACTIVE_ACC_ID && LOADED_PROJ_ACC_ID !== ACTIVE_ACC_ID) loadCfProjects();
+}
+function refreshActiveManageView(){
+  haptic('light');
+  if (MANAGE_VIEW === 'cf') loadCfProjects();
+  else loadSavedPanels();
+}
+function setManageAccFilter(mode){
+  MANAGE_ACC_FILTER = mode;
+  haptic('light');
+  renderCfAccounts();
+  renderSavedPanelsList();
+}
+async function pickManageAccount(id){
+  MANAGE_ACC_FILTER = 'ACTIVE';
+  await selectCfAccount(id, MANAGE_VIEW === 'cf');
+  renderSavedPanelsList();
+}
+async function jumpAccountPanels(id){
+  MANAGE_ACC_FILTER = 'ACTIVE';
+  MANAGE_VIEW = 'saved';
+  if (id && id !== ACTIVE_ACC_ID) await selectCfAccount(id, false);
+  goTab('manage');
+  setManageView('saved');
+  renderSavedPanelsList();
+}
+
+function renderSavedPanelsList(){
   const mainBox = document.getElementById('myPanelsList');
-  const toolBox = document.getElementById('savedPanelsList');
-  if (toolBox) toolBox.style.display = 'flex';
-  const r = await api('/api/miniapp/panels');
-  const list = r.panels || [];
-  SAVED_PANELS = list;
-  const emptyHtml = '<div style="text-align:center;color:var(--mu);padding:10px;font-size:12px">هنوز پنلی ذخیره نشده است — از تب استقرار یک پنل بسازید یا لیست کلودفلر را دریافت کنید.</div>';
-  if (!list.length) {
-    if (mainBox) mainBox.innerHTML = emptyHtml;
-    if (toolBox) toolBox.innerHTML = emptyHtml;
+  const activeAcc = CF_ACCOUNTS.find(a => a.is_default) || CF_ACCOUNTS[0] || null;
+  const filtered = (MANAGE_ACC_FILTER === 'ALL' || !activeAcc)
+    ? SAVED_PANELS
+    : SAVED_PANELS.filter(p => !p.cf_account_id || p.cf_account_id === activeAcc.cf_account_id);
+  const cntEl = document.getElementById('mvSavedCnt');
+  if (cntEl) cntEl.textContent = '(' + filtered.length + ')';
+  if (!mainBox) return;
+  if (!filtered.length) {
+    mainBox.innerHTML = '<div style="text-align:center;color:var(--mu);padding:14px;font-size:12px">روی این حساب هنوز پنلی ثبت نشده است — می‌توانید از تب استقرار بسازید یا تب «کل پروژه‌های کلودفلر» را بررسی کنید.</div>';
     return;
   }
-  const richHtml = list.map(p => {
+  mainBox.innerHTML = filtered.map(p => {
     const fullUrl = (p.url || '').replace(/\\/+$/, '') + (p.panel_path || '');
     const gwFullUrl = p.gateway_url ? (p.gateway_url || '').replace(/\\/+$/, '') + (p.panel_path || '') : '';
-    if (gwFullUrl) {
-      return \`
-        <div class="sub-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <b class="mono" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis">\${p.project_name}</b>
-            <span class="pill vio">PAGES · ۲ آدرس</span>
-          </div>
-          <div style="font-size:10px;color:var(--em);font-weight:700">آدرس ۱ (بدون فیلتر):</div>
-          <div class="mono" style="font-size:10.5px;color:var(--em);overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left">\${gwFullUrl}</div>
-          <div class="row2">
-            <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${gwFullUrl}')">باز کردن ۱</button>
-            <button class="btn sm" type="button" onclick="cp('\${gwFullUrl}')">کپی آدرس ۱</button>
-          </div>
-          <div style="font-size:10px;color:var(--mu);font-weight:700;margin-top:2px">آدرس ۲ (اصلی):</div>
-          <div class="mono" style="font-size:10.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left">\${fullUrl}</div>
-          <div class="row3">
-            <button class="btn sm btn-sky" type="button" onclick="openExternalUrl('\${esc(fullUrl)}')">باز کردن ۲</button>
-            <button class="btn sm" type="button" onclick="cp('\${esc(fullUrl)}')">کپی آدرس ۲</button>
-            <button class="btn sm btn-tonal" type="button" onclick="quickPingPanel('\${esc(p.url)}')">تست پینگ</button>
-          </div>
-          <div class="row2">
-            <button class="btn sm btn-vio" type="button" onclick="updateProj('pages','\${esc(p.project_name)}',this)">آپدیت</button>
-            <button class="btn sm btn-amb" type="button" onclick="repairProj('pages','\${esc(p.project_name)}','\${esc(p.url)}',this)">تعمیر ۱۱۰۱</button>
-          </div>
-        </div>
-      \`;
-    }
+    const primaryUrl = gwFullUrl || fullUrl;
+    const owner = CF_ACCOUNTS.find(a => a.cf_account_id === p.cf_account_id);
+    const ownerTag = owner ? '<span class="pill" style="background:rgba(255,255,255,0.06);color:var(--mu);font-size:9.5px">' + esc(owner.label.slice(0, 18)) + '</span>' : '';
+    const secondRow = gwFullUrl
+      ? \`<div class="url-row"><span class="url-txt">\${esc(fullUrl)}</span><button class="url-cp" type="button" onclick="cp('\${esc(fullUrl)}')">کپی ۲</button></div>\`
+      : '';
     return \`
-      <div class="sub-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <b class="mono" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis">\${p.project_name}</b>
-          <span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${(p.target || 'worker').toUpperCase()}</span>
+      <div class="p-card">
+        <div class="p-head">
+          <span class="p-name">\${esc(p.project_name)}</span>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            \${ownerTag}
+            <span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${(p.target || 'worker').toUpperCase()}</span>
+          </div>
         </div>
-        <div class="url-chip">\${esc(fullUrl)}</div>
-        <div class="row3">
-          <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${esc(fullUrl)}')">باز کردن</button>
-          <button class="btn sm btn-sky" type="button" onclick="cp('\${esc(fullUrl)}')">کپی لینک</button>
-          <button class="btn sm btn-tonal" type="button" onclick="quickPingPanel('\${esc(p.url)}')">تست پینگ</button>
+        <div class="url-row \${gwFullUrl ? 'em' : ''}">
+          <span class="url-txt">\${esc(primaryUrl)}</span>
+          <button class="url-cp" type="button" onclick="cp('\${esc(primaryUrl)}')">کپی</button>
         </div>
-        <div class="row2">
-          <button class="btn sm btn-vio" type="button" onclick="updateProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}',this)">آپدیت</button>
-          <button class="btn sm btn-amb" type="button" onclick="repairProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}','\${esc(p.url)}',this)">تعمیر ۱۱۰۱</button>
+        \${secondRow}
+        <div class="p-act-row">
+          <button class="btn sm btn-em p-act-main" type="button" onclick="openExternalUrl('\${esc(primaryUrl)}')">باز کردن پنل</button>
+          <button class="btn sm btn-calm" type="button" onclick="quickPingPanel('\${esc(p.url)}')">تست</button>
+          <button class="btn sm btn-calm" type="button" onclick="updateProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}',this)">آپدیت</button>
+          <button class="btn sm btn-calm" type="button" onclick="repairProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}','\${esc(p.url)}',this)">۱۱۰۱</button>
         </div>
       </div>
     \`;
   }).join('');
-  if (mainBox) mainBox.innerHTML = richHtml;
-  if (toolBox) toolBox.innerHTML = richHtml;
+}
+
+async function loadSavedPanels(){
+  const r = await api('/api/miniapp/panels');
+  const list = r.panels || [];
+  SAVED_PANELS = list;
+  renderCfAccounts();
+  renderSavedPanelsList();
   const qp = document.getElementById('healthQuickPick');
   if (qp) {
     qp.style.display = list.length ? 'flex' : 'none';
@@ -1777,6 +2103,7 @@ async function loadSavedPanels(){
       '<button type="button" class="chip" onclick="quickTestPanel(' + idx + ')">⚡ ' + esc(p.project_name) + '</button>'
     ).join('');
   }
+  updateNextStepHighlight();
 }
 function quickTestPanel(idx){
   const p = SAVED_PANELS[idx];

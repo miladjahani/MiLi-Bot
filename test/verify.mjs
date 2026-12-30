@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.9.1');
+assert.equal(healthJson.version, '5.9.2');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -148,5 +148,11 @@ assert.ok(waHtml.includes('updateNextStepHighlight'), 'MiniApp must include dyna
 assert.ok(waHtml.includes('paneSpringNext') && waHtml.includes('cardStagger'), 'MiniApp must include M3E directional spring tab transitions');
 assert.ok(waHtml.includes('prefers-reduced-motion'), 'MiniApp must respect prefers-reduced-motion');
 console.log('[PASS] v5.9.1 M3E motion, directional transitions & next-step pulsing halo verified');
+// v5.9.2 Unified Account-Aware Manage Tab, 8-Service Matrix & Speed Test Endpoints Check
+assert.ok(waHtml.includes('setManageView') && waHtml.includes('acc-pill') && waHtml.includes('p-card'), 'Missing v5.9.2 unified account-aware Manage UI');
+assert.ok(waHtml.includes('measureEdgeSpeed') && waHtml.includes('svcGrid') && waHtml.includes('htPlacement'), 'Missing v5.9.2 speed test, 8-service matrix & placement UI');
+assert.ok(waHtml.includes('min-width:768px') && waHtml.includes('min-width:1080px'), 'Missing adaptive tablet/desktop responsive breakpoints');
+console.log('[PASS] v5.9.2 Unified Manage UI, Placement, Speed Test, 8-Service Reachability & Adaptive Desktop/Tablet UI verified');
+
 
 }
