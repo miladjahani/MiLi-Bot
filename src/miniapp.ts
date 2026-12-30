@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.2</title>
+<title>MiLiOS Mini App v5.9.3</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -319,7 +319,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
-/* Unified Calm Panel Card & Account Filter (v5.9.2) */
+/* Unified Calm Panel Card & Account Filter (v5.9.3) */
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
@@ -372,7 +372,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .btn-calm:active{background:var(--em-s);color:var(--em)}
 .btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
 
-/* Rich Diagnostic Telemetry Suite (v5.9.2) */
+/* Rich Diagnostic Telemetry Suite (v5.9.3) */
 .diag-hero{display:flex;align-items:center;gap:12px;width:100%}
 .place-card{
   flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
@@ -405,9 +405,13 @@ input:focus,textarea:focus{border-color:var(--em)}
 .svc-item.blocked{border-color:rgba(251,113,133,0.3)}
 .svc-l{display:flex;align-items:center;gap:7px;min-width:0}
 .svc-ic{
-  width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;
-  font-family:var(--mono);font-size:10.5px;font-weight:800;color:#fff;
+  width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;color:#fff;
 }
+.svc-ic svg{width:15px;height:15px;display:block}
+.svc-item.scanning{border-color:rgba(56,189,248,0.32);background:linear-gradient(90deg,var(--s2),var(--s3),var(--s2));background-size:200% 100%;animation:svcScan 1.1s linear infinite}
+.svc-st.scanning{background:var(--sky-s);color:var(--sky)}
+@keyframes svcScan{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.speed-card.testing{border-color:rgba(56,189,248,0.45);box-shadow:0 0 0 2px rgba(56,189,248,0.12)}
 .svc-name{font-size:11.5px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .svc-ms{font-family:var(--mono);font-size:9.5px;color:var(--mu)}
 .svc-st{font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px;flex-shrink:0}
@@ -524,7 +528,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 <!-- Blocked / Maintenance Gate -->
 <div class="gate" id="blockGate">
   <div class="gate-card">
-    <div style="font-size:32px;line-height:1">🛡️</div>
+    <div style="display:flex;justify-content:center;color:var(--rose)"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3z"/></svg></div>
     <div style="font-size:16px;font-weight:700;color:var(--rose)" id="blockTitle">دسترسی محدود شده است</div>
     <div style="font-size:12.5px;color:var(--tx2);line-height:1.6" id="blockReason"></div>
     <a class="btn btn-sky full" href="https://t.me/miliconfig" target="_blank" rel="noopener">ارتباط با پشتیبانی (@miliconfig)</a>
@@ -537,7 +541,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.2 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.3 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -690,9 +694,18 @@ input:focus,textarea:focus{border-color:var(--em)}
         </div>
         <span class="pill" id="pingBadge">READY</span>
       </div>
-      <div id="healthQuickPick" class="chip-row" style="display:none"></div>
+      <div class="row2" id="healthPickerWrap" style="display:none">
+        <div class="field">
+          <label>۱. حساب کلودفلر</label>
+          <div class="m3-dd" id="dd-diagAcc"></div>
+        </div>
+        <div class="field">
+          <label>۲. انتخاب پنل</label>
+          <div class="m3-dd" id="dd-diagPanel"></div>
+        </div>
+      </div>
       <div class="field">
-        <label>آدرس پنل (Worker یا Pages)</label>
+        <label>آدرس پنل برای تست (خودکار یا دلخواه)</label>
         <input type="url" id="testUrl" class="mono" placeholder="https://your-panel.workers.dev" autocomplete="off" oninput="updateNextStepHighlight()">
       </div>
       <button class="btn btn-em full" type="button" id="pingBtn" onclick="runAnimatedPing()">
@@ -748,7 +761,7 @@ input:focus,textarea:focus{border-color:var(--em)}
         <div class="svc-grid" id="svcGrid" style="display:none"></div>
 
         <div id="pingReport" style="font-size:11.5px;color:var(--tx2);text-align:center;line-height:1.55"></div>
-        <button class="btn sm btn-amb full" id="healthRepairBtn" type="button" style="display:none" onclick="goTab('manage')">آپدیت یا تعمیر این پنل در تب مدیریت</button>
+        <button class="btn sm btn-amb full" id="healthRepairBtn" type="button" style="display:none" onclick="repairTestedPanelInPlace()">آپدیت و تعمیر همین پنل (درجا)</button>
       </div>
     </div>
 
@@ -940,10 +953,10 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
-          <span class="pill" id="botOtaBadge">v5.9.2</span>
+          <span class="pill" id="botOtaBadge">v5.9.3</span>
         </div>
         <div class="h-tiles">
-          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.2</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.3</span></div>
           <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
         </div>
         <div class="row2">
@@ -1043,7 +1056,7 @@ input:focus,textarea:focus{border-color:var(--em)}
     </button>
     <button type="button" class="nb" data-t="manage" onclick="goTab('manage')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-      <span>آپدیت و تعمیر</span>
+      <span>پنل‌های من</span>
     </button>
     <button type="button" class="nb" data-t="tools" onclick="goTab('tools')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
@@ -1265,6 +1278,7 @@ function renderCfAccounts(){
       sumEl.textContent = 'هنوز حسابی متصل نیست.';
     }
   }
+  renderDiagPickers();
   updateNextStepHighlight();
 }
 
@@ -1786,34 +1800,149 @@ async function deleteProj(target, name){
   if (r.ok) { toast('حذف شد'); LOADED_PROJ_ACC_ID = ''; loadCfProjects(); loadSavedPanels(); } else toast(r.error || 'خطا');
 }
 
-/* Rich Diagnostic Telemetry: Ping, Placement, 8 Services, Live Download & Upload */
+/* Rich Diagnostic Telemetry: Real Brand SVGs, Live Visual Scan, Speed Test & In-Place Repair */
+const SVC_LIST_DEFAULT = [
+  { id:'youtube', name:'YouTube' }, { id:'gemini', name:'Gemini' },
+  { id:'chatgpt', name:'ChatGPT' }, { id:'claude', name:'Claude' },
+  { id:'instagram', name:'Instagram' }, { id:'telegram', name:'Telegram' },
+  { id:'google', name:'Google' }, { id:'spotify', name:'Spotify' }
+];
 const SVC_META = {
-  youtube:   { bg: '#dc2626', lbl: 'YT' },
-  gemini:    { bg: '#4f46e5', lbl: 'GM' },
-  chatgpt:   { bg: '#059669', lbl: 'AI' },
-  claude:    { bg: '#d97706', lbl: 'CL' },
-  instagram: { bg: '#db2777', lbl: 'IG' },
-  telegram:  { bg: '#0284c7', lbl: 'TG' },
-  google:    { bg: '#2563eb', lbl: 'GO' },
-  spotify:   { bg: '#16a34a', lbl: 'SP' }
+  youtube:   { bg: '#dc2626', svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 7.5a3 3 0 0 0-2.1-2.1C19 5 12 5 12 5s-7 0-8.9.4A3 3 0 0 0 1 7.5 31 31 0 0 0 1 12a31 31 0 0 0 0 4.5 3 3 0 0 0 2.1 2.1C5 19 12 19 12 19s7 0 8.9-.4a3 3 0 0 0 2.1-2.1A31 31 0 0 0 23 12a31 31 0 0 0 0-4.5zM9.8 15.2V8.8L15.5 12l-5.7 3.2z"/></svg>' },
+  gemini:    { bg: '#4f46e5', svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.7 4.9 4.1 8.3 9 9-4.9.7-8.3 4.1-9 9-.7-4.9-4.1-8.3-9-9 4.9-.7 8.3-4.1 9-9z"/></svg>' },
+  chatgpt:   { bg: '#059669', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v5M12 16.5v5M3.8 7.2l4.3 2.5M15.9 14.3l4.3 2.5M20.2 7.2l-4.3 2.5M8.1 14.3l-4.3 2.5"/></svg>' },
+  claude:    { bg: '#d97706', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></svg>' },
+  instagram: { bg: '#db2777', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>' },
+  telegram:  { bg: '#0284c7', svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.2 2.9 11.4c-1.2.5-1.2 1.2-.2 1.5l4.7 1.5 11-6.9c.5-.3 1-.1.6.2l-8.9 8-.3 4.8c.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.2-1.7z"/></svg>' },
+  google:    { bg: '#2563eb', svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.3a4.5 4.5 0 0 1-2 3v2.5h3.2c1.9-1.7 2.9-4.3 2.9-7.3zM12 22c2.7 0 4.9-.9 6.5-2.4l-3.2-2.5c-.9.6-2 1-3.3 1-2.5 0-4.7-1.7-5.5-4H3.2v2.6A9.9 9.9 0 0 0 12 22zM6.5 14.1a6 6 0 0 1 0-4.2V7.3H3.2a10 10 0 0 0 0 9.4l3.3-2.6zM12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A9.8 9.8 0 0 0 12 2a9.9 9.9 0 0 0-8.8 5.3l3.3 2.6c.8-2.3 3-4 5.5-4z"/></svg>' },
+  spotify:   { bg: '#16a34a', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 9.5c4.5-1.4 9.5-1.1 14 .9"/><path d="M6.5 13.5c3.8-1.1 7.9-.8 11.4.8"/><path d="M8 17.3c3-.8 6.2-.6 9 .6"/></svg>' }
 };
 
-async function measureEdgeSpeed(){
-  let downMbps = 0, upMbps = 0;
+let DIAG_ACC_ID = '';
+let DIAG_PANEL_URL = '';
+let LAST_TESTED_PANEL = null;
+
+function renderDiagPickers(){
+  const wrap = document.getElementById('healthPickerWrap');
+  const accEl = document.getElementById('dd-diagAcc');
+  const panEl = document.getElementById('dd-diagPanel');
+  if (!wrap || !accEl || !panEl) return;
+  if (!CF_ACCOUNTS.length && !SAVED_PANELS.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'grid';
+
+  const curAcc = CF_ACCOUNTS.find(a => a.id === DIAG_ACC_ID) || CF_ACCOUNTS.find(a => a.is_default) || CF_ACCOUNTS[0] || null;
+  if (curAcc) DIAG_ACC_ID = curAcc.id;
+
+  accEl.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-diagAcc\\')">'
+    + '<span class="m3-dd-val" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(curAcc ? curAcc.label : 'همه حساب‌ها') + '</span>'
+    + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+    + '<div class="m3-dd-panel">' + CF_ACCOUNTS.map(a => {
+      const cnt = SAVED_PANELS.filter(p => p.cf_account_id === a.cf_account_id).length;
+      return '<button type="button" class="m3-dd-opt ' + (curAcc && a.id === curAcc.id ? 'on' : '') + '" onclick="pickDiagAcc(\\'' + esc(a.id) + '\\')">'
+        + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(a.label) + '</span><span class="acc-cnt">' + cnt + '</span></button>';
+    }).join('') + '</div>';
+
+  const accPanels = curAcc
+    ? SAVED_PANELS.filter(p => !p.cf_account_id || p.cf_account_id === curAcc.cf_account_id)
+    : SAVED_PANELS;
+  const curPanel = accPanels.find(p => p.url === DIAG_PANEL_URL) || accPanels[0] || null;
+  if (curPanel && !document.getElementById('testUrl').value) {
+    DIAG_PANEL_URL = curPanel.url;
+    document.getElementById('testUrl').value = curPanel.url;
+    LAST_TESTED_PANEL = curPanel;
+  }
+
+  panEl.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-diagPanel\\')">'
+    + '<span class="m3-dd-val mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(curPanel ? curPanel.project_name : 'پنلی یافت نشد') + '</span>'
+    + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+    + '<div class="m3-dd-panel">' + (accPanels.length ? accPanels.map(p =>
+      '<button type="button" class="m3-dd-opt ' + (curPanel && p.url === curPanel.url ? 'on' : '') + '" onclick="pickDiagPanel(\\'' + esc(p.url) + '\\')">'
+      + '<span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis">' + esc(p.project_name) + '</span>'
+      + '<span class="pill ' + (p.target === 'pages' ? 'vio' : 'sky') + '" style="font-size:9px">' + (p.target || 'worker').toUpperCase() + '</span></button>'
+    ).join('') : '<div style="padding:8px;font-size:11px;color:var(--mu);text-align:center">پنلی روی این حساب نیست</div>') + '</div>';
+}
+function toggleCustomDD(id){
+  document.querySelectorAll('.m3-dd.open').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+}
+function pickDiagAcc(accId){
+  DIAG_ACC_ID = accId;
+  DIAG_PANEL_URL = '';
+  document.getElementById('dd-diagAcc').classList.remove('open');
+  const acc = CF_ACCOUNTS.find(a => a.id === accId);
+  const first = acc ? SAVED_PANELS.find(p => p.cf_account_id === acc.cf_account_id) : null;
+  if (first) {
+    DIAG_PANEL_URL = first.url;
+    LAST_TESTED_PANEL = first;
+    document.getElementById('testUrl').value = first.url;
+  }
+  renderDiagPickers();
+  updateNextStepHighlight();
+}
+function pickDiagPanel(pUrl){
+  DIAG_PANEL_URL = pUrl;
+  document.getElementById('dd-diagPanel').classList.remove('open');
+  const match = SAVED_PANELS.find(p => p.url === pUrl) || null;
+  LAST_TESTED_PANEL = match;
+  document.getElementById('testUrl').value = pUrl;
+  renderDiagPickers();
+  updateNextStepHighlight();
+}
+
+function renderSvcCardHtml(s, scanning){
+  const m = SVC_META[s.id] || { bg: '#334155', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>' };
+  if (scanning) {
+    return '<div class="svc-item scanning" id="svc-' + esc(s.id) + '">'
+      + '<div class="svc-l"><span class="svc-ic" style="background:' + m.bg + '">' + m.svg + '</span>'
+      + '<div style="min-width:0"><div class="svc-name">' + esc(s.name) + '</div><div class="svc-ms">...</div></div></div>'
+      + '<span class="svc-st scanning">بررسی</span></div>';
+  }
+  const stTxt = s.state === 'open' ? 'باز ✓' : (s.state === 'limited' ? 'محدود' : 'بسته ✗');
+  return '<div class="svc-item ' + esc(s.state) + '" id="svc-' + esc(s.id) + '">'
+    + '<div class="svc-l"><span class="svc-ic" style="background:' + m.bg + '">' + m.svg + '</span>'
+    + '<div style="min-width:0"><div class="svc-name">' + esc(s.name) + '</div><div class="svc-ms">' + (s.ms || 0) + ' ms</div></div></div>'
+    + '<span class="svc-st ' + esc(s.state) + '">' + stTxt + '</span></div>';
+}
+
+async function measureDownloadLive(){
+  const card = document.getElementById('spDown').closest('.speed-card');
+  if (card) card.classList.add('testing');
+  let downMbps = 0;
+  const bar = document.getElementById('spDownBar');
+  const val = document.getElementById('spDown');
+  bar.style.width = '28%';
+  val.textContent = '...';
   try {
     const t0 = performance.now();
     const res = await fetch('/api/miniapp/speed-down?bytes=524288&t=' + Date.now(), {
       headers: { 'X-Telegram-Init-Data': INIT_DATA },
       cache: 'no-store'
     });
+    bar.style.width = '68%';
     const buf = await res.arrayBuffer();
     const sec = Math.max(0.02, (performance.now() - t0) / 1000);
     downMbps = Math.round(((buf.byteLength * 8) / sec / 1e6) * 10) / 10;
   } catch {}
+  val.textContent = downMbps > 0 ? downMbps.toFixed(1) : '--';
+  bar.style.width = Math.min(100, Math.max(10, Math.round(downMbps * 1.6))) + '%';
+  if (card) card.classList.remove('testing');
+  return downMbps;
+}
+
+async function measureUploadLive(){
+  const card = document.getElementById('spUp').closest('.speed-card');
+  if (card) card.classList.add('testing');
+  let upMbps = 0;
+  const bar = document.getElementById('spUpBar');
+  const val = document.getElementById('spUp');
+  bar.style.width = '28%';
+  val.textContent = '...';
   try {
     const payload = new Uint8Array(262144);
     for (let i = 0; i < payload.length; i += 2048) payload[i] = 77;
     const t1 = performance.now();
+    bar.style.width = '65%';
     await fetch('/api/miniapp/speed-up', {
       method: 'POST',
       headers: { 'X-Telegram-Init-Data': INIT_DATA, 'Content-Type': 'application/octet-stream' },
@@ -1822,32 +1951,59 @@ async function measureEdgeSpeed(){
     const sec = Math.max(0.02, (performance.now() - t1) / 1000);
     upMbps = Math.round(((payload.byteLength * 8) / sec / 1e6) * 10) / 10;
   } catch {}
-  return { downMbps, upMbps };
+  val.textContent = upMbps > 0 ? upMbps.toFixed(1) : '--';
+  bar.style.width = Math.min(100, Math.max(10, Math.round(upMbps * 2.5))) + '%';
+  if (card) card.classList.remove('testing');
+  return upMbps;
 }
 
 async function runAnimatedPing(){
   const url = (document.getElementById('testUrl').value || '').trim();
-  if (!url) return toast('آدرس پنل را وارد کنید یا از چیپ‌های بالا انتخاب نمایید');
+  if (!url) return toast('ابتدا حساب و پنل را انتخاب کنید یا آدرس وارد نمایید');
+  LAST_TESTED_PANEL = SAVED_PANELS.find(p => p.url && url.startsWith(p.url.replace(/\\/+$/, ''))) || LAST_TESTED_PANEL;
   haptic('medium');
   const badge = document.getElementById('pingBadge');
   const ring = document.getElementById('healthRingFg');
   const btn = document.getElementById('pingBtn');
-  badge.textContent = 'SCANNING...'; badge.className = 'pill sky';
-  document.getElementById('radarMs').textContent = '...';
-  document.getElementById('radarSub').textContent = 'PROBING';
-  document.getElementById('pingReport').textContent = 'مرحله ۱ از ۲: بررسی پینگ، Smart Placement، خطای ۱۱۰۱ و ۸ سرویس محبوب...';
-  if (ring) { ring.style.strokeDashoffset = '220'; ring.style.stroke = 'var(--sky)'; }
+  const repBtn = document.getElementById('healthRepairBtn');
+  if (repBtn) repBtn.style.display = 'none';
+  badge.textContent = 'LIVE SCAN'; badge.className = 'pill sky';
+  document.getElementById('radarMs').textContent = '0';
+  document.getElementById('radarSub').textContent = 'SCANNING';
+  document.getElementById('pingReport').textContent = 'مرحله ۱ از ۳: تست پینگ، Placement، خطای ۱۱۰۱ و اسکن زنده ۸ سرویس...';
+  if (ring) { ring.style.strokeDashoffset = '250'; ring.style.stroke = 'var(--sky)'; }
   if (btn) btn.disabled = true;
 
-  const r = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
+  // Immediately show live scanning telemetry & 8 shimmering service cards
+  const spGrid = document.getElementById('speedGrid');
+  if (spGrid) spGrid.style.display = 'grid';
+  document.getElementById('spPing').textContent = '...';
+  document.getElementById('spJitter').textContent = 'probing';
+  document.getElementById('spPingBar').style.width = '30%';
+  document.getElementById('spDown').textContent = '--';
+  document.getElementById('spUp').textContent = '--';
+  document.getElementById('spDownBar').style.width = '0%';
+  document.getElementById('spUpBar').style.width = '0%';
 
-  const score = typeof r.score === 'number' ? r.score : (r.ok ? 85 : 0);
-  const grade = r.grade || (r.ok ? 'A' : 'F');
-  const offset = Math.round(314 - (314 * score) / 100);
-  if (ring) {
-    ring.style.strokeDashoffset = String(offset);
-    ring.style.stroke = score >= 75 ? 'var(--em)' : score >= 45 ? 'var(--amb)' : 'var(--rose)';
+  const svcHead = document.getElementById('svcHead');
+  const svcGrid = document.getElementById('svcGrid');
+  const svcSum = document.getElementById('svcSummary');
+  if (svcHead && svcGrid) {
+    svcHead.style.display = 'flex';
+    svcGrid.style.display = 'grid';
+    if (svcSum) { svcSum.textContent = 'در حال اسکن...'; svcSum.className = 'pill sky'; }
+    svcGrid.innerHTML = SVC_LIST_DEFAULT.map(s => renderSvcCardHtml(s, true)).join('');
   }
+
+  let liveTick = 8;
+  const tickTimer = setInterval(() => {
+    liveTick = Math.min(72, liveTick + 5);
+    document.getElementById('radarMs').textContent = String(liveTick);
+    if (ring) ring.style.strokeDashoffset = String(Math.round(314 - (314 * liveTick) / 100));
+  }, 140);
+
+  const r = await api('/api/miniapp/ping', { method:'POST', body:JSON.stringify({ url }) });
+  clearInterval(tickTimer);
 
   const plEl = document.getElementById('htPlacement');
   if (plEl) {
@@ -1862,14 +2018,10 @@ async function runAnimatedPing(){
     dbVerEl.textContent = (r.storage || '-').toUpperCase() + ' · ' + verTxt;
   }
 
-  const spGrid = document.getElementById('speedGrid');
-  if (spGrid) spGrid.style.display = 'grid';
   const pingMs = r.avgLatencyMs || r.latencyMs || 0;
   document.getElementById('spPing').textContent = pingMs + ' ms';
   document.getElementById('spJitter').textContent = '±' + (r.jitterMs || 0) + ' ms';
   document.getElementById('spPingBar').style.width = Math.max(12, Math.min(100, Math.round(100 - pingMs / 8))) + '%';
-  document.getElementById('spDown').textContent = '...';
-  document.getElementById('spUp').textContent = '...';
 
   const checks = document.getElementById('healthChecks');
   if (checks) {
@@ -1881,57 +2033,94 @@ async function runAnimatedPing(){
     ].join('');
   }
 
-  // Render 8-Service Reachability Matrix
+  // Staggered live reveal of each of the 8 services right before the user's eyes
   const svcs = Array.isArray(r.services) ? r.services : [];
-  const svcHead = document.getElementById('svcHead');
-  const svcGrid = document.getElementById('svcGrid');
-  const svcSum = document.getElementById('svcSummary');
-  if (svcs.length && svcGrid && svcHead) {
-    const openCnt = svcs.filter(s => s.state === 'open').length;
-    svcHead.style.display = 'flex';
-    svcGrid.style.display = 'grid';
-    if (svcSum) {
-      svcSum.textContent = openCnt + ' از ' + svcs.length + ' سرویس باز';
-      svcSum.className = openCnt >= 6 ? 'pill' : openCnt >= 4 ? 'pill amb' : 'pill rose';
-    }
-    svcGrid.innerHTML = svcs.map((s, idx) => {
-      const m = SVC_META[s.id] || { bg: '#334155', lbl: s.name.slice(0,2).toUpperCase() };
-      const stTxt = s.state === 'open' ? 'باز ✓' : (s.state === 'limited' ? 'محدود' : 'بسته ✗');
-      return '<div class="svc-item ' + esc(s.state) + '" style="animation-delay:' + (idx * 35) + 'ms">'
-        + '<div class="svc-l"><span class="svc-ic" style="background:' + m.bg + '">' + m.lbl + '</span>'
-        + '<div style="min-width:0"><div class="svc-name">' + esc(s.name) + '</div><div class="svc-ms">' + (s.ms || 0) + ' ms</div></div></div>'
-        + '<span class="svc-st ' + esc(s.state) + '">' + stTxt + '</span></div>';
-    }).join('');
+  let openCnt = 0;
+  for (let i = 0; i < svcs.length; i++) {
+    const s = svcs[i];
+    if (s.state === 'open') openCnt++;
+    const slot = document.getElementById('svc-' + s.id);
+    if (slot) slot.outerHTML = renderSvcCardHtml(s, false);
+    if (svcSum) svcSum.textContent = openCnt + ' از ' + (i + 1) + ' باز';
+    await new Promise(res => setTimeout(res, 75));
+  }
+  if (svcSum && svcs.length) {
+    svcSum.textContent = openCnt + ' از ' + svcs.length + ' سرویس باز';
+    svcSum.className = openCnt >= 6 ? 'pill' : openCnt >= 4 ? 'pill amb' : 'pill rose';
   }
 
-  // Phase 2: Real Client Download & Upload Speed Test
-  document.getElementById('pingReport').textContent = 'مرحله ۲ از ۲: اندازه‌گیری سرعت واقعی دانلود و آپلود...';
-  const sp = await measureEdgeSpeed();
-  document.getElementById('spDown').textContent = sp.downMbps > 0 ? sp.downMbps.toFixed(1) : '--';
-  document.getElementById('spUp').textContent = sp.upMbps > 0 ? sp.upMbps.toFixed(1) : '--';
-  document.getElementById('spDownBar').style.width = Math.min(100, Math.max(8, Math.round(sp.downMbps * 1.6))) + '%';
-  document.getElementById('spUpBar').style.width = Math.min(100, Math.max(8, Math.round(sp.upMbps * 2.5))) + '%';
-  if (btn) btn.disabled = false;
+  // Phase 2 & 3: Visible Download then Upload Speed Test
+  document.getElementById('pingReport').textContent = 'مرحله ۲ از ۳: اندازه‌گیری زنده سرعت دانلود از لبه کلودفلر...';
+  await measureDownloadLive();
+  document.getElementById('pingReport').textContent = 'مرحله ۳ از ۳: اندازه‌گیری زنده سرعت آپلود...';
+  await measureUploadLive();
 
-  const repBtn = document.getElementById('healthRepairBtn');
+  if (btn) btn.disabled = false;
+  const score = typeof r.score === 'number' ? r.score : (r.ok ? 85 : 0);
+  const grade = r.grade || (r.ok ? 'A' : 'F');
+  if (ring) {
+    ring.style.strokeDashoffset = String(Math.round(314 - (314 * score) / 100));
+    ring.style.stroke = score >= 75 ? 'var(--em)' : score >= 45 ? 'var(--amb)' : 'var(--rose)';
+  }
+  haptic('heavy');
+
   if (r.ok) {
     badge.textContent = 'GRADE ' + grade + ' · ' + score;
     badge.className = score >= 75 ? 'pill' : 'pill amb';
     document.getElementById('radarMs').textContent = String(score);
     document.getElementById('radarSub').textContent = 'GRADE ' + grade;
     document.getElementById('pingReport').textContent = r.needsUpdate
-      ? ('پنل سالم است اما نسخه جدیدتر v' + r.latestPanelVersion + ' منتشر شده است.')
+      ? ('پنل سالم است اما نسخه جدیدتر v' + r.latestPanelVersion + ' آماده نصب است.')
       : (r.diagnosis || 'پنل کاملاً سالم، سریع و بدون خطای ۱۱۰۱ است.');
-    if (repBtn) repBtn.style.display = r.needsUpdate ? 'inline-flex' : 'none';
+    if (repBtn) {
+      repBtn.style.display = r.needsUpdate ? 'inline-flex' : 'none';
+      repBtn.textContent = 'آپدیت همین پنل به نسخه جدید (درجا)';
+    }
   } else {
     badge.textContent = r.has1101 ? 'ERR 1101' : 'OFFLINE';
     badge.className = 'pill rose';
     document.getElementById('radarMs').textContent = 'ERR';
     document.getElementById('radarSub').textContent = 'HTTP ' + (r.httpStatus || 0);
     document.getElementById('pingReport').textContent = r.diagnosis || r.error || 'خطا در اتصال به پنل';
-    if (repBtn) repBtn.style.display = 'inline-flex';
+    if (repBtn) {
+      repBtn.style.display = 'inline-flex';
+      repBtn.textContent = 'تعمیر خودکار ۱۱۰۱ و آپدیت همین پنل (درجا)';
+    }
   }
   updateNextStepHighlight();
+}
+
+async function repairTestedPanelInPlace(){
+  const url = (document.getElementById('testUrl').value || '').trim();
+  const matched = LAST_TESTED_PANEL || SAVED_PANELS.find(p => p.url && url.startsWith(p.url.replace(/\\/+$/, '')));
+  if (!matched) {
+    toast('ابتدا پنل را از لیست بالا انتخاب کنید');
+    return;
+  }
+  const ownerAcc = CF_ACCOUNTS.find(a => a.cf_account_id === matched.cf_account_id);
+  const accId = (ownerAcc && ownerAcc.id) || ACTIVE_ACC_ID;
+  if (!accId) return toast('حساب کلودفلر این پنل یافت نشد');
+  const btn = document.getElementById('healthRepairBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'در حال آپدیت و تعمیر خودکار ' + matched.project_name + '...'; }
+  haptic('medium');
+  const r = await api('/api/miniapp/repair-1101', {
+    method: 'POST',
+    body: JSON.stringify({
+      cfAccountRecordId: accId,
+      target: matched.target || 'worker',
+      projectName: matched.project_name,
+      panelUrl: matched.url
+    })
+  });
+  if (btn) btn.disabled = false;
+  if (r.ok) {
+    toast('آپدیت و تعمیر ' + matched.project_name + ' انجام شد — شروع تست مجدد...');
+    if (btn) btn.style.display = 'none';
+    await runAnimatedPing();
+  } else {
+    toast(r.error || 'خطا در تعمیر پنل');
+    if (btn) btn.textContent = 'تلاش مجدد آپدیت و تعمیر (درجا)';
+  }
 }
 
 function triggerJsonDownload(obj, filename){
@@ -2096,13 +2285,7 @@ async function loadSavedPanels(){
   SAVED_PANELS = list;
   renderCfAccounts();
   renderSavedPanelsList();
-  const qp = document.getElementById('healthQuickPick');
-  if (qp) {
-    qp.style.display = list.length ? 'flex' : 'none';
-    qp.innerHTML = list.slice(0, 6).map((p, idx) =>
-      '<button type="button" class="chip" onclick="quickTestPanel(' + idx + ')">⚡ ' + esc(p.project_name) + '</button>'
-    ).join('');
-  }
+  renderDiagPickers();
   updateNextStepHighlight();
 }
 function quickTestPanel(idx){
@@ -2303,7 +2486,7 @@ function renderAdminUsersList(){
         </div>
         <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu)">
           <span>نصب: <b style="color:var(--tx)">\${u.deploy_count || 0}</b> · پنل: <b style="color:var(--tx)">\${u.panels_count || 0}</b> · اکانت: <b style="color:var(--tx)">\${u.cf_accounts_count || 0}</b></span>
-          <span style="\${tokStyle}">توکن‌ها: \${u.distinct_tokens || 0}\${u.warnings_count ? ' · ⚠ ' + u.warnings_count : ''}</span>
+          <span style="\${tokStyle}">توکن‌ها: \${u.distinct_tokens || 0}\${u.warnings_count ? ' · هشدار ' + u.warnings_count : ''}</span>
         </div>
       </div>
     \`;
