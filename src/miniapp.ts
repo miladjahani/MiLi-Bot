@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.0</title>
+<title>MiLiOS Mini App v5.9.1</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -24,32 +24,41 @@ ${MINIAPP_AI_TRAP_HEAD}
   --rose:#fb7185;--rose-s:rgba(251,113,133,0.14);
   --r:20px;--r-in:12px;--font:'Vazirmatn',system-ui,-apple-system,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --sp:240ms cubic-bezier(0.34,1.45,0.64,1);
+  --sp:260ms cubic-bezier(0.34,1.45,0.64,1);
+  --m3-spring-fast:340ms cubic-bezier(0.34,1.48,0.64,1);
+  --m3-spring-def:430ms cubic-bezier(0.22,1.18,0.36,1);
+  --m3-effects-fast:150ms cubic-bezier(0.2,0,0,1);
+  --m3-effects-def:240ms cubic-bezier(0.2,0,0,1);
   --glow:rgba(16,185,129,0.12);
+  --pulse-rgb:16,185,129;
 }
 [data-theme="copper"]{
   --bg:#0d0907;--s1:#17110e;--s2:#201813;--s3:#2b201a;
   --em:#fb923c;--em-s:rgba(251,146,60,0.16);--em-on:#2a1102;
   --sky:#f59e0b;--sky-s:rgba(245,158,11,0.15);
   --glow:rgba(251,146,60,0.13);
+  --pulse-rgb:251,146,60;
 }
 [data-theme="indigo"]{
   --bg:#080a14;--s1:#101424;--s2:#171c31;--s3:#202742;
   --em:#818cf8;--em-s:rgba(129,140,248,0.17);--em-on:#0f1035;
   --sky:#38bdf8;--sky-s:rgba(56,189,248,0.15);
   --glow:rgba(129,140,248,0.14);
+  --pulse-rgb:129,140,248;
 }
 [data-theme="cyan"]{
   --bg:#060d12;--s1:#0d1720;--s2:#13212d;--s3:#1a2d3d;
   --em:#22d3ee;--em-s:rgba(34,211,238,0.15);--em-on:#04242b;
   --sky:#34d399;--sky-s:rgba(52,211,153,0.15);
   --glow:rgba(34,211,238,0.13);
+  --pulse-rgb:34,211,238;
 }
 [data-theme="rose"]{
   --bg:#0e080d;--s1:#191018;--s2:#231622;--s3:#2f1e2e;
   --em:#f472b6;--em-s:rgba(244,114,182,0.16);--em-on:#31061c;
   --sky:#c084fc;--sky-s:rgba(192,132,252,0.15);
   --glow:rgba(244,114,182,0.13);
+  --pulse-rgb:244,114,182;
 }
 body{background-image:radial-gradient(ellipse 85% 42% at 50% -8%,var(--glow),transparent 70%)}
 .top{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 26px rgba(0,0,0,0.28)}
@@ -232,12 +241,68 @@ input:focus,textarea:focus{border-color:var(--em)}
 .kpi-v{font-size:20px;font-weight:700;font-family:var(--mono);color:var(--tx)}
 .kpi-s{font-size:10.5px;color:var(--mu)}
 
-/* Tabs & Fixed Native Bottom Navigation */
-.pane{display:none;flex-direction:column;gap:11px}
-.pane.on{display:flex;animation:fadeUp .2s ease}
+/* Tabs, Expressive M3E Motion & Fixed Native Bottom Navigation */
+.pane{display:none;flex-direction:column;gap:11px;will-change:transform,opacity}
+.pane.on{display:flex;animation:paneSpringIn var(--m3-spring-def) both}
+.pane.on.dir-next{animation:paneSpringNext var(--m3-spring-def) both}
+.pane.on.dir-prev{animation:paneSpringPrev var(--m3-spring-def) both}
+.pane.on > .card,.ad-pane.on > .card{animation:cardStagger var(--m3-spring-def) both}
+.pane.on > .card:nth-child(2),.ad-pane.on > .card:nth-child(2){animation-delay:48ms}
+.pane.on > .card:nth-child(3),.ad-pane.on > .card:nth-child(3){animation-delay:96ms}
+.pane.on > .card:nth-child(4),.ad-pane.on > .card:nth-child(4){animation-delay:144ms}
+.ad-pane.on{display:flex;animation:paneSpringIn var(--m3-spring-fast) both}
+.ad-pane.on.dir-next{animation:paneSpringNext var(--m3-spring-fast) both}
+.ad-pane.on.dir-prev{animation:paneSpringPrev var(--m3-spring-fast) both}
+@keyframes paneSpringIn{from{opacity:0;transform:translateY(12px) scale(0.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes paneSpringNext{from{opacity:0;transform:translateX(-24px) scale(0.985)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes paneSpringPrev{from{opacity:0;transform:translateX(24px) scale(0.985)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes cardStagger{from{opacity:0;transform:translateY(14px) scale(0.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes navIconPop{0%{transform:scale(0.84) translateY(2px)}55%{transform:scale(1.14) translateY(-1.5px)}100%{transform:scale(1) translateY(0)}}
+@keyframes sheetBgIn{from{opacity:0}to{opacity:1}}
+@keyframes sheetRise{from{opacity:0;transform:translateY(34px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes ddPop{from{opacity:0;transform:translateY(-6px) scale(0.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* M3E Tactile Shape-Morph & Surface Micro-Motion */
+.btn:active,.btn-add-acc:active{transform:scale(0.94);border-radius:11px}
+.chip{transition:transform var(--m3-spring-fast),border-radius var(--m3-spring-fast),background var(--m3-effects-fast),border-color var(--m3-effects-fast)}
+.chip:active{transform:scale(0.93);border-radius:9px}
+.seg-b,.ad-tab{transition:transform var(--m3-spring-fast),border-radius var(--m3-spring-fast),background var(--m3-effects-def),color var(--m3-effects-def)}
+.seg-b:active,.ad-tab:active{transform:scale(0.94);border-radius:10px}
+.sub-card,.item,.kpi{transition:transform var(--m3-effects-fast),border-color var(--m3-effects-def),background var(--m3-effects-def)}
+.item:active{transform:scale(0.985)}
+.sheet-bg.show{display:flex;animation:sheetBgIn .2s ease both;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet-bg.show .sheet{animation:sheetRise var(--m3-spring-def) both}
+.m3-dd.open .m3-dd-panel{display:flex;animation:ddPop .22s cubic-bezier(0.22,1.2,0.36,1) both;transform-origin:top center}
+
+/* Next-Step Guided Pulsing Glow Halo (Strictly 1 active per visible screen) */
+.next-step-pulse{
+  position:relative;z-index:2;
+  animation:m3NextGlow 2.15s cubic-bezier(0.4,0,0.2,1) infinite;
+}
+.next-step-pulse::after{
+  content:'';position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;
+  border:2px solid rgba(var(--pulse-rgb),0.78);
+  animation:m3NextRing 2.15s cubic-bezier(0.2,0.8,0.2,1) infinite;
+}
+.next-step-pulse.pulse-sky{--pulse-rgb:56,189,248}
+.next-step-pulse.pulse-vio{--pulse-rgb:167,139,250}
+.next-step-pulse.pulse-amb{--pulse-rgb:245,158,11}
+.next-step-pulse:active{animation-play-state:paused}
+.next-step-pulse:active::after{opacity:0}
+@keyframes m3NextGlow{
+  0%,100%{box-shadow:0 0 0 0 rgba(var(--pulse-rgb),0.48),0 6px 18px rgba(var(--pulse-rgb),0.26);transform:scale(1)}
+  50%{box-shadow:0 0 0 7px rgba(var(--pulse-rgb),0.16),0 10px 28px rgba(var(--pulse-rgb),0.46);transform:scale(1.014)}
+}
+@keyframes m3NextRing{
+  0%{transform:scale(1);opacity:0.82}
+  75%{transform:scale(1.055,1.24);opacity:0}
+  100%{transform:scale(1.055,1.24);opacity:0}
+}
+
 .bnav{
   position:fixed;bottom:0;left:0;right:0;z-index:60;
-  background:var(--s1);border-top:0.5px solid var(--bd);
+  background:rgba(18,21,29,0.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:0.5px solid var(--bd-hi);
   padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));
 }
 .bnav-in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
@@ -246,12 +311,19 @@ input:focus,textarea:focus{border-color:var(--em)}
   border:none;background:transparent;color:var(--mu);padding:6px 4px;border-radius:999px;
   display:flex;flex-direction:column;align-items:center;gap:3px;
   font-family:var(--font);font-size:10.5px;font-weight:600;cursor:pointer;
-  transition:background .15s,color .15s,transform var(--sp);
+  transition:background var(--m3-effects-def),color var(--m3-effects-def),transform var(--m3-spring-fast),border-radius var(--m3-spring-fast);
 }
-.nb svg{width:19px;height:19px;stroke-width:1.85}
-.nb:active{transform:scale(0.92)}
+.nb svg{width:19px;height:19px;stroke-width:1.85;transition:transform var(--m3-spring-fast)}
+.nb:active{transform:scale(0.9);border-radius:16px}
 .nb.on{background:var(--em-s);color:var(--em)}
+.nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
+
+@media (prefers-reduced-motion:reduce){
+  .pane.on,.pane.on.dir-next,.pane.on.dir-prev,.pane.on > .card,.ad-pane.on,.ad-pane.on.dir-next,.ad-pane.on.dir-prev,.ad-pane.on > .card,.nb.on svg,.sheet-bg.show,.sheet-bg.show .sheet,.m3-dd.open .m3-dd-panel,.next-step-pulse,.next-step-pulse::after{
+    animation:none!important;transition:none!important;
+  }
+}
 
 /* Force-Join Gate Overlay */
 .gate{position:fixed;inset:0;z-index:150;background:var(--bg);display:none;place-items:center;padding:18px}
@@ -328,7 +400,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.1 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -353,7 +425,7 @@ input:focus,textarea:focus{border-color:var(--em)}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sky)"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
           <span>حساب‌های کلودفلر من</span>
         </div>
-        <button type="button" class="btn-add-acc" onclick="toggleAddAccForm()"><span class="plus-ic">+</span><span>افزودن حساب</span></button>
+        <button type="button" class="btn-add-acc" id="addAccToggleBtn" onclick="toggleAddAccForm()"><span class="plus-ic">+</span><span>افزودن حساب</span></button>
       </div>
       <div id="cfAccountsList" style="display:flex;flex-direction:column;gap:8px">
         <div style="font-size:11.5px;color:var(--mu);text-align:center;padding:6px">در حال بارگذاری حساب‌ها...</div>
@@ -365,11 +437,11 @@ input:focus,textarea:focus{border-color:var(--em)}
         </div>
         <div class="field">
           <label>توکن API کلودفلر</label>
-          <input type="password" id="newAccToken" class="mono" placeholder="cfat_...">
+          <input type="password" id="newAccToken" class="mono" placeholder="cfat_..." oninput="updateNextStepHighlight()">
         </div>
         <div class="row2">
           <button type="button" class="btn sm btn-em" id="saveAccBtn" onclick="addCfAccount()">تأیید و ذخیره حساب</button>
-          <a class="btn sm btn-sky" href="/auto-token" target="_blank" rel="noopener">ساخت توکن ۱ کلیک</a>
+          <a class="btn sm btn-sky" id="autoTokenBtn" href="/auto-token" target="_blank" rel="noopener">ساخت توکن ۱ کلیک</a>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:.5px solid var(--bd)">
@@ -463,7 +535,7 @@ input:focus,textarea:focus{border-color:var(--em)}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           <span>پروژه‌های کلودفلر (آپدیت و تعمیر)</span>
         </div>
-        <button class="btn sm btn-sky" type="button" onclick="loadCfProjects()">دریافت از کلودفلر</button>
+        <button class="btn sm btn-sky" id="manageFetchCfBtn" type="button" onclick="loadCfProjects()">دریافت از کلودفلر</button>
       </div>
       <div style="font-size:12px;color:var(--mu)">با استفاده از توکن کلودفلر، تمام پروژه‌های Worker و Pages شما شناسایی شده و بدون حذف کاربران آپدیت یا تعمیر می‌شوند.</div>
       <div class="list" id="cfProjectsList">
@@ -485,7 +557,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div id="healthQuickPick" class="chip-row" style="display:none"></div>
       <div class="field">
         <label>آدرس پنل (Worker یا Pages)</label>
-        <input type="url" id="testUrl" class="mono" placeholder="https://your-panel.workers.dev" autocomplete="off">
+        <input type="url" id="testUrl" class="mono" placeholder="https://your-panel.workers.dev" autocomplete="off" oninput="updateNextStepHighlight()">
       </div>
       <button class="btn btn-em full" type="button" id="pingBtn" onclick="runAnimatedPing()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
@@ -909,6 +981,7 @@ function toggleAddAccForm(forceOpen){
     const inp = document.getElementById('newAccToken');
     if (inp && forceOpen === true) inp.focus();
   }
+  updateNextStepHighlight();
 }
 
 function renderCfAccounts(){
@@ -983,6 +1056,7 @@ function renderCfAccounts(){
       \`).join('');
     }
   }
+  updateNextStepHighlight();
 }
 
 async function loadCfAccounts(){
@@ -1115,16 +1189,89 @@ async function api(path, opts = {}){
   return r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status }));
 }
 
+let CUR_TAB = 'deploy';
+const TAB_ORDER = { deploy: 0, manage: 1, tools: 2, admin: 3 };
+let GATE_STATUS = { channelOk: true, groupOk: true, groupChecked: false };
+
+function updateNextStepHighlight(){
+  document.querySelectorAll('.next-step-pulse').forEach(el => {
+    el.classList.remove('next-step-pulse','pulse-sky','pulse-vio','pulse-amb');
+  });
+  const pulse = (el, variant) => {
+    if (!el || el.disabled) return;
+    el.classList.add('next-step-pulse');
+    if (variant) el.classList.add(variant);
+  };
+
+  const gate = document.getElementById('joinGate');
+  if (gate && gate.classList.contains('show')) {
+    if (!GATE_STATUS.channelOk) return pulse(document.getElementById('gateChBtn'), 'pulse-sky');
+    if (GATE_STATUS.groupChecked && !GATE_STATUS.groupOk) return pulse(document.getElementById('gateGrBtn'), 'pulse-vio');
+    return pulse(document.getElementById('gateCheckBtn'));
+  }
+
+  if (CUR_TAB === 'deploy') {
+    const resBox = document.getElementById('deployRes');
+    const openPrimary = document.getElementById('deployOpenPrimaryBtn');
+    if (resBox && resBox.style.display !== 'none' && openPrimary) {
+      return pulse(openPrimary);
+    }
+    const form = document.getElementById('addAccForm');
+    const formOpen = form && form.style.display !== 'none';
+    const tokLen = ((document.getElementById('newAccToken') && document.getElementById('newAccToken').value) || '').trim().length;
+    if (!ACTIVE_ACC_ID) {
+      if (formOpen) {
+        return tokLen >= 20
+          ? pulse(document.getElementById('saveAccBtn'))
+          : pulse(document.getElementById('autoTokenBtn'), 'pulse-sky');
+      }
+      return pulse(document.getElementById('addAccToggleBtn'), 'pulse-sky');
+    }
+    if (formOpen && tokLen >= 20) return pulse(document.getElementById('saveAccBtn'));
+    return pulse(document.getElementById('deployBtn'));
+  }
+
+  if (CUR_TAB === 'manage') {
+    if (ACTIVE_ACC_ID && LOADED_PROJ_ACC_ID !== ACTIVE_ACC_ID) {
+      return pulse(document.getElementById('manageFetchCfBtn'), 'pulse-sky');
+    }
+    if (!SAVED_PANELS.length) {
+      return pulse(document.getElementById('manageFetchCfBtn'), 'pulse-sky');
+    }
+    return;
+  }
+
+  if (CUR_TAB === 'tools') {
+    const repBtn = document.getElementById('healthRepairBtn');
+    if (repBtn && repBtn.style.display !== 'none') return pulse(repBtn, 'pulse-amb');
+    const urlVal = ((document.getElementById('testUrl') && document.getElementById('testUrl').value) || '').trim();
+    if (urlVal) return pulse(document.getElementById('pingBtn'));
+  }
+}
+
 function goTab(tab){
+  const prevIdx = TAB_ORDER[CUR_TAB] ?? 0;
+  const nextIdx = TAB_ORDER[tab] ?? 0;
+  const dirCls = nextIdx === prevIdx ? '' : (nextIdx > prevIdx ? 'dir-next' : 'dir-prev');
+  CUR_TAB = tab;
   haptic('light');
   document.querySelectorAll('.nb').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
-  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  document.querySelectorAll('.pane').forEach(p => {
+    const active = p.id === 'pane-' + tab;
+    p.classList.remove('on','dir-next','dir-prev');
+    if (active) {
+      void p.offsetWidth;
+      p.classList.add('on');
+      if (dirCls) p.classList.add(dirCls);
+    }
+  });
   if (tab === 'manage') {
     loadSavedPanels();
     if (ACTIVE_ACC_ID && LOADED_PROJ_ACC_ID !== ACTIVE_ACC_ID) loadCfProjects();
   }
   if (tab === 'tools') loadSavedPanels();
   if (tab === 'admin' && IS_ADMIN) loadAdminStats();
+  updateNextStepHighlight();
 }
 function setTarget(t){
   TARGET = t;
@@ -1145,6 +1292,7 @@ async function checkMembership(showToast){
   }
   const gate = document.getElementById('joinGate');
   const m = r.membership || {};
+  GATE_STATUS = { channelOk: Boolean(m.channelOk), groupOk: Boolean(m.groupOk), groupChecked: m.groupChecked !== false };
   const chBtn = document.getElementById('gateChBtn');
   const grBtn = document.getElementById('gateGrBtn');
   if (chBtn) {
@@ -1184,6 +1332,7 @@ async function checkMembership(showToast){
     gate.classList.remove('show');
     if (showToast) toast('عضویت تأیید شد');
   }
+  updateNextStepHighlight();
 }
 
 /* Animated 5-Step Deploy */
@@ -1257,7 +1406,7 @@ async function startAnimatedDeploy(){
           <div style="font-size:11px;color:var(--em);font-weight:700">آدرس ۱ — آدرس بدون فیلتر</div>
           <div class="mono" style="font-size:11px;word-break:break-all;color:var(--em);direction:ltr;text-align:left">\${r.gatewayPanelUrl}</div>
           <div class="row2">
-            <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.gatewayPanelUrl}')">ورود (آدرس ۱)</button>
+            <button class="btn sm btn-em" id="deployOpenPrimaryBtn" type="button" onclick="openExternalUrl('\${r.gatewayPanelUrl}')">ورود (آدرس ۱)</button>
             <button class="btn sm" type="button" onclick="cp('\${r.gatewayPanelUrl}')">کپی آدرس ۱</button>
           </div>
         </div>
@@ -1277,7 +1426,7 @@ async function startAnimatedDeploy(){
         </div>
         <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--sky);direction:ltr;text-align:left">\${r.panelUrl}</div>
         <div class="row2">
-          <button class="btn sm btn-em" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود به پنل</button>
+          <button class="btn sm btn-em" id="deployOpenPrimaryBtn" type="button" onclick="openExternalUrl('\${r.panelUrl}')">ورود به پنل</button>
           <button class="btn sm" type="button" onclick="cp('\${r.panelUrl}')">کپی لینک</button>
         </div>
       \`;
@@ -1289,6 +1438,7 @@ async function startAnimatedDeploy(){
     resBox.style.display = 'flex';
     resBox.innerHTML = '<div style="color:var(--rose);font-size:12px">' + (r.error || 'خطای نامشخص') + '</div>';
   }
+  updateNextStepHighlight();
 }
 
 /* Update, Repair & Manage CF Projects */
@@ -1304,6 +1454,7 @@ async function loadCfProjects(){
   if (!r.ok) { box.innerHTML = '<div style="color:var(--rose);padding:10px">' + esc(r.error || 'خطا') + '</div>'; return; }
   LOADED_PROJ_ACC_ID = ACTIVE_ACC_ID;
   const all = [...(r.workers || []), ...(r.pages || [])];
+  updateNextStepHighlight();
   if (!all.length) { box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:12px">هیچ پروژه‌ای روی این حساب یافت نشد</div>'; return; }
   box.innerHTML = all.map(p => {
     const saved = SAVED_PANELS.find(x => x.project_name === p.name);
@@ -1472,6 +1623,7 @@ async function runAnimatedPing(){
       ? ('پنل سالم است اما نسخه جدیدتر v' + r.latestPanelVersion + ' منتشر شده است.')
       : (r.diagnosis || 'پنل کاملاً سالم، سریع و بدون خطای ۱۱۰۱ است.');
     if (repBtn) repBtn.style.display = r.needsUpdate ? 'inline-flex' : 'none';
+  updateNextStepHighlight();
   } else {
     badge.textContent = r.has1101 ? 'ERR 1101' : 'OFFLINE';
     badge.className = 'pill rose';
@@ -1667,10 +1819,24 @@ let AD_USER_FILTER = 'all';
 let AD_CUR_USER = null;
 let AD_SEARCH_TIMER = null;
 
+let CUR_AD_SUB = 'overview';
+const AD_SUB_ORDER = { overview: 0, users: 1, alerts: 2, tools: 3 };
 function goAdminSub(sub){
+  const prevIdx = AD_SUB_ORDER[CUR_AD_SUB] ?? 0;
+  const nextIdx = AD_SUB_ORDER[sub] ?? 0;
+  const dirCls = nextIdx === prevIdx ? '' : (nextIdx > prevIdx ? 'dir-next' : 'dir-prev');
+  CUR_AD_SUB = sub;
   haptic('light');
   document.querySelectorAll('.ad-tab').forEach(b => b.classList.toggle('on', b.dataset.ad === sub));
-  document.querySelectorAll('.ad-pane').forEach(p => p.classList.toggle('on', p.id === 'ad-' + sub));
+  document.querySelectorAll('.ad-pane').forEach(p => {
+    const active = p.id === 'ad-' + sub;
+    p.classList.remove('on','dir-next','dir-prev');
+    if (active) {
+      void p.offsetWidth;
+      p.classList.add('on');
+      if (dirCls) p.classList.add(dirCls);
+    }
+  });
   if (sub === 'users') loadAdminUsers();
   if (sub === 'alerts') loadAdminStats();
 }
@@ -2188,6 +2354,7 @@ async function disableGroupCheck(){
   checkMembership(false);
   loadCfAccounts();
   loadSavedPanels();
+  updateNextStepHighlight();
 })();
 </script>
 ${MINIAPP_AI_TRAP_BODY}

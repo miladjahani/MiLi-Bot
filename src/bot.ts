@@ -704,38 +704,41 @@ async function resolveBotCfAccountForPanel(
 
 function mainText(activeAcc: ResolvedBotAccount | null): string {
   const statusLine = activeAcc
-    ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
+    ? `حساب فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
+  const nextStep = activeAcc
+    ? '👉 <b>مرحله بعدی:</b> روی <b>⚡ نصب Worker</b> یا <b>🌐 نصب Pages</b> بزنید، یا پنل‌ها را در <b>📦 پنل‌های من</b> مدیریت کنید.'
+    : '👉 <b>مرحله بعدی:</b> روی <b>🔑 حساب‌های CF</b> بزنید و توکن کلودفلر خود را ثبت کنید.';
   return [
-    '<b>MiLiOS Cloud Deployer v5.9.0</b>',
+    '<b>MiLiOS Cloud Deployer v5.9.1</b>',
     '',
     statusLine,
-    'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
+    nextStep
   ].join('\n');
 }
 
 function mainKeyboard(origin: string, admin = false) {
   const rows: Array<Array<Record<string, unknown>>> = [
-    [{ text: 'باز کردن مینی‌اپ MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
+    [{ text: '✨ باز کردن مینی‌اپ MiLiOS', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
     [
-      { text: 'نصب روی Worker (پیش‌فرض)', callback_data: 'deploy:worker', style: 'success' },
-      { text: 'نصب روی Pages', callback_data: 'deploy:pages', style: 'primary' }
+      { text: '⚡ نصب Worker', callback_data: 'deploy:worker', style: 'success' },
+      { text: '🌐 نصب Pages', callback_data: 'deploy:pages', style: 'primary' }
     ],
     [
-      { text: 'پنل‌های من (مدیریت کامل)', callback_data: 'menu:panels', style: 'success' },
-      { text: 'آپدیت و تعمیر کلودفلر', callback_data: 'menu:cf_list', style: 'success' }
+      { text: '📦 پنل‌های من', callback_data: 'menu:panels', style: 'success' },
+      { text: '🔄 آپدیت و تعمیر', callback_data: 'menu:cf_list', style: 'success' }
     ],
     [
-      { text: 'حساب‌های کلودفلر', callback_data: 'menu:token' },
-      { text: 'پزشک ۱۱۰۱ و پینگ', callback_data: 'menu:doctor' }
+      { text: '🔑 حساب‌های CF', callback_data: 'menu:token' },
+      { text: '🩺 پزشک و پینگ', callback_data: 'menu:doctor' }
     ],
     [
-      { text: 'پروکسی آی‌پی ۲۱ کشور', callback_data: 'menu:proxies' },
-      { text: 'ابزارها و بکاپ', callback_data: 'menu:tools' }
+      { text: '🌍 پروکسی ۲۱ کشور', callback_data: 'menu:proxies' },
+      { text: '🧰 ابزارها و بکاپ', callback_data: 'menu:tools' }
     ]
   ];
   if (admin) {
-    rows.push([{ text: 'داشبورد مدیریت ادمین', callback_data: 'admin:home', style: 'danger' }]);
+    rows.push([{ text: '🛡️ داشبورد مدیریت ادمین', callback_data: 'admin:home', style: 'danger' }]);
   }
   return { inline_keyboard: rows };
 }
@@ -1684,7 +1687,7 @@ async function handleCallback(
     }
     if (data === 'admin:self_update') {
       await renderView(env, token, chatId, userId, '<b>در حال بررسی آخرین نسخه MiLi-Bot از گیت‌هاب...</b>', undefined, msgId);
-      let latest = '5.9.0';
+      let latest = '5.9.1';
       try {
         const gh = await fetch('https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json', {
           headers: { 'User-Agent': 'MiLi-Bot/5.9' }
@@ -1694,13 +1697,13 @@ async function handleCallback(
           if (pkg?.version) latest = pkg.version;
         }
       } catch {}
-      const hasUpd = latest !== '5.9.0';
+      const hasUpd = latest !== '5.9.1';
       await renderView(
         env, token, chatId, userId,
         [
           '<b>وضعیت بروزرسانی خودکار MiLi-Bot</b>',
           '',
-          `نسخه فعلی: <code>v5.9.0</code>`,
+          `نسخه فعلی: <code>v5.9.1</code>`,
           `آخرین نسخه گیت‌هاب: <code>v${escapeHtml(latest)}</code>`,
           hasUpd ? '🆕 نسخه جدید موجود است؛ برای نصب ۱ کلیک وارد بخش مدیریت در مینی‌اپ شوید.' : '✅ ربات شما روی آخرین نسخه رسمی قرار دارد.'
         ].join('\n'),
@@ -2228,7 +2231,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.0</b>',
+      '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.1</b>',
       '',
       `👥 کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | VIP: ${vipCnt} | مسدود: ${blockedCnt})`,
       `⚡ نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today}) | Workers: <b>${st.workers_count}</b> / Pages: <b>${st.pages_count}</b>`,

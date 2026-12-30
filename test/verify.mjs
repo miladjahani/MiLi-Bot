@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.9.0');
+assert.equal(healthJson.version, '5.9.1');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -142,4 +142,11 @@ console.log('\nALL MILI-BOT v2.0 TESTS PASSED.');
   assert.ok(waHtml.includes('loadMoreAdminUsers') && waHtml.includes('loadAllAdminUsers'), 'Missing admin users pagination / show-all controls');
   assert.ok(waHtml.includes('id="adUserPager"') && waHtml.includes('max-height:none'), 'Admin user list still clipped or missing pager');
   console.log('[PASS] v5.9.0 Admin users full-list UI & Bot-MiniApp sync verified');
+// v5.9.1 M3E Motion, Directional Tabs & Next-Step Pulsing Halo Check
+assert.ok(waHtml.includes('next-step-pulse'), 'MiniApp must include next-step pulsing halo class');
+assert.ok(waHtml.includes('updateNextStepHighlight'), 'MiniApp must include dynamic next-step highlighter');
+assert.ok(waHtml.includes('paneSpringNext') && waHtml.includes('cardStagger'), 'MiniApp must include M3E directional spring tab transitions');
+assert.ok(waHtml.includes('prefers-reduced-motion'), 'MiniApp must respect prefers-reduced-motion');
+console.log('[PASS] v5.9.1 M3E motion, directional transitions & next-step pulsing halo verified');
+
 }
