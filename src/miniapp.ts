@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.4</title>
+<title>MiLiOS Mini App v5.9.5</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -328,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
-/* Unified Calm Panel Card & Account Filter (v5.9.4) */
+/* Unified Calm Panel Card & Account Filter (v5.9.5) */
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
@@ -381,7 +381,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .btn-calm:active{background:var(--em-s);color:var(--em)}
 .btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
 
-/* Rich Diagnostic Telemetry Suite (v5.9.4) */
+/* Rich Diagnostic Telemetry Suite (v5.9.5) */
 .diag-hero{display:flex;align-items:center;gap:12px;width:100%}
 .place-card{
   flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
@@ -469,7 +469,7 @@ input:focus,textarea:focus{border-color:var(--em)}
   .nb svg{width:21px;height:21px}
 }
 
-/* Live Relay Scanner & Dedicated Smart Placement (v5.9.4) */
+/* Live Relay Scanner & Dedicated Smart Placement (v5.9.5) */
 .scan-notice{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:14px;background:linear-gradient(155deg,rgba(14,165,233,.13),rgba(16,185,129,.08));border:1px solid rgba(56,189,248,.34);animation:bcPop .28s cubic-bezier(.22,1,.36,1)}
 .scan-notice.show{display:flex}
 .scan-notice.done{border-color:rgba(16,185,129,.45);background:linear-gradient(155deg,rgba(16,185,129,.14),rgba(15,23,42,.55))}
@@ -580,7 +580,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.4 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.5 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -689,7 +689,10 @@ input:focus,textarea:focus{border-color:var(--em)}
           <svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
           <span id="outdatedBannerTitle">پنل‌های نیازمند آپدیت</span>
         </div>
-        <span class="pill amb" id="outdatedLatestPill">آخرین نسخه</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="pill amb" id="outdatedLatestPill">آخرین نسخه</span>
+          <button class="btn sm btn-calm" type="button" onclick="dismissOutdatedBanner()">بعداً</button>
+        </div>
       </div>
       <div style="font-size:11.5px;color:var(--tx2);line-height:1.45">نسخه پنل‌های زیر از آخرین نسخه MiLi-Panel عقب‌تر است. برای دریافت آخرین اصلاحات و پایداری بیشتر، روی آپدیت بزنید:</div>
       <div id="outdatedPanelsList" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -888,8 +891,8 @@ input:focus,textarea:focus{border-color:var(--em)}
         <div class="field" style="margin:0"><label>پنل مقصد</label><div class="m3-dd" id="dd-plPanel"></div></div>
       </div>
       <div class="seg" id="plModeSeg">
-        <button type="button" class="on" data-pl="smart" onclick="setPlacementMode('smart')">Smart Placement (هوشمند)</button>
-        <button type="button" data-pl="off" onclick="setPlacementMode('off')">Nearest Edge (خاموش)</button>
+        <button type="button" class="seg-b on" data-pl="smart" onclick="setPlacementMode('smart')">Smart Placement (هوشمند)</button>
+        <button type="button" class="seg-b" data-pl="off" onclick="setPlacementMode('off')">Nearest Edge (خاموش)</button>
       </div>
       <button class="btn btn-sky full" type="button" id="btnApplyPlacement" onclick="applyPanelPlacement()">اعمال Placement روی پنل انتخابی</button>
       <div class="pl-status" id="plStatusBox"></div>
@@ -1052,10 +1055,10 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
-          <span class="pill" id="botOtaBadge">v5.9.4</span>
+          <span class="pill" id="botOtaBadge">v5.9.5</span>
         </div>
         <div class="h-tiles">
-          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.4</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.5</span></div>
           <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
         </div>
         <div class="row2">
@@ -1868,22 +1871,35 @@ async function runAccountBanCheck(){
   haptic(r.ok ? 'success' : 'error');
 }
 
-async function updateProj(target, name, btnEl){
-  if (!ACTIVE_ACC_ID) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
+function resolveAccountRecordId(cfAccountId){
+  if (cfAccountId) {
+    const m = CF_ACCOUNTS.find(a => a.cf_account_id === cfAccountId || a.id === cfAccountId);
+    if (m) return m.id;
+  }
+  return ACTIVE_ACC_ID;
+}
+
+async function updateProj(target, name, btnEl, cfAccountId){
+  const recId = resolveAccountRecordId(cfAccountId);
+  if (!recId) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
   const orig = btnEl ? btnEl.textContent : '';
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'در حال آپدیت...'; }
   toast('در حال آپدیت ' + name + ' به آخرین نسخه...');
-  const r = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfAccountRecordId: ACTIVE_ACC_ID, target, projectName: name }) });
+  const r = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfAccountRecordId: recId, target, projectName: name }) });
   if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig || 'آپدیت'; }
   toast(r.ok ? 'آپدیت ' + name + ' با موفقیت انجام شد ✓' : (r.error || 'خطا در آپدیت'));
+  if (r.ok && typeof checkPanelsVersions === 'function') {
+    setTimeout(() => checkPanelsVersions(), 2800);
+  }
 }
 
-async function repairProj(target, name, url, btnEl){
-  if (!ACTIVE_ACC_ID) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
+async function repairProj(target, name, url, btnEl, cfAccountId){
+  const recId = resolveAccountRecordId(cfAccountId);
+  if (!recId) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
   const orig = btnEl ? btnEl.textContent : '';
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'در حال تعمیر...'; }
   toast('در حال بازنصب هسته سالم و رفع ۱۱۰۱ برای ' + name + '...');
-  const up = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfAccountRecordId: ACTIVE_ACC_ID, target, projectName: name }) });
+  const up = await api('/api/miniapp/update', { method:'POST', body:JSON.stringify({ cfAccountRecordId: recId, target, projectName: name }) });
   if (!up.ok) {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig || 'تعمیر ۱۱۰۱'; }
     return toast(up.error || 'خطا در تعمیر ۱۱۰۱');
@@ -1891,13 +1907,31 @@ async function repairProj(target, name, url, btnEl){
   const doc = await api('/api/miniapp/doctor', { method:'POST', body:JSON.stringify({ url }) });
   if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig || 'تعمیر ۱۱۰۱'; }
   toast(doc.ok ? 'تعمیر ۱۱۰۱ کامل شد ✓ (' + doc.latencyMs + 'ms)' : (doc.diagnosis || 'بازنصب انجام شد — چند ثانیه دیگر تست پینگ بزنید'));
+  if (typeof checkPanelsVersions === 'function') {
+    setTimeout(() => checkPanelsVersions(), 2800);
+  }
 }
 
-async function deleteProj(target, name){
-  if (!ACTIVE_ACC_ID) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
-  if (typeof confirm === 'function' && !confirm('پروژه ' + name + ' از کلودفلر حذف شود؟')) return;
-  const r = await api('/api/miniapp/delete', { method:'POST', body:JSON.stringify({ cfAccountRecordId: ACTIVE_ACC_ID, target, projectName: name }) });
-  if (r.ok) { toast('حذف شد'); LOADED_PROJ_ACC_ID = ''; loadCfProjects(); loadSavedPanels(); } else toast(r.error || 'خطا');
+async function deleteProj(target, name, cfAccountId, forceLocal){
+  const recId = resolveAccountRecordId(cfAccountId);
+  if (!recId && !forceLocal) return toast('ابتدا یک حساب کلودفلر اضافه کنید');
+  const msg = forceLocal
+    ? ('پنل ' + name + ' به‌صورت کامل از کلودفلر و لیست پنل‌های شما حذف شود؟')
+    : ('پروژه ' + name + ' از کلودفلر و لیست شما حذف شود؟');
+  if (typeof confirm === 'function' && !confirm(msg)) return;
+  toast('در حال حذف کامل ' + name + '...');
+  const r = await api('/api/miniapp/delete', {
+    method: 'POST',
+    body: JSON.stringify({ cfAccountRecordId: recId, target, projectName: name, forceLocal: !!forceLocal })
+  });
+  if (r.ok) {
+    toast(r.localCleaned ? 'پنل از لیست شما پاکسازی شد ✓' : 'پنل به‌صورت کامل حذف شد ✓');
+    LOADED_PROJ_ACC_ID = '';
+    if (ACTIVE_ACC_ID) loadCfProjects();
+    loadSavedPanels();
+  } else {
+    toast(r.error || 'خطا در حذف پنل');
+  }
 }
 
 /* Rich Diagnostic Telemetry: Real Brand SVGs, Live Visual Scan, Speed Test & In-Place Repair */
@@ -2204,7 +2238,7 @@ async function repairTestedPanelInPlace(){
   const btn = document.getElementById('healthRepairBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'در حال آپدیت و تعمیر خودکار ' + matched.project_name + '...'; }
   haptic('medium');
-  const r = await api('/api/miniapp/repair-1101', {
+  const r = await api('/api/miniapp/update', {
     method: 'POST',
     body: JSON.stringify({
       cfAccountRecordId: accId,
@@ -2357,11 +2391,14 @@ function renderSavedPanelsList(){
       : '';
     const vInfo = PANEL_VERSIONS[p.url] || null;
     const isOutdated = Boolean(vInfo && vInfo.needsUpdate);
-    const verPill = vInfo && vInfo.currentVersion
-      ? (isOutdated
-          ? '<span class="pill amb" style="font-size:9.5px">v' + esc(vInfo.currentVersion) + ' ← v' + esc(vInfo.latestVersion) + '</span>'
-          : '<span class="pill em" style="font-size:9.5px">v' + esc(vInfo.currentVersion) + ' ✓</span>')
-      : '';
+    const isDead = Boolean(vInfo && vInfo.reachable === false);
+    const verPill = isDead
+      ? '<span class="pill rose" style="font-size:9.5px">قطع / خطا</span>'
+      : (vInfo && vInfo.currentVersion
+          ? (isOutdated
+              ? '<span class="pill amb" style="font-size:9.5px">v' + esc(vInfo.currentVersion) + ' ← v' + esc(vInfo.latestVersion) + '</span>'
+              : '<span class="pill em" style="font-size:9.5px">v' + esc(vInfo.currentVersion) + ' ✓</span>')
+          : '');
     return \`
       <div class="p-card \${isOutdated ? 'outdated' : ''}">
         <div class="p-head">
@@ -2380,8 +2417,9 @@ function renderSavedPanelsList(){
         <div class="p-act-row">
           <button class="btn sm btn-em p-act-main" type="button" onclick="openExternalUrl('\${esc(primaryUrl)}')">باز کردن پنل</button>
           <button class="btn sm btn-calm" type="button" onclick="quickPingPanel('\${esc(p.url)}')">تست</button>
-          <button class="btn sm \${isOutdated ? 'btn-amb next-step-pulse' : 'btn-calm'}" type="button" onclick="updateProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}',this)">\${isOutdated ? 'آپدیت فوری' : 'آپدیت'}</button>
-          <button class="btn sm btn-calm" type="button" onclick="repairProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}','\${esc(p.url)}',this)">۱۱۰۱</button>
+          <button class="btn sm \${isOutdated ? 'btn-amb next-step-pulse' : 'btn-calm'}" type="button" onclick="updateProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}',this,'\${esc(p.cf_account_id || '')}')">\${isOutdated ? 'آپدیت فوری' : 'آپدیت'}</button>
+          <button class="btn sm btn-calm" type="button" onclick="repairProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}','\${esc(p.url)}',this,'\${esc(p.cf_account_id || '')}')">۱۱۰۱</button>
+          <button class="btn sm btn-rose" type="button" onclick="deleteProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}','\${esc(p.cf_account_id || '')}',true)">حذف</button>
         </div>
       </div>
     \`;
@@ -2390,8 +2428,25 @@ function renderSavedPanelsList(){
 
 let PANEL_VERSIONS = {};
 let LATEST_PANEL_VER = '';
+let OUTDATED_DISMISSED = false;
+
+function dismissOutdatedBanner(){
+  OUTDATED_DISMISSED = true;
+  const banner = document.getElementById('outdatedPanelsBanner');
+  if (banner) banner.classList.remove('show');
+  const badge = document.getElementById('navManageBadge');
+  if (badge) badge.classList.remove('show');
+  toast('تا ورود بعدی یادآوری مخفی شد');
+}
+
 async function checkPanelsVersions(){
-  if (!SAVED_PANELS.length) return;
+  if (!SAVED_PANELS.length) {
+    const banner = document.getElementById('outdatedPanelsBanner');
+    if (banner) banner.classList.remove('show');
+    const badge = document.getElementById('navManageBadge');
+    if (badge) badge.classList.remove('show');
+    return;
+  }
   try {
     const r = await api('/api/miniapp/panels/versions');
     if (!r.ok) return;
@@ -2401,27 +2456,33 @@ async function checkPanelsVersions(){
     PANEL_VERSIONS = map;
     renderSavedPanelsList();
 
-    const outdated = (r.statuses || []).filter(st => st.needsUpdate);
+    const needsAction = (r.statuses || []).filter(st => st.needsUpdate || st.reachable === false);
     const badge = document.getElementById('navManageBadge');
     if (badge) {
-      badge.textContent = String(outdated.length);
-      badge.classList.toggle('show', outdated.length > 0);
+      badge.textContent = String(needsAction.length);
+      badge.classList.toggle('show', !OUTDATED_DISMISSED && needsAction.length > 0);
     }
     const banner = document.getElementById('outdatedPanelsBanner');
     const listEl = document.getElementById('outdatedPanelsList');
     const latPill = document.getElementById('outdatedLatestPill');
     const titleEl = document.getElementById('outdatedBannerTitle');
     if (banner && listEl) {
-      if (outdated.length > 0) {
-        if (titleEl) titleEl.textContent = outdated.length + ' پنل شما بروز نیست';
+      if (!OUTDATED_DISMISSED && needsAction.length > 0) {
+        if (titleEl) titleEl.textContent = needsAction.length + ' پنل نیازمند بررسی یا آپدیت';
         if (latPill && LATEST_PANEL_VER) latPill.textContent = 'آخرین نسخه: v' + LATEST_PANEL_VER;
-        listEl.innerHTML = outdated.map(st =>
-          '<div class="upd-row">'
-          + '<div style="min-width:0"><div class="mono" style="font-size:11.5px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis">' + esc(st.project_name) + '</div>'
-          + '<div style="font-size:10.5px;color:var(--amb)">نسخه فعلی v' + esc(st.currentVersion) + ' ← نسخه جدید v' + esc(st.latestVersion) + '</div></div>'
-          + '<button class="btn sm btn-amb" type="button" onclick="updateProj(\\'' + esc(st.target || 'worker') + '\\',\\'' + esc(st.project_name) + '\\',this)">آپدیت</button>'
-          + '</div>'
-        ).join('');
+        listEl.innerHTML = needsAction.map(st => {
+          const dead = st.reachable === false;
+          const sub = dead
+            ? '<div style="font-size:10.5px;color:var(--rose)">غیرقابل دسترس / خطا — تعمیر یا حذف کامل کنید</div>'
+            : '<div style="font-size:10.5px;color:var(--amb)">نسخه فعلی v' + esc(st.currentVersion) + ' ← نسخه جدید v' + esc(st.latestVersion) + '</div>';
+          return '<div class="upd-row" style="flex-wrap:wrap">'
+            + '<div style="min-width:0;flex:1"><div class="mono" style="font-size:11.5px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis">' + esc(st.project_name) + '</div>' + sub + '</div>'
+            + '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">'
+            + (!dead ? '<button class="btn sm btn-amb" type="button" onclick="updateProj(\\'' + esc(st.target || 'worker') + '\\',\\'' + esc(st.project_name) + '\\',this,\\'' + esc(st.cf_account_id || '') + '\\')">آپدیت</button>' : '')
+            + '<button class="btn sm btn-calm" type="button" onclick="repairProj(\\'' + esc(st.target || 'worker') + '\\',\\'' + esc(st.project_name) + '\\',\\'' + esc(st.url || '') + '\\',this,\\'' + esc(st.cf_account_id || '') + '\\')">تعمیر</button>'
+            + '<button class="btn sm btn-rose" type="button" onclick="deleteProj(\\'' + esc(st.target || 'worker') + '\\',\\'' + esc(st.project_name) + '\\',\\'' + esc(st.cf_account_id || '') + '\\',true)">حذف</button>'
+            + '</div></div>';
+        }).join('');
         banner.classList.add('show');
       } else {
         banner.classList.remove('show');
@@ -2448,7 +2509,7 @@ function quickTestPanel(idx){
   runAnimatedPing();
 }
 
-/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.4) */
+/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.5) */
 let CUR_CC = 'DE';
 let REL_ACC_ID = '';
 let REL_PANEL_KEY = '';
@@ -3155,9 +3216,23 @@ async function applyBotSelfUpdate(){
     });
     if (r && r.ok) {
       document.getElementById('botOtaTok').value = '';
-      if (stEl) stEl.textContent = 'نسخه v' + (r.version || 'جدید') + ' با موفقیت روی کلودفلر مستقر شد (' + (r.sizeKb || '') + ' KB). صفحه تا ۳ ثانیه دیگر بازخوانی می‌شود...';
-      toast('ربات با موفقیت آپدیت شد!');
-      setTimeout(() => location.reload(), 3000);
+      const targetVer = r.version || '';
+      if (stEl) stEl.textContent = 'نسخه v' + (targetVer || 'جدید') + ' روی کلودفلر مستقر شد (' + (r.sizeKb || '') + ' KB). در حال انتظار برای فعال‌شدن نسخه جدید...';
+      toast('آپدیت مستقر شد؛ در حال تایید نسخه جدید...');
+      (async () => {
+        for (let i = 0; i < 6; i++) {
+          await new Promise(ok => setTimeout(ok, 1800));
+          try {
+            const hr = await fetch('/health?t=' + Date.now(), { cache: 'no-store' });
+            if (hr.ok) {
+              const hj = await hr.json();
+              if (!targetVer || hj.version === targetVer) break;
+            }
+          } catch {}
+        }
+        const sep = location.search ? '&' : '?';
+        location.replace(location.pathname + sep + 'v=' + Date.now() + location.hash);
+      })();
     } else {
       const msg = (r && r.error) || 'خطا در آپدیت ربات';
       if (stEl) stEl.textContent = msg;

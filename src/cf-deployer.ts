@@ -1025,18 +1025,18 @@ async function probeSingleRelay(ip: string, port: number): Promise<{ alive: bool
   const oneProbe = async (): Promise<{ ok: boolean; ms: number }> => {
     const t0 = Date.now();
     const ac = new AbortController();
-    const tm = setTimeout(() => ac.abort(), 2000);
+    const tm = setTimeout(() => ac.abort(), 2200);
     try {
-      const res = await fetch(`https://${ip}:${port}/cdn-cgi/trace`, {
+      // Plain HTTP probe avoids CF Workers raw-IP TLS SNI rejection; HTTPS ports respond 400 in true RTT
+      const res = await fetch(`http://${ip}:${port}/cdn-cgi/trace`, {
         method: 'GET',
         redirect: 'manual',
         signal: ac.signal,
-        headers: { Host: 'www.cloudflare.com', 'User-Agent': 'MiLi-Probe/5.9' }
+        headers: { 'User-Agent': 'MiLi-Probe/5.9' }
       });
       clearTimeout(tm);
       const ms = Math.max(1, Date.now() - t0);
-      // Any TLS/HTTP response from the edge relay proves port & path are alive
-      return { ok: res.status > 0 && res.status < 520, ms };
+      return { ok: res.status >= 100 && res.status < 520, ms };
     } catch {
       clearTimeout(tm);
       return { ok: false, ms: Date.now() - t0 };

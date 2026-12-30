@@ -183,7 +183,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.9.4',
+          version: '5.9.5',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -393,7 +393,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.9.4';
+          let latest = '5.9.5';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -405,9 +405,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.9.4',
+            current: '5.9.5',
             latest,
-            updateAvailable: latest !== '5.9.4',
+            updateAvailable: latest !== '5.9.5',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -519,7 +519,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.9.4',
+            version: '5.9.5',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -692,7 +692,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.9.4',
+            version: '5.9.5',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -1065,21 +1065,30 @@ export default {
 
         if (path === '/api/miniapp/delete' && request.method === 'POST') {
           const body = (await request.json()) as {
+            cfAccountRecordId?: string;
             cfAccountId?: string;
             cfApiToken?: string;
             target?: 'worker' | 'pages';
             projectName?: string;
+            forceLocal?: boolean;
           };
+          if (!body.projectName) return json({ ok: false, error: 'نام پروژه مشخص نشده است.' }, 400);
           const resolved = await resolveTokenFromBody(body as { cfApiToken?: string; cfAccountId?: string; cfAccountRecordId?: string });
-          if (!resolved.token || !body.projectName) return json({ ok: false, error: 'اطلاعات حذف ناقص است.' }, 400);
-          const res = await deleteCloudflareDeployment(
-            body.cfAccountId || resolved.accountId || '',
-            resolved.token,
-            body.target === 'pages' ? 'pages' : 'worker',
-            body.projectName
-          );
-          if (res.ok) await deletePanelRecord(env, tgUserId, body.projectName);
-          return json(res, res.ok ? 200 : 400);
+          let res: { ok: boolean; error?: string; localCleaned?: boolean } = { ok: false, error: 'توکن کلودفلر یافت نشد.' };
+          if (resolved.token) {
+            res = await deleteCloudflareDeployment(
+              body.cfAccountId || resolved.accountId || '',
+              resolved.token,
+              body.target === 'pages' ? 'pages' : 'worker',
+              body.projectName
+            );
+          }
+          const isGone = !res.ok && /not found|404|does not exist|یافت نشد|10007/i.test(res.error || '');
+          if (res.ok || isGone || body.forceLocal) {
+            await deletePanelRecord(env, tgUserId, body.projectName);
+            return json({ ok: true, localCleaned: !res.ok });
+          }
+          return json(res, 400);
         }
 
         return json({ ok: false, error: 'Not Found' }, 404);
@@ -1087,7 +1096,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.4</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.5</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
       );
     } catch (err) {
