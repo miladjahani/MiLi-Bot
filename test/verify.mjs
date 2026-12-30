@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.8.0');
+assert.equal(healthJson.version, '5.9.0');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -132,4 +132,14 @@ console.log('\nALL MILI-BOT v2.0 TESTS PASSED.');
   assert.ok(waHtml.includes('setMiniTheme') && waHtml.includes('data-theme="copper"'), 'Missing modern multi-theme selector');
   assert.ok(waHtml.includes('quickPingPanel') && waHtml.includes('repairProj') && waHtml.includes('updateProj'), 'Missing full panel action buttons');
   console.log('[PASS] v5.8.0 Mini App (5 modern themes, 1-line canary ban detector, real D1 panel_path, full Open/Copy/Ping/Update/Repair 1101 buttons) verified');
+}
+
+// v5.9.0 Admin Users Pagination & Bot-MiniApp Sync Check
+{
+  const waRes = await worker.fetch(new Request('https://bot.example.com/webapp'), env, ctx);
+  assert.equal(waRes.status, 200);
+  const waHtml = await waRes.text();
+  assert.ok(waHtml.includes('loadMoreAdminUsers') && waHtml.includes('loadAllAdminUsers'), 'Missing admin users pagination / show-all controls');
+  assert.ok(waHtml.includes('id="adUserPager"') && waHtml.includes('max-height:none'), 'Admin user list still clipped or missing pager');
+  console.log('[PASS] v5.9.0 Admin users full-list UI & Bot-MiniApp sync verified');
 }

@@ -206,6 +206,10 @@ export async function trackBotUser(env: Env, tgUserId: string, username = '', fi
   }
 }
 
+export function listMemoryBotUsers(): BotUserRow[] {
+  return Array.from(memUsers.values());
+}
+
 export async function listAllBotUserIds(env: Env): Promise<string[]> {
   if (env.DB) {
     try {

@@ -1,5 +1,6 @@
 import {
   buildAutoTokenUrl,
+  checkAccountBanStatus,
   deleteCloudflareDeployment,
   deployMiLiPanel,
   diagnosePanel1101,
@@ -41,7 +42,9 @@ import {
   getAdminSecuritySettings,
   getRequestMetrics,
   listAdminAlerts,
+  getAdminUserCounts,
   listAdminUsersDetailed,
+  listAdminUsersPaginated,
   recordUserTokenUsage,
   resolveAdminAlert,
   saveAdminSecuritySettings,
@@ -704,7 +707,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
     ? `حساب کلودفلر فعال: <b>${escapeHtml(activeAcc.label)}</b> (<code>${escapeHtml(maskCfToken(activeAcc.token))}</code>)`
     : 'وضعیت حساب کلودفلر: <b>تنظیم نشده</b>';
   return [
-    '<b>MiLiOS Cloud Deployer v5.0.1</b>',
+    '<b>MiLiOS Cloud Deployer v5.9.0</b>',
     '',
     statusLine,
     'تمامی قابلیت‌های مینی‌اپ (نصب، آپدیت، تعمیر، تست پینگ، Placement، بکاپ و حذف) با حساب‌های یکپارچه همین‌جا در دسترس است:'
@@ -980,6 +983,31 @@ ${grLine}`,
       res.ok ? `<b>✅ پیام مستقیم با موفقیت به <code>${m[1]}</code> ارسال شد.</b>` : `<b>❌ خطا در ارسال:</b> ${escapeHtml(res.error || '')}`,
       { inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]] }
     );
+    return;
+  }
+
+  if (sess.step === 'await_vip_user' && admin) {
+    sess.step = 'idle';
+    await saveSession(env, sess);
+    const unvip = text.match(/^(?:unvip|off|remove)\s+(\d+)$/i);
+    if (unvip) {
+      await updateAdminUser(env, unvip[1], { is_vip: false });
+      await renderView(env, token, chatId, userId, `<b>✅ وضعیت VIP کاربر <code>${unvip[1]}</code> حذف شد.</b>`, {
+        inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+      });
+      return;
+    }
+    const vipMatch = text.match(/^(?:vip\s+)?(\d+)$/i);
+    if (!vipMatch) {
+      await renderView(env, token, chatId, userId, '<b>فرمت نامعتبر!</b>\nمثال برای فعال‌سازی VIP:\n<code>7184081656</code>\nبرای حذف VIP:\n<code>unvip 7184081656</code>', {
+        inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+      });
+      return;
+    }
+    await updateAdminUser(env, vipMatch[1], { is_vip: true });
+    await renderView(env, token, chatId, userId, `<b>⭐ کاربر <code>${vipMatch[1]}</code> با موفقیت VIP شد.</b>`, {
+      inline_keyboard: [[{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]]
+    });
     return;
   }
 
@@ -1308,6 +1336,28 @@ async function handleCallback(
     return;
   }
 
+  if (data === 'token:checkban' || data === 'tool:checkban') {
+    const activeAcc = await resolveBotCfAccount(env, userId, sess);
+    if (!activeAcc) {
+      await showTokenView(env, token, chatId, userId, sess.cf_api_token, sess.cf_account_id, msgId);
+      return;
+    }
+    await runAccountBanCheckView(env, token, chatId, userId, activeAcc.token, activeAcc.label || 'حساب فعال', msgId);
+    return;
+  }
+
+  if (data.startsWith('cfacc:ban:')) {
+    const accRecId = data.slice('cfacc:ban:'.length);
+    const accounts = await listCfAccounts(env, userId);
+    const targetAcc = accounts.find((a) => a.id === accRecId);
+    if (!targetAcc) {
+      await showTokenView(env, token, chatId, userId, sess.cf_api_token, sess.cf_account_id, msgId);
+      return;
+    }
+    await runAccountBanCheckView(env, token, chatId, userId, targetAcc.api_token, targetAcc.label, msgId);
+    return;
+  }
+
   // Switch account directly from Cloudflare Update/Repair list
   if (data.startsWith('cfacc:list:')) {
     const accRecId = data.slice('cfacc:list:'.length);
@@ -1340,8 +1390,9 @@ async function handleCallback(
   }
 
   // My Saved Panels + Individual Panel Control Card
-  if (data === 'menu:panels') {
-    await showPanelsView(env, token, chatId, userId, origin, admin, msgId);
+  if (data === 'menu:panels' || data.startsWith('menu:panels:')) {
+    const pPage = data.startsWith('menu:panels:') ? Math.max(1, Number(data.slice('menu:panels:'.length)) || 1) : 1;
+    await showPanelsView(env, token, chatId, userId, origin, admin, msgId, pPage);
     return;
   }
   if (data.startsWith('panel:view:')) {
@@ -1361,8 +1412,9 @@ async function handleCallback(
     const p = panels[idx];
     if (!p) return;
     await renderView(env, token, chatId, userId, `<b>[■■■□□] در حال تست پینگ زنده ${escapeHtml(p.project_name)}...</b>`, undefined, msgId);
-    const ping = await pingEndpoint(p.url);
-    const diag = await diagnosePanel1101(p.url);
+    const testUrl = (p.gateway_url && p.gateway_url.startsWith('http')) ? p.gateway_url : p.url;
+    const ping = await pingEndpoint(testUrl);
+    const diag = await diagnosePanel1101(testUrl);
     await renderView(
       env, token, chatId, userId,
       [
@@ -1588,18 +1640,73 @@ async function handleCallback(
       );
       return;
     }
-    if (data === 'admin:users') {
-      const users = await listAdminUsersDetailed(env, { limit: 15 });
-      const uLines = users.map((u, i) => {
+    if (data === 'admin:users' || data.startsWith('admin:users:')) {
+      const page = data.startsWith('admin:users:') ? Math.max(1, Number(data.slice('admin:users:'.length)) || 1) : 1;
+      const perPage = 15;
+      const res = await listAdminUsersPaginated(env, { page, limit: perPage });
+      const totalPages = Math.max(1, Math.ceil(res.total / perPage));
+      const offset = (res.page - 1) * perPage;
+      const uLines = res.users.map((u, i) => {
         const badge = u.is_blocked ? '🚫' : u.is_vip ? '⭐' : '•';
-        return `${i + 1}. ${badge} <code>${escapeHtml(u.tg_user_id)}</code> ${escapeHtml(u.first_name || 'User')} ${u.username ? '@' + escapeHtml(u.username) : ''} | نصب: ${u.deploy_count} | توکن: ${u.distinct_tokens}`;
+        return `${offset + i + 1}. ${badge} <code>${escapeHtml(u.tg_user_id)}</code> ${escapeHtml(u.first_name || 'User')} ${u.username ? '@' + escapeHtml(u.username) : ''} | نصب: ${u.deploy_count} | توکن: ${u.distinct_tokens}`;
       }).join('\n') || 'کاربری ثبت نشده است.';
+      const navRow: Array<Record<string, unknown>> = [];
+      if (res.page > 1) navRow.push({ text: '◀ صفحه قبل', callback_data: `admin:users:${res.page - 1}` });
+      if (res.has_more) navRow.push({ text: 'صفحه بعد ▶', callback_data: `admin:users:${res.page + 1}`, style: 'primary' });
+      const kb: Array<Array<Record<string, unknown>>> = [];
+      if (navRow.length) kb.push(navRow);
+      kb.push([
+        { text: '✉️ پیام مستقیم', callback_data: 'admin:dm_user', style: 'primary' },
+        { text: '⭐ تنظیم VIP', callback_data: 'admin:vip_user' }
+      ]);
+      kb.push([
+        { text: '🚫 مسدود/رفع مسدودیت', callback_data: 'admin:block_user', style: 'danger' },
+        { text: 'بازگشت به ادمین', callback_data: 'admin:home' }
+      ]);
       await renderView(
         env, token, chatId, userId,
-        `<b>کاربران اخیر ربات (${users.length})</b>\n\n${uLines}`,
+        `<b>مدیریت کاربران ربات — صفحه ${res.page} از ${totalPages} (کل: ${res.total})</b>\n\n${uLines}`,
+        { inline_keyboard: kb },
+        msgId
+      );
+      return;
+    }
+    if (data === 'admin:vip_user') {
+      sess.step = 'await_vip_user';
+      await saveSession(env, sess);
+      await renderView(
+        env, token, chatId, userId,
+        '<b>تنظیم یا حذف وضعیت VIP کاربر</b>\n\nبرای VIP کردن آیدی عددی را بفرستید:\n<code>7184081656</code>\n\nبرای حذف VIP:\n<code>unvip 7184081656</code>',
+        { inline_keyboard: [[{ text: 'انصراف', callback_data: 'admin:home' }]] },
+        msgId
+      );
+      return;
+    }
+    if (data === 'admin:self_update') {
+      await renderView(env, token, chatId, userId, '<b>در حال بررسی آخرین نسخه MiLi-Bot از گیت‌هاب...</b>', undefined, msgId);
+      let latest = '5.9.0';
+      try {
+        const gh = await fetch('https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json', {
+          headers: { 'User-Agent': 'MiLi-Bot/5.9' }
+        });
+        if (gh.ok) {
+          const pkg = (await gh.json()) as { version?: string };
+          if (pkg?.version) latest = pkg.version;
+        }
+      } catch {}
+      const hasUpd = latest !== '5.9.0';
+      await renderView(
+        env, token, chatId, userId,
+        [
+          '<b>وضعیت بروزرسانی خودکار MiLi-Bot</b>',
+          '',
+          `نسخه فعلی: <code>v5.9.0</code>`,
+          `آخرین نسخه گیت‌هاب: <code>v${escapeHtml(latest)}</code>`,
+          hasUpd ? '🆕 نسخه جدید موجود است؛ برای نصب ۱ کلیک وارد بخش مدیریت در مینی‌اپ شوید.' : '✅ ربات شما روی آخرین نسخه رسمی قرار دارد.'
+        ].join('\n'),
         {
           inline_keyboard: [
-            [{ text: '✉️ پیام مستقیم', callback_data: 'admin:dm_user', style: 'primary' }, { text: '🚫 مسدود/رفع مسدودیت', callback_data: 'admin:block_user', style: 'danger' }],
+            [{ text: '🚀 باز کردن مینی‌اپ برای بروزرسانی', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
             [{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]
           ]
         },
@@ -1841,7 +1948,10 @@ async function showTokenView(env: Env, token: string, chatId: number, userId: st
   }
 
   if (active || cfToken) {
-    rows.push([{ text: 'مشاهده پروژه‌های حساب فعال', callback_data: 'menu:cf_list' }]);
+    rows.push([
+      { text: '🛡 تست بن/سلامت اکانت', callback_data: 'token:checkban', style: 'primary' },
+      { text: 'پروژه‌های حساب فعال', callback_data: 'menu:cf_list' }
+    ]);
   }
   rows.push(backHomeRow());
 
@@ -1858,6 +1968,57 @@ async function showTokenView(env: Env, token: string, chatId: number, userId: st
   }
 
   await renderView(env, token, chatId, userId, lines.join('\n'), { inline_keyboard: rows }, msgId);
+}
+
+async function runAccountBanCheckView(
+  env: Env,
+  token: string,
+  chatId: number,
+  userId: string,
+  apiToken: string,
+  label: string,
+  msgId?: number
+): Promise<void> {
+  const activeId = await renderView(
+    env,
+    token,
+    chatId,
+    userId,
+    `<b>[■■■□□] در حال تست ۱ خطی سلامت و بن کلودفلر برای ${escapeHtml(label)}...</b>`,
+    undefined,
+    msgId
+  );
+  const res = await checkAccountBanStatus(apiToken);
+  const statusLabel =
+    res.status === 'banned'
+      ? '🚫 مسدود / محدودشده (Account Ban)'
+      : res.status === 'healthy'
+        ? '✅ کاملاً سالم و فعال'
+        : res.status === 'rate_limited'
+          ? '⏳ محدودیت نرخ درخواست (Rate Limited)'
+          : '⚠️ خطای توکن یا دسترسی';
+  const lines = [
+    `<b>گزارش تست بن / سلامت اکانت کلودفلر</b>`,
+    '',
+    `حساب: <b>${escapeHtml(label)}</b>`,
+    `وضعیت: <b>${statusLabel}</b> (${res.latencyMs} ms)`,
+    res.summary ? `خلاصه: ${escapeHtml(res.summary)}` : '',
+    res.detail ? `جزئیات: <code>${escapeHtml(res.detail.slice(0, 260))}</code>` : ''
+  ].filter(Boolean);
+  await renderView(
+    env,
+    token,
+    chatId,
+    userId,
+    lines.join('\n'),
+    {
+      inline_keyboard: [
+        [{ text: 'تست مجدد', callback_data: 'token:checkban', style: 'primary' }, { text: 'حساب‌های کلودفلر', callback_data: 'menu:token' }],
+        backHomeRow()
+      ]
+    },
+    activeId
+  );
 }
 
 async function showCloudflareListView(env: Env, token: string, chatId: number, userId: string, apiToken: string, msgId?: number): Promise<void> {
@@ -1910,7 +2071,7 @@ async function showCloudflareListView(env: Env, token: string, chatId: number, u
   );
 }
 
-async function showPanelsView(env: Env, token: string, chatId: number, userId: string, origin: string, admin: boolean, msgId?: number): Promise<void> {
+async function showPanelsView(env: Env, token: string, chatId: number, userId: string, origin: string, admin: boolean, msgId?: number, page = 1): Promise<void> {
   const panels = await listUserPanels(env, userId);
   if (panels.length === 0) {
     await renderView(
@@ -1926,13 +2087,24 @@ async function showPanelsView(env: Env, token: string, chatId: number, userId: s
     );
     return;
   }
-  const rows: Array<Array<Record<string, unknown>>> = panels.slice(0, 10).map((p, i) => [
-    { text: `${i + 1}. ${p.project_name} (${p.target})`, callback_data: `panel:view:${i}`, style: 'primary' }
-  ]);
+  const perPage = 8;
+  const totalPages = Math.max(1, Math.ceil(panels.length / perPage));
+  const curPage = Math.min(totalPages, Math.max(1, page));
+  const start = (curPage - 1) * perPage;
+  const slice = panels.slice(start, start + perPage);
+  const rows: Array<Array<Record<string, unknown>>> = slice.map((p, i) => {
+    const absIdx = start + i;
+    return [{ text: `${absIdx + 1}. ${p.project_name} (${p.target})`, callback_data: `panel:view:${absIdx}`, style: 'primary' }];
+  });
+  const nav: Array<Record<string, unknown>> = [];
+  if (curPage > 1) nav.push({ text: '◀ صفحه قبل', callback_data: `menu:panels:${curPage - 1}` });
+  if (curPage < totalPages) nav.push({ text: 'صفحه بعد ▶', callback_data: `menu:panels:${curPage + 1}` });
+  if (nav.length) rows.push(nav);
   rows.push([{ text: 'بکاپ JSON پنل‌ها', callback_data: 'tool:backup' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]);
+  const pageNote = totalPages > 1 ? ` — صفحه ${curPage} از ${totalPages}` : '';
   await renderView(
     env, token, chatId, userId,
-    `<b>پنل‌های ثبت‌شده شما (${panels.length})</b>\nبرای تست پینگ، آپدیت، تعمیر، Placement یا حذف، روی نام پنل بزنید:`,
+    `<b>پنل‌های ثبت‌شده شما (${panels.length})${pageNote}</b>\nبرای تست پینگ، آپدیت، تعمیر، Placement یا حذف، روی نام پنل بزنید:`,
     { inline_keyboard: rows },
     msgId
   );
@@ -1964,12 +2136,18 @@ async function showPanelDetailView(env: Env, token: string, chatId: number, user
   }
   rows.push([{ text: 'بازگشت به پنل‌های من', callback_data: 'menu:panels' }, { text: 'منوی اصلی', callback_data: 'menu:home' }]);
 
+  const primaryBase = (p.gateway_url || p.url).replace(/\/+$/, '');
+  const fullSubUrl = `${primaryBase}${p.sub_path}`;
   const detailLinks = gwFullUrl
     ? [
-        `آدرس ۱ (بدون فیلتر): <a href="${escapeHtml(gwFullUrl)}">${escapeHtml(gwFullUrl)}</a>`,
-        `آدرس ۲ (آدرس اصلی): <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`
+        `آدرس ۱ (بدون فیلتر — ضربه برای کپی):\n<code>${escapeHtml(gwFullUrl)}</code>`,
+        `آدرس ۲ (مستقیم):\n<code>${escapeHtml(fullUrl)}</code>`,
+        `لینک اشتراک (ضربه برای کپی):\n<code>${escapeHtml(fullSubUrl)}</code>`
       ]
-    : [`آدرس پنل: <a href="${escapeHtml(fullUrl)}">${escapeHtml(fullUrl)}</a>`];
+    : [
+        `آدرس پنل (ضربه برای کپی):\n<code>${escapeHtml(fullUrl)}</code>`,
+        `لینک اشتراک (ضربه برای کپی):\n<code>${escapeHtml(fullSubUrl)}</code>`
+      ];
 
   await renderView(
     env, token, chatId, userId,
@@ -2002,7 +2180,7 @@ async function showToolsView(env: Env, token: string, chatId: number, userId: st
       inline_keyboard: [
         [{ text: 'تولید UUID v4', callback_data: 'tool:uuid' }, { text: 'رمز Trojan', callback_data: 'tool:trojan' }],
         [{ text: 'نام پروژه خنثی', callback_data: 'tool:name' }, { text: 'تنظیم Fragment', callback_data: 'tool:fragment' }],
-        [{ text: 'خروجی بکاپ JSON پنل‌ها', callback_data: 'tool:backup', style: 'primary' }],
+        [{ text: '🛡 تست بن اکانت کلودفلر', callback_data: 'tool:checkban', style: 'success' }, { text: 'خروجی بکاپ JSON', callback_data: 'tool:backup', style: 'primary' }],
         backHomeRow()
       ]
     },
@@ -2037,20 +2215,20 @@ async function runDoctorFlow(env: Env, token: string, chatId: number, userId: st
 }
 
 async function showAdminHomeView(env: Env, token: string, chatId: number, userId: string, origin: string, msgId?: number): Promise<void> {
-  const [st, metrics, sec, alerts, users] = await Promise.all([
+  const [st, metrics, sec, alerts, userCounts] = await Promise.all([
     getAdminAnalytics(env),
     getRequestMetrics(env),
     getAdminSecuritySettings(env),
     listAdminAlerts(env, 25),
-    listAdminUsersDetailed(env, { limit: 200 })
+    getAdminUserCounts(env)
   ]);
   const unreadAlerts = alerts.filter((a) => !a.resolved).length;
-  const blockedCnt = users.filter((u) => u.is_blocked === 1).length;
-  const vipCnt = users.filter((u) => u.is_vip === 1).length;
+  const blockedCnt = userCounts.blocked;
+  const vipCnt = userCounts.vip;
   await renderView(
     env, token, chatId, userId,
     [
-      '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.0.1</b>',
+      '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.0</b>',
       '',
       `👥 کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | VIP: ${vipCnt} | مسدود: ${blockedCnt})`,
       `⚡ نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today}) | Workers: <b>${st.workers_count}</b> / Pages: <b>${st.pages_count}</b>`,
@@ -2063,6 +2241,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
         [{ text: '✉️ پیام مستقیم', callback_data: 'admin:dm_user', style: 'primary' }, { text: '🚫 مسدود/رفع مسدودیت', callback_data: 'admin:block_user', style: 'danger' }],
         [{ text: '📢 پیام همگانی', callback_data: 'admin:broadcast', style: 'primary' }, { text: sec.maintenance_mode ? '✅ خروج از تعمیرات' : '🔧 حالت تعمیرات', callback_data: 'admin:toggle_maint' }],
         [{ text: 'گزارش خطاها', callback_data: 'admin:errors', style: 'danger' }, { text: 'تعویض توکن ربات', callback_data: 'admin:swap_token' }],
+        [{ text: '⭐ تنظیم VIP', callback_data: 'admin:vip_user' }, { text: '🚀 بررسی آپدیت ربات', callback_data: 'admin:self_update' }],
         [{ text: 'گروه اجباری', callback_data: 'admin:group_id' }, { text: '🔄 بروزرسانی', callback_data: 'admin:home', style: 'success' }],
         [{ text: '🚀 باز کردن پنل کامل مدیریت در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
         backHomeRow()

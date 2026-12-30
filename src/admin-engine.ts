@@ -1,5 +1,5 @@
 import type { Env, SavedPanel } from './types';
-import { getBotSetting, setBotSetting } from './storage';
+import { ensureBotSchema, getBotSetting, listMemoryBotUsers, setBotSetting } from './storage';
 
 export type MetricKind = 'total' | 'api' | 'webhook' | 'cf_api' | 'deploy' | 'blocked' | 'error';
 
@@ -507,11 +507,53 @@ export async function clearAdminErrorLogs(env: Env): Promise<void> {
   }
 }
 
-export async function listAdminUsersDetailed(
+export interface AdminUsersPageResult {
+  users: AdminUserDetailed[];
+  total: number;
+  page: number;
+  limit: number;
+  has_more: boolean;
+}
+
+export async function getAdminUserCounts(
+  env: Env
+): Promise<{ total: number; blocked: number; vip: number }> {
+  if (env.DB) {
+    try {
+      await ensureBotSchema(env);
+      await ensureAdminSchema(env);
+      const row = await env.DB.prepare(
+        `SELECT
+           COUNT(*) AS total,
+           SUM(CASE WHEN COALESCE(is_blocked, 0) = 1 THEN 1 ELSE 0 END) AS blocked,
+           SUM(CASE WHEN COALESCE(is_vip, 0) = 1 THEN 1 ELSE 0 END) AS vip
+         FROM bot_users`
+      ).first<{ total: number; blocked: number; vip: number }>();
+      return {
+        total: Number(row?.total || 0),
+        blocked: Number(row?.blocked || 0),
+        vip: Number(row?.vip || 0)
+      };
+    } catch {}
+  }
+  const mem = listMemoryBotUsers();
+  let blocked = 0;
+  let vip = 0;
+  for (const u of mem) {
+    const f = memUserFlags.get(u.tg_user_id);
+    if (f?.is_blocked === 1) blocked++;
+    if (f?.is_vip === 1) vip++;
+  }
+  return { total: mem.length, blocked, vip };
+}
+
+export async function listAdminUsersPaginated(
   env: Env,
-  opts: { q?: string; filter?: string; limit?: number } = {}
-): Promise<AdminUserDetailed[]> {
-  const limit = Math.min(200, Math.max(10, opts.limit || 80));
+  opts: { q?: string; filter?: string; page?: number; limit?: number } = {}
+): Promise<AdminUsersPageResult> {
+  const limit = Math.min(2000, Math.max(10, Number(opts.limit) || 60));
+  const page = Math.max(1, Math.floor(Number(opts.page) || 1));
+  const offset = (page - 1) * limit;
   const q = (opts.q || '').trim().toLowerCase();
   const filter = (opts.filter || 'all').toLowerCase();
   const startOfDay = new Date();
@@ -519,7 +561,41 @@ export async function listAdminUsersDetailed(
 
   if (env.DB) {
     try {
+      await ensureBotSchema(env);
       await ensureAdminSchema(env);
+
+      const whereParts: string[] = [];
+      const whereBinds: unknown[] = [];
+
+      if (q) {
+        const like = `%${q}%`;
+        whereParts.push(
+          `(LOWER(u.tg_user_id) LIKE ? OR LOWER(COALESCE(u.username, '')) LIKE ? OR LOWER(COALESCE(u.first_name, '')) LIKE ? OR LOWER(COALESCE(u.notes, '')) LIKE ?)`
+        );
+        whereBinds.push(like, like, like, like);
+      }
+
+      if (filter === 'blocked') {
+        whereParts.push(`COALESCE(u.is_blocked, 0) = 1`);
+      } else if (filter === 'vip') {
+        whereParts.push(`COALESCE(u.is_vip, 0) = 1`);
+      } else if (filter === 'warned') {
+        whereParts.push(
+          `(COALESCE(u.warnings_count, 0) > 0 OR (SELECT COUNT(DISTINCT th.token_hash) FROM user_token_history th WHERE th.tg_user_id = u.tg_user_id) >= 5)`
+        );
+      }
+
+      const whereSql = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : '';
+      const orderSql =
+        filter === 'heavy'
+          ? `ORDER BY ((SELECT COUNT(DISTINCT th.token_hash) FROM user_token_history th WHERE th.tg_user_id = u.tg_user_id) + (SELECT COUNT(*) FROM deploy_logs d WHERE d.tg_user_id = u.tg_user_id)) DESC, COALESCE(u.last_seen, u.joined_at) DESC`
+          : `ORDER BY COALESCE(u.last_seen, u.joined_at) DESC, u.joined_at DESC`;
+
+      const countRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM bot_users u ${whereSql}`)
+        .bind(...whereBinds)
+        .first<{ total: number }>();
+      const total = Number(countRow?.total || 0);
+
       const { results } = await env.DB.prepare(
         `SELECT
            u.tg_user_id,
@@ -540,45 +616,115 @@ export async function listAdminUsersDetailed(
            (SELECT COUNT(DISTINCT th.token_hash) FROM user_token_history th WHERE th.tg_user_id = u.tg_user_id) AS distinct_tokens,
            (SELECT COUNT(*) FROM cf_accounts ca WHERE ca.tg_user_id = u.tg_user_id) AS cf_accounts_count
          FROM bot_users u
-         ORDER BY COALESCE(u.last_seen, u.joined_at) DESC
-         LIMIT 400`
+         ${whereSql}
+         ${orderSql}
+         LIMIT ? OFFSET ?`
       )
-        .bind(startOfDay.getTime())
+        .bind(startOfDay.getTime(), ...whereBinds, limit, offset)
         .all<AdminUserDetailed>();
 
-      let rows = results || [];
-      if (q) {
-        rows = rows.filter(
-          (r) =>
-            r.tg_user_id.toLowerCase().includes(q) ||
-            r.username.toLowerCase().includes(q) ||
-            r.first_name.toLowerCase().includes(q) ||
-            r.notes.toLowerCase().includes(q)
-        );
-      }
-      if (filter === 'blocked') rows = rows.filter((r) => r.is_blocked === 1);
-      else if (filter === 'vip') rows = rows.filter((r) => r.is_vip === 1);
-      else if (filter === 'warned') rows = rows.filter((r) => r.warnings_count > 0 || r.distinct_tokens >= 5);
-      else if (filter === 'heavy') rows = rows.sort((a, b) => (b.distinct_tokens + b.deploy_count) - (a.distinct_tokens + a.deploy_count));
-
-      return rows.slice(0, limit);
+      const users = results || [];
+      return {
+        users,
+        total,
+        page,
+        limit,
+        has_more: offset + users.length < total
+      };
     } catch {}
   }
-  return [];
+
+  // Memory fallback (no D1 bound)
+  let rows: AdminUserDetailed[] = listMemoryBotUsers().map((u) => {
+    const f = memUserFlags.get(u.tg_user_id);
+    return {
+      tg_user_id: u.tg_user_id,
+      username: u.username || '',
+      first_name: u.first_name || '',
+      joined_at: u.joined_at,
+      last_seen: u.last_seen || u.joined_at,
+      is_blocked: f?.is_blocked || 0,
+      block_reason: f?.block_reason || '',
+      is_vip: f?.is_vip || 0,
+      custom_deploy_limit: f?.custom_deploy_limit || 0,
+      custom_token_limit: f?.custom_token_limit || 0,
+      warnings_count: f?.warnings_count || 0,
+      notes: f?.notes || '',
+      deploy_count: 0,
+      deploys_today: 0,
+      panels_count: 0,
+      distinct_tokens: memUserTokens.get(u.tg_user_id)?.size || 0,
+      cf_accounts_count: 0
+    };
+  });
+  if (q) {
+    rows = rows.filter(
+      (r) =>
+        r.tg_user_id.toLowerCase().includes(q) ||
+        r.username.toLowerCase().includes(q) ||
+        r.first_name.toLowerCase().includes(q) ||
+        r.notes.toLowerCase().includes(q)
+    );
+  }
+  if (filter === 'blocked') rows = rows.filter((r) => r.is_blocked === 1);
+  else if (filter === 'vip') rows = rows.filter((r) => r.is_vip === 1);
+  else if (filter === 'warned') rows = rows.filter((r) => r.warnings_count > 0 || r.distinct_tokens >= 5);
+  else if (filter === 'heavy') rows.sort((a, b) => (b.distinct_tokens + b.deploy_count) - (a.distinct_tokens + a.deploy_count));
+  else rows.sort((a, b) => b.last_seen - a.last_seen);
+
+  const total = rows.length;
+  const users = rows.slice(offset, offset + limit);
+  return { users, total, page, limit, has_more: offset + users.length < total };
+}
+
+export async function listAdminUsersDetailed(
+  env: Env,
+  opts: { q?: string; filter?: string; limit?: number; page?: number } = {}
+): Promise<AdminUserDetailed[]> {
+  const res = await listAdminUsersPaginated(env, opts);
+  return res.users;
 }
 
 export async function getAdminUserDetail(
   env: Env,
   tgUserId: string
 ): Promise<{ user: AdminUserDetailed | null; panels: SavedPanel[]; alerts: AdminAlertRow[] }> {
-  const list = await listAdminUsersDetailed(env, { q: tgUserId, limit: 20 });
-  const user = list.find((u) => u.tg_user_id === tgUserId) || null;
+  let user: AdminUserDetailed | null = null;
   let panels: SavedPanel[] = [];
   let alerts: AdminAlertRow[] = [];
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+
   if (env.DB) {
     try {
+      await ensureBotSchema(env);
       await ensureAdminSchema(env);
-      const [pRes, aRes] = await Promise.all([
+      const [uRow, pRes, aRes] = await Promise.all([
+        env.DB.prepare(
+          `SELECT
+             u.tg_user_id,
+             COALESCE(u.username, '') AS username,
+             COALESCE(u.first_name, '') AS first_name,
+             u.joined_at,
+             COALESCE(u.last_seen, u.joined_at) AS last_seen,
+             COALESCE(u.is_blocked, 0) AS is_blocked,
+             COALESCE(u.block_reason, '') AS block_reason,
+             COALESCE(u.is_vip, 0) AS is_vip,
+             COALESCE(u.custom_deploy_limit, 0) AS custom_deploy_limit,
+             COALESCE(u.custom_token_limit, 0) AS custom_token_limit,
+             COALESCE(u.warnings_count, 0) AS warnings_count,
+             COALESCE(u.notes, '') AS notes,
+             (SELECT COUNT(*) FROM deploy_logs d WHERE d.tg_user_id = u.tg_user_id) AS deploy_count,
+             (SELECT COUNT(*) FROM deploy_logs d WHERE d.tg_user_id = u.tg_user_id AND d.created_at >= ?) AS deploys_today,
+             (SELECT COUNT(*) FROM deployed_panels p WHERE p.tg_user_id = u.tg_user_id) AS panels_count,
+             (SELECT COUNT(DISTINCT th.token_hash) FROM user_token_history th WHERE th.tg_user_id = u.tg_user_id) AS distinct_tokens,
+             (SELECT COUNT(*) FROM cf_accounts ca WHERE ca.tg_user_id = u.tg_user_id) AS cf_accounts_count
+           FROM bot_users u
+           WHERE u.tg_user_id = ?
+           LIMIT 1`
+        )
+          .bind(startOfDay.getTime(), tgUserId)
+          .first<AdminUserDetailed>(),
         env.DB.prepare(`SELECT * FROM deployed_panels WHERE tg_user_id = ? ORDER BY created_at DESC LIMIT 30`)
           .bind(tgUserId)
           .all<SavedPanel>(),
@@ -586,9 +732,13 @@ export async function getAdminUserDetail(
           .bind(tgUserId)
           .all<AdminAlertRow>()
       ]);
+      user = uRow || null;
       panels = pRes.results || [];
       alerts = aRes.results || [];
     } catch {}
+  } else {
+    const res = await listAdminUsersPaginated(env, { q: tgUserId, limit: 50 });
+    user = res.users.find((u) => u.tg_user_id === tgUserId) || null;
   }
   return { user, panels, alerts };
 }

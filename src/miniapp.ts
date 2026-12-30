@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.8.0</title>
+<title>MiLiOS Mini App v5.9.0</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -328,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.8.0 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.0 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -642,7 +642,10 @@ input:focus,textarea:focus{border-color:var(--em)}
             <svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>مدیریت پیشرفته کاربران</span>
           </div>
-          <span class="pill sky" id="adUserCountPill">0 کاربر</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="pill sky" id="adUserCountPill">0 کاربر</span>
+            <button type="button" class="btn sm btn-tonal" style="padding:4px 9px;min-height:28px" onclick="loadAdminUsers()" title="بروزرسانی">↻</button>
+          </div>
         </div>
         <input type="search" id="adUserSearch" placeholder="جستجو با نام، @یوزرنیم یا آیدی عددی..." oninput="debouncedLoadUsers()">
         <div class="chip-row" id="adUserFilters">
@@ -652,7 +655,11 @@ input:focus,textarea:focus{border-color:var(--em)}
           <button type="button" class="chip" data-f="vip" onclick="setUserFilter('vip')">VIP</button>
           <button type="button" class="chip" data-f="blocked" onclick="setUserFilter('blocked')">مسدود</button>
         </div>
-        <div class="list" id="adUserList" style="max-height:420px"></div>
+        <div class="list" id="adUserList" style="max-height:none;overflow:visible;gap:6px"></div>
+        <div id="adUserPager" style="display:none;gap:8px;margin-top:6px">
+          <button type="button" class="btn sm btn-tonal" style="flex:1" id="adUserMoreBtn" onclick="loadMoreAdminUsers()">بارگذاری بیشتر</button>
+          <button type="button" class="btn sm btn-vio" style="flex:1" id="adUserAllBtn" onclick="loadAllAdminUsers()">نمایش همه کاربران</button>
+        </div>
       </div>
     </div>
 
@@ -693,11 +700,11 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات (Self-Update)</span></div>
-          <span class="pill em" id="botOtaBadge">v5.8.0</span>
+          <span class="pill em" id="botOtaBadge">v5.9.0</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
-            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.8.0</b>
+            <span style="color:var(--mut)">نسخه فعلی</span><b class="mono" id="botCurVer">v5.9.0</b>
           </div>
           <div style="background:rgba(255,255,255,.04);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
             <span style="color:var(--mut)">آخرین نسخه</span><b class="mono" id="botLatVer">--</b>
@@ -1774,34 +1781,79 @@ function debouncedLoadUsers(){
   AD_SEARCH_TIMER = setTimeout(loadAdminUsers, 260);
 }
 
-async function loadAdminUsers(){
-  const q = (document.getElementById('adUserSearch')?.value || '').trim();
-  const r = await api('/api/admin/users?filter=' + encodeURIComponent(AD_USER_FILTER) + '&q=' + encodeURIComponent(q));
-  if (!r.ok) return;
-  const list = r.users || [];
+let AD_USERS_LIST = [];
+let AD_USERS_PAGE = 1;
+let AD_USERS_TOTAL = 0;
+let AD_USERS_HAS_MORE = false;
+let AD_USERS_LOADING = false;
+
+function renderAdminUsersList(){
   const cntEl = document.getElementById('adUserCountPill');
-  if (cntEl) cntEl.textContent = list.length + ' کاربر';
+  if (cntEl) {
+    cntEl.textContent = AD_USERS_TOTAL > AD_USERS_LIST.length
+      ? ('نمایش ' + AD_USERS_LIST.length + ' از ' + AD_USERS_TOTAL + ' کاربر')
+      : (AD_USERS_TOTAL + ' کاربر');
+  }
   const box = document.getElementById('adUserList');
-  box.innerHTML = list.length ? list.map(u => {
+  box.innerHTML = AD_USERS_LIST.length ? AD_USERS_LIST.map((u, idx) => {
     const statusPill = u.is_blocked ? '<span class="pill rose">مسدود</span>' : (u.is_vip ? '<span class="pill amb">VIP</span>' : '<span class="pill">فعال</span>');
     const tokStyle = u.distinct_tokens >= 8 ? 'color:var(--rose);font-weight:700' : 'color:var(--mu)';
     return \`
       <div class="item" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:6px" onclick="openUserModal('\${esc(u.tg_user_id)}')">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
           <div style="min-width:0;overflow:hidden;text-overflow:ellipsis">
+            <span class="mono" style="font-size:10px;color:var(--mu);margin-inline-end:4px">#\${idx + 1}</span>
             <b>\${esc(u.first_name || 'User')}</b>
             <span class="mono" style="font-size:10.5px;color:var(--mu)"> \${u.username ? '@'+esc(u.username) : esc(u.tg_user_id)}</span>
           </div>
           \${statusPill}
         </div>
         <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu)">
-          <span>نصب: <b style="color:var(--tx)">\${u.deploy_count || 0}</b> · پنل: <b style="color:var(--tx)">\${u.panels_count || 0}</b></span>
+          <span>نصب: <b style="color:var(--tx)">\${u.deploy_count || 0}</b> · پنل: <b style="color:var(--tx)">\${u.panels_count || 0}</b> · اکانت: <b style="color:var(--tx)">\${u.cf_accounts_count || 0}</b></span>
           <span style="\${tokStyle}">توکن‌ها: \${u.distinct_tokens || 0}\${u.warnings_count ? ' · ⚠ ' + u.warnings_count : ''}</span>
         </div>
       </div>
     \`;
   }).join('') : '<div style="text-align:center;color:var(--mu);padding:14px">کاربری با این فیلتر پیدا نشد</div>';
+
+  const pager = document.getElementById('adUserPager');
+  const allBtn = document.getElementById('adUserAllBtn');
+  if (pager) pager.style.display = AD_USERS_HAS_MORE ? 'flex' : 'none';
+  if (allBtn) allBtn.textContent = 'نمایش همه (' + AD_USERS_TOTAL + ')';
 }
+
+async function loadAdminUsers(opts){
+  const append = Boolean(opts && opts.append);
+  const loadAll = Boolean(opts && opts.all);
+  if (AD_USERS_LOADING) return;
+  AD_USERS_LOADING = true;
+  const page = loadAll ? 1 : (append ? AD_USERS_PAGE + 1 : 1);
+  const limitParam = loadAll ? 'all' : '60';
+  const q = (document.getElementById('adUserSearch')?.value || '').trim();
+  const box = document.getElementById('adUserList');
+  if (!append && box) box.innerHTML = '<div style="text-align:center;color:var(--mu);padding:14px">در حال بارگذاری لیست کاربران...</div>';
+  try {
+    const r = await api('/api/admin/users?filter=' + encodeURIComponent(AD_USER_FILTER) + '&q=' + encodeURIComponent(q) + '&page=' + page + '&limit=' + limitParam);
+    if (!r.ok) return;
+    const rows = r.users || [];
+    if (append) {
+      const seen = new Set(AD_USERS_LIST.map(x => x.tg_user_id));
+      for (const u of rows) {
+        if (!seen.has(u.tg_user_id)) AD_USERS_LIST.push(u);
+      }
+    } else {
+      AD_USERS_LIST = rows;
+    }
+    AD_USERS_PAGE = r.page || page;
+    AD_USERS_TOTAL = typeof r.total === 'number' ? r.total : AD_USERS_LIST.length;
+    AD_USERS_HAS_MORE = Boolean(r.has_more) && AD_USERS_LIST.length < AD_USERS_TOTAL;
+    renderAdminUsersList();
+  } finally {
+    AD_USERS_LOADING = false;
+  }
+}
+function loadMoreAdminUsers(){ loadAdminUsers({ append: true }); }
+function loadAllAdminUsers(){ loadAdminUsers({ all: true }); }
 
 async function openUserModal(uid){
   haptic('light');
