@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.3</title>
+<title>MiLiOS Mini App v5.9.4</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -222,13 +222,22 @@ input:focus,textarea:focus{border-color:var(--em)}
 .radar-sub{font-size:10.5px;color:var(--mu);font-family:var(--mono)}
 
 /* Custom In-UI Dropdown (ZERO native select) */
-.m3-dd{position:relative;width:100%}
-.m3-dd-btn{width:100%;min-height:37px;padding:7px 11px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);background:var(--bg);color:var(--tx);font-family:var(--font);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
+.row2 > *,.field{min-width:0}
+.m3-dd{position:relative;width:100%;min-width:0;max-width:100%}
+.m3-dd-btn{width:100%;min-width:0;max-width:100%;min-height:37px;padding:7px 10px;border-radius:var(--r-in);border:0.5px solid var(--bd-hi);background:var(--bg);color:var(--tx);font-family:var(--font);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;overflow:hidden;box-sizing:border-box}
+.m3-dd-btn svg{flex-shrink:0}
 .m3-dd.open .m3-dd-btn{border-color:var(--em)}
-.m3-dd-val{display:inline-flex;align-items:center;gap:7px}
-.m3-dd-panel{position:absolute;top:calc(100% + 5px);inset-inline:0;z-index:80;max-height:220px;overflow-y:auto;background:var(--s1);border:0.5px solid var(--bd-hi);border-radius:14px;padding:4px;display:none;flex-direction:column;gap:2px;box-shadow:0 12px 26px rgba(0,0,0,0.45)}
+.m3-dd-val{display:flex;align-items:center;gap:6px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m3-dd-panel{position:absolute;top:calc(100% + 5px);inset-inline:0;z-index:80;max-width:100%;max-height:220px;overflow-y:auto;overflow-x:hidden;background:var(--s1);border:0.5px solid var(--bd-hi);border-radius:14px;padding:4px;display:none;flex-direction:column;gap:2px;box-shadow:0 12px 26px rgba(0,0,0,0.45);box-sizing:border-box}
 .m3-dd.open .m3-dd-panel{display:flex}
-.m3-dd-opt{width:100%;border:none;background:transparent;color:var(--tx2);padding:8px 10px;border-radius:9px;cursor:pointer;font-family:var(--font);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start}
+.m3-dd-opt{width:100%;min-width:0;max-width:100%;border:none;background:transparent;color:var(--tx2);padding:8px 10px;border-radius:9px;cursor:pointer;font-family:var(--font);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:start;overflow:hidden;box-sizing:border-box}
+.nb{position:relative}
+.nb-badge{position:absolute;top:4px;inset-inline-start:12px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--amb);color:#111;font-size:9.5px;font-weight:800;display:none;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--s1)}
+.nb-badge.show{display:inline-flex}
+.upd-banner{display:none;flex-direction:column;gap:8px;padding:12px 13px;border-radius:16px;background:linear-gradient(145deg,rgba(245,158,11,.15),rgba(15,23,42,.72));border:1px solid rgba(245,158,11,.45)}
+.upd-banner.show{display:flex}
+.upd-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(0,0,0,.22);border:0.5px solid rgba(245,158,11,.24)}
+.p-card.outdated{border-color:rgba(245,158,11,.55);box-shadow:0 0 0 1px rgba(245,158,11,.16)}
 .m3-dd-opt.on{background:var(--em-s);color:var(--em);font-weight:700}
 .svg-flag{width:20px;height:14px;border-radius:3px;flex-shrink:0;box-shadow:0 0 0 0.5px rgba(255,255,255,0.16)}
 
@@ -319,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
-/* Unified Calm Panel Card & Account Filter (v5.9.3) */
+/* Unified Calm Panel Card & Account Filter (v5.9.4) */
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
@@ -372,7 +381,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .btn-calm:active{background:var(--em-s);color:var(--em)}
 .btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
 
-/* Rich Diagnostic Telemetry Suite (v5.9.3) */
+/* Rich Diagnostic Telemetry Suite (v5.9.4) */
 .diag-hero{display:flex;align-items:center;gap:12px;width:100%}
 .place-card{
   flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
@@ -460,6 +469,36 @@ input:focus,textarea:focus{border-color:var(--em)}
   .nb svg{width:21px;height:21px}
 }
 
+/* Live Relay Scanner & Dedicated Smart Placement (v5.9.4) */
+.scan-notice{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:14px;background:linear-gradient(155deg,rgba(14,165,233,.13),rgba(16,185,129,.08));border:1px solid rgba(56,189,248,.34);animation:bcPop .28s cubic-bezier(.22,1,.36,1)}
+.scan-notice.show{display:flex}
+.scan-notice.done{border-color:rgba(16,185,129,.45);background:linear-gradient(155deg,rgba(16,185,129,.14),rgba(15,23,42,.55))}
+.scan-notice-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.scan-notice-title{font-size:12px;font-weight:700;color:var(--tx)}
+.scan-notice-sub{font-size:11px;color:var(--tx2);line-height:1.45}
+.scan-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.scan-st{font-size:10px;text-align:center;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.04);color:var(--mu);border:0.5px solid var(--bd);transition:all .2s}
+.scan-st.active{color:#38bdf8;border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12);font-weight:700}
+.scan-st.done{color:var(--em);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.11);font-weight:700}
+.relay-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:12px;background:var(--s2);border:0.5px solid var(--bd);transition:border-color .2s,transform .2s}
+.relay-row.best{border-color:rgba(16,185,129,.55);background:linear-gradient(135deg,rgba(16,185,129,.12),var(--s2))}
+.relay-row.dead{opacity:.52}
+.relay-meta{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.relay-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.relay-rank{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--s3);color:var(--tx2)}
+.relay-row.best .relay-rank{background:rgba(16,185,129,.22);color:var(--em)}
+.relay-addr{font-size:11.5px;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left}
+.relay-sub{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--mu)}
+.relay-ms{font-weight:700;direction:ltr}
+.relay-ms.ok{color:var(--em)}
+.relay-ms.warn{color:var(--amb)}
+.relay-ms.bad{color:var(--rose)}
+.relay-acts{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.pl-status{display:none;padding:9px 11px;border-radius:12px;font-size:11.5px;line-height:1.5;border:0.5px solid var(--bd);background:var(--s2);color:var(--tx2)}
+.pl-status.show{display:block}
+.pl-status.ok{border-color:rgba(16,185,129,.45);color:var(--em);background:rgba(16,185,129,.09)}
+.pl-status.err{border-color:rgba(244,63,94,.45);color:var(--rose);background:rgba(244,63,94,.09)}
+
 @media (prefers-reduced-motion:reduce){
   .pane.on,.pane.on.dir-next,.pane.on.dir-prev,.pane.on > .card,.ad-pane.on,.ad-pane.on.dir-next,.ad-pane.on.dir-prev,.ad-pane.on > .card,.nb.on svg,.sheet-bg.show,.sheet-bg.show .sheet,.m3-dd.open .m3-dd-panel,.next-step-pulse,.next-step-pulse::after{
     animation:none!important;transition:none!important;
@@ -541,7 +580,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.3 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.4 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -644,6 +683,17 @@ input:focus,textarea:focus{border-color:var(--em)}
 
   <!-- TAB 2: UNIFIED ACCOUNT-AWARE PANEL MANAGER -->
   <section class="pane" id="pane-manage">
+    <div class="upd-banner" id="outdatedPanelsBanner">
+      <div class="c-head" style="margin:0">
+        <div class="c-title" style="color:var(--amb)">
+          <svg style="color:var(--amb)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          <span id="outdatedBannerTitle">پنل‌های نیازمند آپدیت</span>
+        </div>
+        <span class="pill amb" id="outdatedLatestPill">آخرین نسخه</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--tx2);line-height:1.45">نسخه پنل‌های زیر از آخرین نسخه MiLi-Panel عقب‌تر است. برای دریافت آخرین اصلاحات و پایداری بیشتر، روی آپدیت بزنید:</div>
+      <div id="outdatedPanelsList" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
     <div class="card">
       <div class="c-head">
         <div class="c-title">
@@ -785,15 +835,64 @@ input:focus,textarea:focus{border-color:var(--em)}
       <button class="btn btn-em full" type="button" onclick="restoreUserBackup()">وارد کردن و بازیابی بکاپ</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="relayScannerCard">
       <div class="c-head">
         <div class="c-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/></svg>
-          <span>مخزن زنده ProxyIP (۲۱ کشور)</span>
+          <svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <span>اسکن زنده پروکسی آی‌پی و اعمال روی پنل</span>
         </div>
+        <span class="pill em" id="relayScanBadge">۲۱ کشور</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--mu);line-height:1.55">استخر پیش‌فرض پنل هنگام نصب خودکار پر می‌شود. اینجا می‌توانید آی‌پی‌های تازه (DoH + مخزن) هر کشور را زنده تست و از سریع‌ترین تا کندترین مرتب کنید و با یک لمس روی کل پنل اعمال نمایید.</div>
+      <div class="row2" id="relayPickerWrap" style="display:none">
+        <div class="field" style="margin:0"><label>حساب کلودفلر</label><div class="m3-dd" id="dd-relAcc"></div></div>
+        <div class="field" style="margin:0"><label>پنل مقصد</label><div class="m3-dd" id="dd-relPanel"></div></div>
       </div>
       <div class="m3-dd" id="dd-proxyCc"></div>
+      <div class="row2">
+        <button class="btn btn-em" type="button" id="btnScanRelays" onclick="runLiveProxyScan()">اسکن زنده و مرتب‌سازی</button>
+        <button class="btn btn-tonal" type="button" id="btnApplyBestRelay" onclick="applyBestRelayToPanel()">اعمال بهترین روی پنل</button>
+      </div>
+      <div class="scan-notice" id="proxyScanBanner">
+        <div class="scan-notice-hd">
+          <span class="scan-notice-title" id="proxyScanTitle">لطفاً تا پایان مراحل صبر کنید...</span>
+          <span class="mono" style="font-size:11px;color:var(--sky);font-weight:700" id="proxyScanPct">0%</span>
+        </div>
+        <div class="scan-notice-sub" id="proxyScanSub">در حال آماده‌سازی هسته اسکن هم‌زمان...</div>
+        <div class="bc-bar"><div class="bc-bar-fill" id="proxyScanBarFill" style="width:0%"></div></div>
+        <div class="scan-steps">
+          <div class="scan-st" id="pSt1">۱. استخراج DoH</div>
+          <div class="scan-st" id="pSt2">۲. تست و مرتب‌سازی</div>
+          <div class="scan-st" id="pSt3">۳. سرعت دانلود/آپلود</div>
+        </div>
+      </div>
+      <div class="h-tiles" id="relaySpeedVerify" style="display:none;grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="h-tile"><span class="h-tile-k">بهترین پینگ</span><span class="h-tile-v" style="color:var(--em)" id="relBestMs">--</span></div>
+        <div class="h-tile"><span class="h-tile-k">دانلود مسیر</span><span class="h-tile-v" style="color:var(--sky)" id="relDownMbps">--</span></div>
+        <div class="h-tile"><span class="h-tile-k">آپلود مسیر</span><span class="h-tile-v" style="color:var(--vio)" id="relUpMbps">--</span></div>
+      </div>
       <div class="list" id="proxyList"></div>
+    </div>
+
+    <div class="card" id="placementControlCard">
+      <div class="c-head">
+        <div class="c-title">
+          <svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span>تنظیم Smart Placement کل پنل</span>
+        </div>
+        <span class="pill sky">EDGE</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--mu);line-height:1.55">حالت مسیریابی کل پنل را بین Smart Placement (هوشمند) و Nearest Edge (نزدیک کاربر) تغییر دهید. برای پنل‌های Pages به‌صورت خودکار روی دروازه -edge اعمال می‌شود.</div>
+      <div class="row2" id="plPickerWrap" style="display:none">
+        <div class="field" style="margin:0"><label>حساب کلودفلر</label><div class="m3-dd" id="dd-plAcc"></div></div>
+        <div class="field" style="margin:0"><label>پنل مقصد</label><div class="m3-dd" id="dd-plPanel"></div></div>
+      </div>
+      <div class="seg" id="plModeSeg">
+        <button type="button" class="on" data-pl="smart" onclick="setPlacementMode('smart')">Smart Placement (هوشمند)</button>
+        <button type="button" data-pl="off" onclick="setPlacementMode('off')">Nearest Edge (خاموش)</button>
+      </div>
+      <button class="btn btn-sky full" type="button" id="btnApplyPlacement" onclick="applyPanelPlacement()">اعمال Placement روی پنل انتخابی</button>
+      <div class="pl-status" id="plStatusBox"></div>
     </div>
   </section>
 
@@ -953,10 +1052,10 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
-          <span class="pill" id="botOtaBadge">v5.9.3</span>
+          <span class="pill" id="botOtaBadge">v5.9.4</span>
         </div>
         <div class="h-tiles">
-          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.3</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.4</span></div>
           <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
         </div>
         <div class="row2">
@@ -1055,6 +1154,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <span>استقرار</span>
     </button>
     <button type="button" class="nb" data-t="manage" onclick="goTab('manage')">
+      <span class="nb-badge" id="navManageBadge">0</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       <span>پنل‌های من</span>
     </button>
@@ -1860,6 +1960,7 @@ function renderDiagPickers(){
       + '<span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis">' + esc(p.project_name) + '</span>'
       + '<span class="pill ' + (p.target === 'pages' ? 'vio' : 'sky') + '" style="font-size:9px">' + (p.target || 'worker').toUpperCase() + '</span></button>'
     ).join('') : '<div style="padding:8px;font-size:11px;color:var(--mu);text-align:center">پنلی روی این حساب نیست</div>') + '</div>';
+  if (typeof renderRelayAndPlacementPickers === 'function') renderRelayAndPlacementPickers();
 }
 function toggleCustomDD(id){
   document.querySelectorAll('.m3-dd.open').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
@@ -2254,11 +2355,19 @@ function renderSavedPanelsList(){
     const secondRow = gwFullUrl
       ? \`<div class="url-row"><span class="url-txt">\${esc(fullUrl)}</span><button class="url-cp" type="button" onclick="cp('\${esc(fullUrl)}')">کپی ۲</button></div>\`
       : '';
+    const vInfo = PANEL_VERSIONS[p.url] || null;
+    const isOutdated = Boolean(vInfo && vInfo.needsUpdate);
+    const verPill = vInfo && vInfo.currentVersion
+      ? (isOutdated
+          ? '<span class="pill amb" style="font-size:9.5px">v' + esc(vInfo.currentVersion) + ' ← v' + esc(vInfo.latestVersion) + '</span>'
+          : '<span class="pill em" style="font-size:9.5px">v' + esc(vInfo.currentVersion) + ' ✓</span>')
+      : '';
     return \`
-      <div class="p-card">
+      <div class="p-card \${isOutdated ? 'outdated' : ''}">
         <div class="p-head">
           <span class="p-name">\${esc(p.project_name)}</span>
-          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            \${verPill}
             \${ownerTag}
             <span class="pill \${p.target === 'pages' ? 'vio' : 'sky'}">\${(p.target || 'worker').toUpperCase()}</span>
           </div>
@@ -2271,12 +2380,55 @@ function renderSavedPanelsList(){
         <div class="p-act-row">
           <button class="btn sm btn-em p-act-main" type="button" onclick="openExternalUrl('\${esc(primaryUrl)}')">باز کردن پنل</button>
           <button class="btn sm btn-calm" type="button" onclick="quickPingPanel('\${esc(p.url)}')">تست</button>
-          <button class="btn sm btn-calm" type="button" onclick="updateProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}',this)">آپدیت</button>
+          <button class="btn sm \${isOutdated ? 'btn-amb next-step-pulse' : 'btn-calm'}" type="button" onclick="updateProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}',this)">\${isOutdated ? 'آپدیت فوری' : 'آپدیت'}</button>
           <button class="btn sm btn-calm" type="button" onclick="repairProj('\${esc(p.target || 'worker')}','\${esc(p.project_name)}','\${esc(p.url)}',this)">۱۱۰۱</button>
         </div>
       </div>
     \`;
   }).join('');
+}
+
+let PANEL_VERSIONS = {};
+let LATEST_PANEL_VER = '';
+async function checkPanelsVersions(){
+  if (!SAVED_PANELS.length) return;
+  try {
+    const r = await api('/api/miniapp/panels/versions');
+    if (!r.ok) return;
+    LATEST_PANEL_VER = r.latestVersion || '';
+    const map = {};
+    (r.statuses || []).forEach(st => { if (st && st.url) map[st.url] = st; });
+    PANEL_VERSIONS = map;
+    renderSavedPanelsList();
+
+    const outdated = (r.statuses || []).filter(st => st.needsUpdate);
+    const badge = document.getElementById('navManageBadge');
+    if (badge) {
+      badge.textContent = String(outdated.length);
+      badge.classList.toggle('show', outdated.length > 0);
+    }
+    const banner = document.getElementById('outdatedPanelsBanner');
+    const listEl = document.getElementById('outdatedPanelsList');
+    const latPill = document.getElementById('outdatedLatestPill');
+    const titleEl = document.getElementById('outdatedBannerTitle');
+    if (banner && listEl) {
+      if (outdated.length > 0) {
+        if (titleEl) titleEl.textContent = outdated.length + ' پنل شما بروز نیست';
+        if (latPill && LATEST_PANEL_VER) latPill.textContent = 'آخرین نسخه: v' + LATEST_PANEL_VER;
+        listEl.innerHTML = outdated.map(st =>
+          '<div class="upd-row">'
+          + '<div style="min-width:0"><div class="mono" style="font-size:11.5px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis">' + esc(st.project_name) + '</div>'
+          + '<div style="font-size:10.5px;color:var(--amb)">نسخه فعلی v' + esc(st.currentVersion) + ' ← نسخه جدید v' + esc(st.latestVersion) + '</div></div>'
+          + '<button class="btn sm btn-amb" type="button" onclick="updateProj(\\'' + esc(st.target || 'worker') + '\\',\\'' + esc(st.project_name) + '\\',this)">آپدیت</button>'
+          + '</div>'
+        ).join('');
+        banner.classList.add('show');
+      } else {
+        banner.classList.remove('show');
+        listEl.innerHTML = '';
+      }
+    }
+  } catch {}
 }
 
 async function loadSavedPanels(){
@@ -2287,6 +2439,7 @@ async function loadSavedPanels(){
   renderSavedPanelsList();
   renderDiagPickers();
   updateNextStepHighlight();
+  checkPanelsVersions();
 }
 function quickTestPanel(idx){
   const p = SAVED_PANELS[idx];
@@ -2295,12 +2448,130 @@ function quickTestPanel(idx){
   runAnimatedPing();
 }
 
-/* Custom In-UI Proxy Country Dropdown */
+/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.4) */
 let CUR_CC = 'DE';
+let REL_ACC_ID = '';
+let REL_PANEL_KEY = '';
+let PL_ACC_ID = '';
+let PL_PANEL_KEY = '';
+let PL_MODE = 'smart';
+let LAST_SCAN_ITEMS = [];
+let RELAY_SCANNING = false;
+
+function panelKeyOf(p){
+  return (p && p.project_name ? p.project_name : '') + '|' + (p && p.target ? p.target : 'worker');
+}
+function getSelectedRelayContext(){
+  const acc = CF_ACCOUNTS.find(a => a.id === REL_ACC_ID) || CF_ACCOUNTS.find(a => a.is_default) || CF_ACCOUNTS[0] || null;
+  const accPanels = acc ? SAVED_PANELS.filter(p => !p.cf_account_id || p.cf_account_id === acc.cf_account_id) : SAVED_PANELS;
+  const panel = accPanels.find(p => panelKeyOf(p) === REL_PANEL_KEY) || accPanels[0] || null;
+  return { acc, panel, accPanels };
+}
+function getSelectedPlacementContext(){
+  const acc = CF_ACCOUNTS.find(a => a.id === PL_ACC_ID) || CF_ACCOUNTS.find(a => a.is_default) || CF_ACCOUNTS[0] || null;
+  const accPanels = acc ? SAVED_PANELS.filter(p => !p.cf_account_id || p.cf_account_id === acc.cf_account_id) : SAVED_PANELS;
+  const panel = accPanels.find(p => panelKeyOf(p) === PL_PANEL_KEY) || accPanels[0] || null;
+  return { acc, panel, accPanels };
+}
+function renderRelayAndPlacementPickers(){
+  const relWrap = document.getElementById('relayPickerWrap');
+  const plWrap = document.getElementById('plPickerWrap');
+  const hasAny = CF_ACCOUNTS.length > 0 || SAVED_PANELS.length > 0;
+  if (relWrap) relWrap.style.display = hasAny ? 'grid' : 'none';
+  if (plWrap) plWrap.style.display = hasAny ? 'grid' : 'none';
+  if (!hasAny) return;
+
+  const rCtx = getSelectedRelayContext();
+  if (rCtx.acc) REL_ACC_ID = rCtx.acc.id;
+  if (rCtx.panel) REL_PANEL_KEY = panelKeyOf(rCtx.panel);
+
+  const relAccEl = document.getElementById('dd-relAcc');
+  const relPanEl = document.getElementById('dd-relPanel');
+  if (relAccEl) {
+    relAccEl.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-relAcc\\')">'
+      + '<span class="m3-dd-val" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(rCtx.acc ? rCtx.acc.label : 'حساب کلودفلر') + '</span>'
+      + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+      + '<div class="m3-dd-panel">' + CF_ACCOUNTS.map(a => {
+        const cnt = SAVED_PANELS.filter(p => p.cf_account_id === a.cf_account_id).length;
+        return '<button type="button" class="m3-dd-opt ' + (rCtx.acc && a.id === rCtx.acc.id ? 'on' : '') + '" onclick="pickRelAcc(\\'' + esc(a.id) + '\\')">'
+          + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(a.label) + '</span><span class="acc-cnt">' + cnt + '</span></button>';
+      }).join('') + '</div>';
+  }
+  if (relPanEl) {
+    relPanEl.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-relPanel\\')">'
+      + '<span class="m3-dd-val mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(rCtx.panel ? rCtx.panel.project_name : 'پنلی یافت نشد') + '</span>'
+      + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+      + '<div class="m3-dd-panel">' + (rCtx.accPanels.length ? rCtx.accPanels.map(p =>
+        '<button type="button" class="m3-dd-opt ' + (rCtx.panel && panelKeyOf(p) === panelKeyOf(rCtx.panel) ? 'on' : '') + '" onclick="pickRelPanel(\\'' + esc(panelKeyOf(p)) + '\\')">'
+        + '<span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis">' + esc(p.project_name) + '</span>'
+        + '<span class="pill ' + (p.target === 'pages' ? 'vio' : 'sky') + '" style="font-size:9px">' + (p.target || 'worker').toUpperCase() + '</span></button>'
+      ).join('') : '<div style="padding:8px;font-size:11px;color:var(--mu);text-align:center">پنلی روی این حساب نیست</div>') + '</div>';
+  }
+
+  const pCtx = getSelectedPlacementContext();
+  if (pCtx.acc) PL_ACC_ID = pCtx.acc.id;
+  if (pCtx.panel) PL_PANEL_KEY = panelKeyOf(pCtx.panel);
+
+  const plAccEl = document.getElementById('dd-plAcc');
+  const plPanEl = document.getElementById('dd-plPanel');
+  if (plAccEl) {
+    plAccEl.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-plAcc\\')">'
+      + '<span class="m3-dd-val" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(pCtx.acc ? pCtx.acc.label : 'حساب کلودفلر') + '</span>'
+      + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+      + '<div class="m3-dd-panel">' + CF_ACCOUNTS.map(a => {
+        const cnt = SAVED_PANELS.filter(p => p.cf_account_id === a.cf_account_id).length;
+        return '<button type="button" class="m3-dd-opt ' + (pCtx.acc && a.id === pCtx.acc.id ? 'on' : '') + '" onclick="pickPlAcc(\\'' + esc(a.id) + '\\')">'
+          + '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(a.label) + '</span><span class="acc-cnt">' + cnt + '</span></button>';
+      }).join('') + '</div>';
+  }
+  if (plPanEl) {
+    plPanEl.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-plPanel\\')">'
+      + '<span class="m3-dd-val mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(pCtx.panel ? pCtx.panel.project_name : 'پنلی یافت نشد') + '</span>'
+      + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
+      + '<div class="m3-dd-panel">' + (pCtx.accPanels.length ? pCtx.accPanels.map(p =>
+        '<button type="button" class="m3-dd-opt ' + (pCtx.panel && panelKeyOf(p) === panelKeyOf(pCtx.panel) ? 'on' : '') + '" onclick="pickPlPanel(\\'' + esc(panelKeyOf(p)) + '\\')">'
+        + '<span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis">' + esc(p.project_name) + '</span>'
+        + '<span class="pill ' + (p.target === 'pages' ? 'vio' : 'sky') + '" style="font-size:9px">' + (p.target || 'worker').toUpperCase() + '</span></button>'
+      ).join('') : '<div style="padding:8px;font-size:11px;color:var(--mu);text-align:center">پنلی روی این حساب نیست</div>') + '</div>';
+  }
+}
+function pickRelAcc(id){ REL_ACC_ID = id; REL_PANEL_KEY = ''; document.getElementById('dd-relAcc').classList.remove('open'); renderRelayAndPlacementPickers(); }
+function pickRelPanel(k){ REL_PANEL_KEY = k; document.getElementById('dd-relPanel').classList.remove('open'); renderRelayAndPlacementPickers(); }
+function pickPlAcc(id){ PL_ACC_ID = id; PL_PANEL_KEY = ''; document.getElementById('dd-plAcc').classList.remove('open'); renderRelayAndPlacementPickers(); }
+function pickPlPanel(k){ PL_PANEL_KEY = k; document.getElementById('dd-plPanel').classList.remove('open'); renderRelayAndPlacementPickers(); }
+
+function setPlacementMode(mode){
+  PL_MODE = mode === 'off' ? 'off' : 'smart';
+  document.querySelectorAll('#plModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.pl === PL_MODE));
+  haptic('light');
+}
+
+function setProxyScanBanner(show, pct, title, sub, stepIdx, isDone){
+  const b = document.getElementById('proxyScanBanner');
+  if (!b) return;
+  b.classList.toggle('show', !!show);
+  b.classList.toggle('done', !!isDone);
+  const tEl = document.getElementById('proxyScanTitle');
+  const sEl = document.getElementById('proxyScanSub');
+  const pEl = document.getElementById('proxyScanPct');
+  const fEl = document.getElementById('proxyScanBarFill');
+  if (tEl && title) tEl.textContent = title;
+  if (sEl && sub) sEl.textContent = sub;
+  if (pEl) pEl.textContent = Math.round(pct) + '%';
+  if (fEl) fEl.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  for (let i = 1; i <= 3; i++) {
+    const st = document.getElementById('pSt' + i);
+    if (!st) continue;
+    st.classList.remove('active', 'done');
+    if (isDone || i < stepIdx) st.classList.add('done');
+    else if (i === stepIdx) st.classList.add('active');
+  }
+}
+
 function renderProxyDD(){
   const el = document.getElementById('dd-proxyCc');
   const cur = REGIONS.find(r => r[0] === CUR_CC) || REGIONS[0];
-  el.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();document.getElementById(\\'dd-proxyCc\\').classList.toggle(\\'open\\')">'
+  el.innerHTML = '<button type="button" class="m3-dd-btn" onclick="event.stopPropagation();toggleCustomDD(\\'dd-proxyCc\\')">'
     + '<span class="m3-dd-val">' + svgFlag(cur[0]) + '<span>' + cur[0] + ' - ' + cur[1] + '</span></span>'
     + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>'
     + '<div class="m3-dd-panel">' + REGIONS.map(([cc, name]) =>
@@ -2308,19 +2579,234 @@ function renderProxyDD(){
       + '<span class="m3-dd-val">' + svgFlag(cc) + '<span>' + cc + ' - ' + name + '</span></span></button>'
     ).join('') + '</div>';
 }
+
+function renderRelayList(items, isScanned){
+  const box = document.getElementById('proxyList');
+  if (!box) return;
+  if (!items || !items.length) {
+    box.innerHTML = '<div style="text-align:center;padding:12px;font-size:11.5px;color:var(--mu)">آی‌پی فعالی برای این کشور یافت نشد.</div>';
+    return;
+  }
+  box.innerHTML = items.map((p, idx) => {
+    const addr = p.address || (p.ip + ':' + p.port);
+    const alive = isScanned ? !!p.alive : true;
+    const isBest = isScanned && idx === 0 && alive;
+    const msCls = !alive ? 'bad' : (p.latencyMs <= 180 ? 'ok' : (p.latencyMs <= 420 ? 'warn' : 'bad'));
+    const rankTxt = isBest ? 'بهترین #۱' : ('#' + (idx + 1));
+    const srcPill = isScanned
+      ? '<span class="pill ' + (p.source === 'doh' ? 'sky' : '') + '" style="font-size:9px">' + (p.source === 'doh' ? 'DoH زنده' : 'مخزن') + '</span>'
+      : '';
+    const metricHtml = isScanned
+      ? (alive
+          ? '<span class="relay-ms ' + msCls + '">' + p.latencyMs + ' ms</span><span>±' + (p.jitterMs || 0) + ' ms</span><span>امتیاز ' + (p.score || 0) + '</span>'
+          : '<span class="relay-ms bad">قطع / تایم‌اوت</span>')
+      : '<span>آماده تست زنده</span>';
+    return '<div class="relay-row ' + (isBest ? 'best' : '') + (!alive ? ' dead' : '') + '">'
+      + '<div class="relay-meta">'
+      + '<div class="relay-top"><span class="relay-rank">' + rankTxt + '</span><span class="mono relay-addr">' + esc(addr) + '</span>' + srcPill + '</div>'
+      + '<div class="relay-sub">' + metricHtml + '</div>'
+      + '</div>'
+      + '<div class="relay-acts">'
+      + '<button class="btn sm ' + (isBest ? 'btn-em' : 'btn-tonal') + '" type="button" onclick="applySpecificRelayToPanel(\\'' + esc(addr) + '\\', this)">اعمال</button>'
+      + '<button class="btn sm" type="button" onclick="cp(\\'' + esc(addr) + '\\')">کپی</button>'
+      + '</div></div>';
+  }).join('');
+}
+
 async function pickProxyCc(cc){
   CUR_CC = cc;
+  LAST_SCAN_ITEMS = [];
   document.getElementById('dd-proxyCc').classList.remove('open');
   renderProxyDD();
+  setProxyScanBanner(false, 0, '', '', 0, false);
+  const spdBox = document.getElementById('relaySpeedVerify');
+  if (spdBox) spdBox.style.display = 'none';
   const r = await api('/api/miniapp/proxies?country=' + cc);
-  const box = document.getElementById('proxyList');
-  const list = (r.proxies || []).slice(0, 15);
-  box.innerHTML = list.map(p => \`
-    <div class="item">
-      <span class="mono">\${p.ip}:\${p.port}</span>
-      <button class="btn sm" type="button" onclick="cp('\${p.ip}:\${p.port}')">کپی</button>
-    </div>
-  \`).join('');
+  const list = (r.proxies || []).slice(0, 12);
+  renderRelayList(list, false);
+}
+
+async function measureQuickPathSpeed(){
+  let downMbps = 0, upMbps = 0;
+  try {
+    const t0 = performance.now();
+    const res = await fetch('/api/miniapp/speed-down?bytes=393216&t=' + Date.now(), {
+      headers: { 'X-Telegram-Init-Data': INIT_DATA },
+      cache: 'no-store'
+    });
+    const buf = await res.arrayBuffer();
+    const sec = Math.max(0.02, (performance.now() - t0) / 1000);
+    downMbps = Math.round(((buf.byteLength * 8) / sec / 1e6) * 10) / 10;
+  } catch {}
+  try {
+    const payload = new Uint8Array(196608);
+    for (let i = 0; i < payload.length; i += 2048) payload[i] = 65;
+    const t1 = performance.now();
+    await fetch('/api/miniapp/speed-up', {
+      method: 'POST',
+      headers: { 'X-Telegram-Init-Data': INIT_DATA, 'Content-Type': 'application/octet-stream' },
+      body: payload
+    });
+    const sec = Math.max(0.02, (performance.now() - t1) / 1000);
+    upMbps = Math.round(((payload.byteLength * 8) / sec / 1e6) * 10) / 10;
+  } catch {}
+  return { downMbps, upMbps };
+}
+
+async function runLiveProxyScan(){
+  if (RELAY_SCANNING) return;
+  RELAY_SCANNING = true;
+  haptic('medium');
+  const btn = document.getElementById('btnScanRelays');
+  if (btn) { btn.disabled = true; btn.textContent = 'در حال اسکن زنده...'; }
+  setProxyScanBanner(true, 18, 'لطفاً تا پایان مراحل صبر کنید...', 'مرحله ۱ از ۳: استخراج زنده آی‌پی‌های تازه (DoH) و مخزن کشور ' + CUR_CC + '...', 1, false);
+
+  try {
+    setTimeout(() => {
+      if (RELAY_SCANNING) setProxyScanBanner(true, 52, 'لطفاً تا پایان مراحل صبر کنید...', 'مرحله ۲ از ۳: تست هم‌زمان پینگ و جیتر و مرتب‌سازی از سریع‌ترین به کندترین...', 2, false);
+    }, 650);
+
+    const r = await api('/api/miniapp/proxies/scan', {
+      method: 'POST',
+      body: JSON.stringify({ country: CUR_CC, maxTest: 12 })
+    });
+    if (!r.ok) {
+      setProxyScanBanner(false, 0, '', '', 0, false);
+      toast(r.error || 'خطا در اسکن زنده پروکسی آی‌پی');
+      return;
+    }
+    LAST_SCAN_ITEMS = r.items || [];
+    renderRelayList(LAST_SCAN_ITEMS, true);
+
+    const badge = document.getElementById('relayScanBadge');
+    if (badge) badge.textContent = (r.aliveCount || 0) + ' سالم · ' + (r.dohResolvedCount || 0) + ' DoH';
+
+    setProxyScanBanner(true, 78, 'لطفاً تا پایان مراحل صبر کنید...', 'مرحله ۳ از ۳: اندازه‌گیری سرعت دانلود و آپلود مسیر فعلی...', 3, false);
+    const spd = await measureQuickPathSpeed();
+
+    const spdBox = document.getElementById('relaySpeedVerify');
+    if (spdBox) spdBox.style.display = 'grid';
+    const bestEl = document.getElementById('relBestMs');
+    const dnEl = document.getElementById('relDownMbps');
+    const upEl = document.getElementById('relUpMbps');
+    if (bestEl) bestEl.textContent = r.best ? (r.best.latencyMs + ' ms') : '--';
+    if (dnEl) dnEl.textContent = spd.downMbps > 0 ? (spd.downMbps.toFixed(1) + ' Mbps') : '--';
+    if (upEl) upEl.textContent = spd.upMbps > 0 ? (spd.upMbps.toFixed(1) + ' Mbps') : '--';
+
+    setProxyScanBanner(
+      true, 100,
+      'اسکن و مرتب‌سازی کامل شد ✓',
+      (r.aliveCount || 0) + ' آی‌پی سالم از ' + (r.totalTested || 0) + ' مورد (' + (r.dohResolvedCount || 0) + ' تازه از DoH) به ترتیب سرعت در لیست بالا مرتب شدند.',
+      3, true
+    );
+    haptic('success');
+  } catch (e) {
+    setProxyScanBanner(false, 0, '', '', 0, false);
+    toast('خطای ارتباط در اسکن زنده');
+  } finally {
+    RELAY_SCANNING = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'اسکن زنده و مرتب‌سازی'; }
+  }
+}
+
+async function applySpecificRelayToPanel(address, btnEl){
+  const ctx = getSelectedRelayContext();
+  if (!ctx.acc || !ctx.panel) return toast('ابتدا حساب کلودفلر و پنل مقصد را انتخاب کنید');
+  haptic('medium');
+  const origTxt = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '...'; }
+  setProxyScanBanner(true, 45, 'در حال اعمال روی کل پنل...', 'بروزرسانی دیتابیس D1 و استخر جایگزین خودکار پنل ' + ctx.panel.project_name + '...', 2, false);
+  try {
+    const poolItems = LAST_SCAN_ITEMS.length
+      ? LAST_SCAN_ITEMS.map(x => ({ address: x.address, country: x.country || CUR_CC, latencyMs: x.latencyMs, alive: x.alive }))
+      : [{ address, country: CUR_CC, latencyMs: 60, alive: true }];
+    const r = await api('/api/miniapp/panel-relay', {
+      method: 'POST',
+      body: JSON.stringify({
+        cfAccountRecordId: ctx.acc.id,
+        cfAccountId: ctx.acc.cf_account_id,
+        projectName: ctx.panel.project_name,
+        country: CUR_CC,
+        bestAddress: address,
+        poolItems
+      })
+    });
+    if (!r.ok) {
+      setProxyScanBanner(false, 0, '', '', 0, false);
+      toast(r.error || 'خطا در اعمال پروکسی آی‌پی روی پنل');
+      return;
+    }
+    setProxyScanBanner(true, 85, 'تأیید سرعت پس از اعمال...', 'پروکسی آی‌پی اعمال شد؛ در حال اندازه‌گیری سرعت دانلود و آپلود...', 3, false);
+    const spd = await measureQuickPathSpeed();
+    const spdBox = document.getElementById('relaySpeedVerify');
+    if (spdBox) spdBox.style.display = 'grid';
+    const dnEl = document.getElementById('relDownMbps');
+    const upEl = document.getElementById('relUpMbps');
+    if (dnEl) dnEl.textContent = spd.downMbps > 0 ? (spd.downMbps.toFixed(1) + ' Mbps') : '--';
+    if (upEl) upEl.textContent = spd.upMbps > 0 ? (spd.upMbps.toFixed(1) + ' Mbps') : '--';
+    setProxyScanBanner(
+      true, 100,
+      'روی کل پنل اعمال شد ✓',
+      'آدرس ' + address + ' (' + CUR_CC + ') به عنوان پیش‌فرض پنل ' + ctx.panel.project_name + ' ثبت و ' + (r.updatedPool || 1) + ' آی‌پی در استخر خودکار ذخیره شد.',
+      3, true
+    );
+    haptic('success');
+    toast('پروکسی آی‌پی جدید روی کل پنل اعمال شد ✓');
+  } catch {
+    setProxyScanBanner(false, 0, '', '', 0, false);
+    toast('خطای شبکه در اعمال روی پنل');
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt || 'اعمال'; }
+  }
+}
+
+async function applyBestRelayToPanel(){
+  if (!LAST_SCAN_ITEMS.length) {
+    await runLiveProxyScan();
+  }
+  const best = LAST_SCAN_ITEMS.find(x => x.alive);
+  if (!best) return toast('هیچ آی‌پی سالمی در نتیجه اسکن یافت نشد');
+  const btn = document.getElementById('btnApplyBestRelay');
+  await applySpecificRelayToPanel(best.address, btn);
+}
+
+async function applyPanelPlacement(){
+  const ctx = getSelectedPlacementContext();
+  if (!ctx.acc || !ctx.panel) return toast('ابتدا حساب کلودفلر و پنل مقصد را انتخاب کنید');
+  haptic('medium');
+  const btn = document.getElementById('btnApplyPlacement');
+  const st = document.getElementById('plStatusBox');
+  if (btn) { btn.disabled = true; btn.textContent = 'در حال اعمال روی کلودفلر...'; }
+  if (st) { st.className = 'pl-status show'; st.textContent = 'در حال ارسال تنظیمات Placement به کلودفلر...'; }
+  try {
+    const r = await api('/api/miniapp/placement', {
+      method: 'POST',
+      body: JSON.stringify({
+        cfAccountRecordId: ctx.acc.id,
+        cfAccountId: ctx.acc.cf_account_id,
+        projectName: ctx.panel.project_name,
+        target: ctx.panel.target || 'worker',
+        mode: PL_MODE
+      })
+    });
+    if (!r.ok) {
+      if (st) { st.className = 'pl-status show err'; st.textContent = 'خطا: ' + (r.error || 'تنظیم Placement انجام نشد'); }
+      toast(r.error || 'خطا در تنظیم Placement');
+      return;
+    }
+    const modeLabel = PL_MODE === 'smart' ? 'Smart Placement (هوشمند)' : 'Nearest Edge (خاموش)';
+    if (st) {
+      st.className = 'pl-status show ok';
+      st.textContent = 'تنظیم ' + modeLabel + ' با موفقیت روی سرویس ' + (r.scriptName || ctx.panel.project_name) + ' اعمال شد ✓';
+    }
+    haptic('success');
+    toast('تنظیم Placement پنل ذخیره شد ✓');
+  } catch {
+    if (st) { st.className = 'pl-status show err'; st.textContent = 'خطای ارتباط با سرور کلودفلر'; }
+    toast('خطای شبکه');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'اعمال Placement روی پنل انتخابی'; }
+  }
 }
 document.addEventListener('click', () => document.querySelectorAll('.m3-dd.open').forEach(d => d.classList.remove('open')));
 
