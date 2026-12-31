@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.6</title>
+<title>MiLiOS Mini App v5.9.7</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -328,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
-/* Unified Calm Panel Card & Account Filter (v5.9.6) */
+/* Unified Calm Panel Card & Account Filter (v5.9.7) */
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
@@ -381,7 +381,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .btn-calm:active{background:var(--em-s);color:var(--em)}
 .btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
 
-/* Rich Diagnostic Telemetry Suite (v5.9.6) */
+/* Rich Diagnostic Telemetry Suite (v5.9.7) */
 .diag-hero{display:flex;align-items:center;gap:12px;width:100%}
 .place-card{
   flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
@@ -469,7 +469,7 @@ input:focus,textarea:focus{border-color:var(--em)}
   .nb svg{width:21px;height:21px}
 }
 
-/* Live Relay Scanner & Dedicated Smart Placement (v5.9.6) */
+/* Live Relay Scanner & Dedicated Smart Placement (v5.9.7) */
 .scan-notice{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:14px;background:linear-gradient(155deg,rgba(14,165,233,.13),rgba(16,185,129,.08));border:1px solid rgba(56,189,248,.34);animation:bcPop .28s cubic-bezier(.22,1,.36,1)}
 .scan-notice.show{display:flex}
 .scan-notice.done{border-color:rgba(16,185,129,.45);background:linear-gradient(155deg,rgba(16,185,129,.14),rgba(15,23,42,.55))}
@@ -580,7 +580,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.6 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.7 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -1065,10 +1065,10 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
-          <span class="pill" id="botOtaBadge">v5.9.6</span>
+          <span class="pill" id="botOtaBadge">v5.9.7</span>
         </div>
         <div class="h-tiles">
-          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.6</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.7</span></div>
           <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
         </div>
         <div class="row2">
@@ -1093,6 +1093,20 @@ input:focus,textarea:focus{border-color:var(--em)}
           <button class="btn btn-em full" id="botOtaApplyBtn" type="button" onclick="applyBotSelfUpdate()">اعمال آپدیت خودکار</button>
         </div>
         <div id="botOtaStatus" style="font-size:11.5px;color:var(--mu)"></div>
+      </div>
+
+      <div class="card" id="botWebhookCard">
+        <div class="c-head">
+          <div class="c-title"><svg style="color:var(--sky)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>بررسی و قفل وب‌هوک تلگرام</span></div>
+          <span class="pill" id="whMatchBadge">آماده</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--mu);line-height:1.5">بررسی کنید ربات تلگرام دقیقاً به کدام آدرس کلودفلر متصل است و در صورت تداخل با نسخه‌های قدیمی، با یک لمس روی همین نسخه قفلش کنید.</div>
+        <div class="url-row" id="whUrlBox" style="display:none"><span class="url-txt" id="whUrlTxt">--</span></div>
+        <div id="whMetaTxt" style="font-size:11px;color:var(--tx2)"></div>
+        <div class="row2">
+          <button class="btn btn-tonal" type="button" id="btnCheckWh" onclick="checkAdminWebhook()">بررسی وب‌هوک</button>
+          <button class="btn btn-em" type="button" id="btnRelockWh" onclick="relockAdminWebhook()">قفل روی همین نسخه</button>
+        </div>
       </div>
 
       <div class="card">
@@ -2519,7 +2533,7 @@ function quickTestPanel(idx){
   runAnimatedPing();
 }
 
-/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.6) */
+/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.7) */
 let CUR_CC = 'DE';
 let REL_ACC_ID = '';
 let REL_PANEL_KEY = '';
@@ -3334,6 +3348,53 @@ async function applyBotSelfUpdate(){
   } finally {
     BOT_OTA_BUSY = false;
     if (btn) btn.disabled = false;
+  }
+}
+
+async function checkAdminWebhook(){
+  const btn = document.getElementById('btnCheckWh');
+  const bdg = document.getElementById('whMatchBadge');
+  const box = document.getElementById('whUrlBox');
+  const txt = document.getElementById('whUrlTxt');
+  const meta = document.getElementById('whMetaTxt');
+  if (btn) { btn.disabled = true; btn.textContent = 'در حال بررسی...'; }
+  try {
+    const r = await api('/api/admin/webhook/info');
+    if (!r || !r.ok) {
+      toast((r && r.error) || 'خطا در بررسی وب‌هوک');
+      return;
+    }
+    if (box) box.style.display = 'flex';
+    if (txt) txt.textContent = r.webhook_url || 'تنظیم نشده';
+    if (bdg) {
+      bdg.textContent = r.is_matched ? 'قفل روی همین نسخه ✓' : 'آدرس متفاوت!';
+      bdg.className = r.is_matched ? 'pill em' : 'pill rose';
+    }
+    if (meta) {
+      meta.textContent = (r.is_matched ? 'وب‌هوک دقیقاً روی همین دامنه تنظیم است.' : 'هشدار: وب‌هوک روی یک پروژه دیگر تنظیم شده است؛ دکمه «قفل روی همین نسخه» را بزنید.')
+        + ' | صف پیام: ' + (r.pending_update_count || 0)
+        + (r.last_error_message ? (' | خطا: ' + r.last_error_message) : '');
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'بررسی وب‌هوک'; }
+  }
+}
+
+async function relockAdminWebhook(){
+  const btn = document.getElementById('btnRelockWh');
+  if (btn) { btn.disabled = true; btn.textContent = 'در حال قفل...'; }
+  haptic('medium');
+  try {
+    const r = await api('/api/admin/webhook/relock', { method: 'POST' });
+    if (r && r.ok) {
+      toast('وب‌هوک روی همین نسخه قفل شد ✓');
+      haptic('success');
+      await checkAdminWebhook();
+    } else {
+      toast((r && r.error) || 'خطا در قفل وب‌هوک');
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'قفل روی همین نسخه'; }
   }
 }
 

@@ -184,7 +184,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.9.6',
+          version: '5.9.7',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -394,7 +394,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.9.6';
+          let latest = '5.9.7';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -406,9 +406,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.9.6',
+            current: '5.9.7',
             latest,
-            updateAvailable: latest !== '5.9.6',
+            updateAvailable: latest !== '5.9.7',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -431,6 +431,43 @@ export default {
           await setBotSetting(env, 'bot_cf_project', proj);
           await setBotSetting(env, 'bot_cf_target', tgt);
           const res = await selfUpdateMiLiBot(cfTok, tgt, proj);
+          if (res.ok) {
+            await setupTelegramBot(env, origin).catch(() => {});
+          }
+          return json(res, res.ok ? 200 : 400);
+        }
+
+        if (path === '/api/admin/webhook/info' && request.method === 'GET') {
+          const tok = await getActiveBotToken(env);
+          if (!tok) return json({ ok: false, error: 'توکن ربات تنظیم نشده است.' }, 400);
+          try {
+            const wr = await fetch(`https://api.telegram.org/bot${tok}/getWebhookInfo`);
+            const wj = (await wr.json()) as {
+              ok?: boolean;
+              result?: {
+                url?: string;
+                pending_update_count?: number;
+                last_error_message?: string;
+                last_error_date?: number;
+              };
+            };
+            const whUrl = wj.result?.url || '';
+            const isMatched = Boolean(whUrl && whUrl.startsWith(origin + '/webhook/'));
+            return json({
+              ok: true,
+              webhook_url: whUrl,
+              current_origin: origin,
+              is_matched: isMatched,
+              pending_update_count: wj.result?.pending_update_count || 0,
+              last_error_message: wj.result?.last_error_message || ''
+            });
+          } catch (e) {
+            return json({ ok: false, error: e instanceof Error ? e.message : 'خطا در بررسی وب‌هوک' }, 500);
+          }
+        }
+
+        if (path === '/api/admin/webhook/relock' && request.method === 'POST') {
+          const res = await setupTelegramBot(env, origin);
           return json(res, res.ok ? 200 : 400);
         }
 
@@ -520,7 +557,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.9.6',
+            version: '5.9.7',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -693,7 +730,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.9.6',
+            version: '5.9.7',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -1129,7 +1166,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.6</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.7</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
       );
     } catch (err) {

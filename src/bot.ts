@@ -6,6 +6,9 @@ import {
  diagnosePanel1101,
  listCloudflareDeployments,
  updateExistingPanel,
+ applyPanelRelayToD1,
+ getPanelPlacementInfo,
+ scanCountryRelaysLive,
  updateWorkerPlacement,
  verifyCloudflareCredentials
 } from './cf-deployer';
@@ -710,7 +713,7 @@ function mainText(activeAcc: ResolvedBotAccount | null): string {
   ? '<b>مرحله بعدی:</b> روی <b>نصب Worker</b> یا <b>نصب Pages</b> بزنید، یا پنل‌ها را در <b>پنل‌های من</b> مدیریت کنید.'
   : '<b>مرحله بعدی:</b> روی <b>حساب‌های CF</b> بزنید و توکن کلودفلر خود را ثبت کنید.';
  return [
-  '<b>MiLiOS Cloud Deployer v5.9.6</b>',
+  '<b>MiLiOS Cloud Deployer v5.9.7</b>',
   '',
   statusLine,
   nextStep
@@ -1469,11 +1472,46 @@ async function handleCallback(
    }, msgId);
    return;
   }
-  const r = await updateWorkerPlacement(panelAcc.accountId || p.cf_account_id || '', panelAcc.token, p.project_name, mode === 'smart' ? 'smart' : 'off');
+  const scriptName = p.target === 'pages' ? `${p.project_name.slice(0, 54)}-edge` : p.project_name;
+  const r = await updateWorkerPlacement(panelAcc.accountId || p.cf_account_id || '', panelAcc.token, scriptName, mode === 'smart' ? 'smart' : 'off');
   await renderView(
    env, token, chatId, userId,
-   r.ok ? `<b>Placement با موفقیت روی ${escapeHtml(mode.toUpperCase())} تنظیم شد.</b>` : `<b>خطا در تنظیم Placement:</b>\n${escapeHtml(r.error || '')}`,
-   { inline_keyboard: [[{ text: 'بازگشت به پنل', callback_data: `panel:view:${idx}` }]] },
+   r.ok ? `<b>Placement سرویس <code>${escapeHtml(scriptName)}</code> روی ${escapeHtml(mode.toUpperCase())} تنظیم شد.</b>` : `<b>خطا در تنظیم Placement:</b>\n${escapeHtml(r.error || '')}`,
+   { inline_keyboard: [[{ text: 'تشخیص دیتاسنتر و کشور', callback_data: `plinfo:${idx}`, style: 'primary' }], [{ text: 'بازگشت به پنل', callback_data: `panel:view:${idx}` }]] },
+   msgId
+  );
+  return;
+ }
+ if (data.startsWith('plinfo:')) {
+  const idx = Number(data.slice('plinfo:'.length));
+  const panels = await listUserPanels(env, userId);
+  const p = panels[idx];
+  const panelAcc = p ? await resolveBotCfAccountForPanel(env, userId, sess, p.cf_account_id) : null;
+  if (!p || !panelAcc) {
+   await renderView(env, token, chatId, userId, 'ابتدا یک حساب کلودفلر ثبت کنید.', { inline_keyboard: [backHomeRow()] }, msgId);
+   return;
+  }
+  await renderView(env, token, chatId, userId, `<b>در حال تشخیص دیتاسنتر و Placement پنل ${escapeHtml(p.project_name)}...</b>`, undefined, msgId);
+  const scriptName = p.target === 'pages' ? `${p.project_name.slice(0, 54)}-edge` : p.project_name;
+  const info = await getPanelPlacementInfo(panelAcc.accountId || p.cf_account_id || '', panelAcc.token, scriptName, p.url);
+  await renderView(
+   env, token, chatId, userId,
+   info.ok
+    ? [
+       `<b>وضعیت Placement پنل ${escapeHtml(p.project_name)}</b>`,
+       '',
+       `سرویس: <code>${escapeHtml(info.scriptName)}</code>`,
+       `حالت فعلی: <b>${escapeHtml(info.mode.toUpperCase())}</b>`,
+       `دیتاسنتر و کشور: <b>${escapeHtml(info.colo)} · ${escapeHtml(info.city)} (${escapeHtml(info.country)})</b>`,
+       info.region ? `منطقه هدف: <code>${escapeHtml(info.region)}</code>` : ''
+      ].filter(Boolean).join('\n')
+    : `<b>خطا در تشخیص Placement:</b>\n${escapeHtml(info.error || '')}`,
+   {
+    inline_keyboard: [
+     [{ text: 'فعال‌سازی Smart', callback_data: `setplace:${idx}:smart`, style: 'success' }, { text: 'خاموش (نزدیک کاربر)', callback_data: `setplace:${idx}:off` }],
+     [{ text: 'بازگشت به پنل', callback_data: `panel:view:${idx}` }]
+    ]
+   },
    msgId
   );
   return;
@@ -1562,7 +1600,61 @@ async function handleCallback(
   const formatted = list.map((p) => `<code>${p.ip}:${p.port}</code>`).join('\n');
   await renderView(
    env, token, chatId, userId,
-   `<b>پروکسی آی‌پی ${escapeHtml(cc)} (${list.length} مورد)</b>\nبرای کپی روی هر خط لمس کنید:\n\n${formatted}`,
+   `<b>پروکسی آی‌پی ${escapeHtml(cc)} (${list.length} مورد)</b>\nبرای کپی روی هر خط لمس کنید یا اسکن زنده بگیرید:\n\n${formatted}`,
+   {
+    inline_keyboard: [
+     [{ text: 'اسکن زنده و مرتب‌سازی بهترین‌ها', callback_data: `pxlive:${cc}`, style: 'success' }],
+     [{ text: 'بازگشت به کشورها', callback_data: 'menu:proxies' }],
+     backHomeRow()
+    ]
+   },
+   msgId
+  );
+  return;
+ }
+ if (data.startsWith('pxlive:')) {
+  const cc = data.slice('pxlive:'.length).toUpperCase();
+  await renderView(env, token, chatId, userId, `<b>لطفاً تا پایان مراحل صبر کنید...</b>\nدر حال استخراج DoH و تست TCP زنده آی‌پی‌های کشور <b>${escapeHtml(cc)}</b>...`, undefined, msgId);
+  const staticPool = CURATED_PROXY_POOL.filter((p) => p.country === cc).map((p) => `${p.ip}:${p.port}`);
+  const scan = await scanCountryRelaysLive(cc, staticPool, 10);
+  const lines = scan.items.slice(0, 10).map((it, idx) =>
+   it.alive
+    ? `${idx === 0 ? 'بهترین #1' : `#${idx + 1}`} · <code>${escapeHtml(it.address)}</code> · <b>${it.latencyMs}ms</b> (±${it.jitterMs}ms) [${it.source === 'doh' ? 'DoH' : 'مخزن'}]`
+    : `#${idx + 1} · <code>${escapeHtml(it.address)}</code> · قطع`
+  );
+  const kb: Array<Array<{ text: string; callback_data?: string; style?: 'primary' | 'success' | 'danger' }>> = [];
+  if (scan.best) {
+   kb.push([{ text: `اعمال بهترین (${scan.best.latencyMs}ms) روی پنل`, callback_data: `pxapply:${cc}:${scan.best.address}`, style: 'primary' }]);
+  }
+  kb.push([{ text: 'اسکن مجدد', callback_data: `pxlive:${cc}` }, { text: 'بازگشت به کشورها', callback_data: 'menu:proxies' }]);
+  kb.push(backHomeRow());
+  await renderView(
+   env, token, chatId, userId,
+   `<b>نتیجه اسکن زنده ${escapeHtml(cc)}</b> (${scan.aliveCount} سالم از ${scan.totalTested} | ${scan.dohResolvedCount} تازه DoH)\n\n${lines.join('\n') || 'مورد سالمی یافت نشد.'}`,
+   { inline_keyboard: kb },
+   msgId
+  );
+  return;
+ }
+ if (data.startsWith('pxapply:')) {
+  const rest = data.slice('pxapply:'.length);
+  const sep = rest.indexOf(':');
+  const cc = rest.slice(0, sep).toUpperCase();
+  const bestAddr = rest.slice(sep + 1);
+  const panels = await listUserPanels(env, userId);
+  const p = panels[0];
+  const acc = p ? await resolveBotCfAccountForPanel(env, userId, sess, p.cf_account_id) : null;
+  if (!p || !acc) {
+   await renderView(env, token, chatId, userId, 'پنل یا حساب کلودفلر فعالی برای اعمال یافت نشد. برای انتخاب پنل دقیق از مینی‌اپ استفاده کنید.', { inline_keyboard: [backHomeRow()] }, msgId);
+   return;
+  }
+  await renderView(env, token, chatId, userId, `<b>در حال اعمال ${escapeHtml(bestAddr)} روی پنل ${escapeHtml(p.project_name)}...</b>`, undefined, msgId);
+  const res = await applyPanelRelayToD1(acc.accountId || p.cf_account_id || '', acc.token, '', p.project_name, cc, bestAddr, [{ address: bestAddr, country: cc, latencyMs: 50, alive: true }]);
+  await renderView(
+   env, token, chatId, userId,
+   res.ok
+    ? `<b>پروکسی آی‌پی جدید روی کل پنل اعمال شد ✓</b>\nپنل: <code>${escapeHtml(p.project_name)}</code>\nآدرس: <code>${escapeHtml(bestAddr)}</code> (${escapeHtml(cc)})`
+    : `<b>خطا در اعمال پروکسی آی‌پی:</b>\n${escapeHtml(res.error || '')}`,
    { inline_keyboard: [[{ text: 'بازگشت به کشورها', callback_data: 'menu:proxies' }], backHomeRow()] },
    msgId
   );
@@ -1687,7 +1779,7 @@ async function handleCallback(
   }
   if (data === 'admin:self_update') {
    await renderView(env, token, chatId, userId, '<b>در حال بررسی آخرین نسخه MiLi-Bot از گیت‌هاب...</b>', undefined, msgId);
-   let latest = '5.9.6';
+   let latest = '5.9.7';
    try {
     const gh = await fetch('https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json', {
      headers: { 'User-Agent': 'MiLi-Bot/5.9' }
@@ -1697,13 +1789,13 @@ async function handleCallback(
      if (pkg?.version) latest = pkg.version;
     }
    } catch {}
-   const hasUpd = latest !== '5.9.6';
+   const hasUpd = latest !== '5.9.7';
    await renderView(
     env, token, chatId, userId,
     [
      '<b>وضعیت بروزرسانی خودکار MiLi-Bot</b>',
      '',
-     `نسخه فعلی: <code>v5.9.6</code>`,
+     `نسخه فعلی: <code>v5.9.7</code>`,
      `آخرین نسخه گیت‌هاب: <code>v${escapeHtml(latest)}</code>`,
      hasUpd ? 'نسخه جدید موجود است؛ برای نصب ۱ کلیک وارد بخش مدیریت در مینی‌اپ شوید.' : 'ربات شما روی آخرین نسخه رسمی قرار دارد.'
     ].join('\n'),
@@ -1736,6 +1828,46 @@ async function handleCallback(
   if (data === 'admin:alerts_resolve') {
    await resolveAdminAlert(env, 'ALL');
    await showAdminHomeView(env, token, chatId, userId, origin, msgId);
+   return;
+  }
+  if (data === 'admin:webhook') {
+   try {
+    const wr = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
+    const wj = (await wr.json()) as { result?: { url?: string; pending_update_count?: number; last_error_message?: string } };
+    const whUrl = wj.result?.url || 'تنظیم نشده';
+    const matched = whUrl.startsWith(origin + '/webhook/');
+    await renderView(
+     env, token, chatId, userId,
+     [
+      '<b>وضعیت وب‌هوک تلگرام</b>',
+      '',
+      `آدرس فعلی وب‌هوک: <code>${escapeHtml(whUrl)}</code>`,
+      `آدرس همین نسخه: <code>${escapeHtml(origin)}</code>`,
+      `وضعیت تطابق: <b>${matched ? 'قفل روی همین نسخه ✓' : 'هشدار: متصل به آدرس دیگر!'}</b>`,
+      `پیام‌های در صف: <b>${wj.result?.pending_update_count || 0}</b>`,
+      wj.result?.last_error_message ? `آخرین خطا: <code>${escapeHtml(wj.result.last_error_message)}</code>` : ''
+     ].filter(Boolean).join('\n'),
+     {
+      inline_keyboard: [
+       [{ text: 'قفل مجدد وب‌هوک روی همین نسخه', callback_data: 'admin:webhook_relock', style: 'success' }],
+       [{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]
+      ]
+     },
+     msgId
+    );
+   } catch (e) {
+    await renderView(env, token, chatId, userId, `خطا در بررسی وب‌هوک: ${escapeHtml(e instanceof Error ? e.message : '')}`, { inline_keyboard: [[{ text: 'بازگشت', callback_data: 'admin:home' }]] }, msgId);
+   }
+   return;
+  }
+  if (data === 'admin:webhook_relock') {
+   const r = await setupTelegramBot(env, origin);
+   await renderView(
+    env, token, chatId, userId,
+    r.ok ? `<b>وب‌هوک تلگرام با موفقیت روی همین نسخه قفل شد ✓</b>\n<code>${escapeHtml(origin)}</code>` : `<b>خطا در قفل وب‌هوک:</b>\n${escapeHtml(r.error || '')}`,
+    { inline_keyboard: [[{ text: 'بررسی مجدد وب‌هوک', callback_data: 'admin:webhook' }], [{ text: 'بازگشت به ادمین', callback_data: 'admin:home' }]] },
+    msgId
+   );
    return;
   }
   if (data === 'admin:dm_user') {
@@ -2231,7 +2363,7 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
  await renderView(
   env, token, chatId, userId,
   [
-   '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.6</b>',
+   '<b>داشبورد مدیریت پیشرفته MiLi-Bot v5.9.7</b>',
    '',
    `کاربران: <b>${st.total_users}</b> (فعال امروز: ${st.active_today} | VIP: ${vipCnt} | مسدود: ${blockedCnt})`,
    `نصب‌ها: <b>${st.total_installs}</b> (امروز: ${st.installs_today}) | Workers: <b>${st.workers_count}</b> / Pages: <b>${st.pages_count}</b>`,
@@ -2245,7 +2377,8 @@ async function showAdminHomeView(env: Env, token: string, chatId: number, userId
     [{ text: 'پیام همگانی', callback_data: 'admin:broadcast', style: 'primary' }, { text: sec.maintenance_mode ? 'خروج از تعمیرات' : 'حالت تعمیرات', callback_data: 'admin:toggle_maint' }],
     [{ text: 'گزارش خطاها', callback_data: 'admin:errors', style: 'danger' }, { text: 'تعویض توکن ربات', callback_data: 'admin:swap_token' }],
     [{ text: 'تنظیم VIP', callback_data: 'admin:vip_user' }, { text: 'بررسی آپدیت ربات', callback_data: 'admin:self_update' }],
-    [{ text: 'گروه اجباری', callback_data: 'admin:group_id' }, { text: 'بروزرسانی', callback_data: 'admin:home', style: 'success' }],
+    [{ text: 'بررسی و قفل وب‌هوک', callback_data: 'admin:webhook', style: 'primary' }, { text: 'گروه اجباری', callback_data: 'admin:group_id' }],
+    [{ text: 'بروزرسانی آمار', callback_data: 'admin:home', style: 'success' }],
     [{ text: 'باز کردن پنل کامل مدیریت در مینی‌اپ', web_app: { url: `${origin}/webapp` }, style: 'primary' }],
     backHomeRow()
    ]
