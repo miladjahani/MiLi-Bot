@@ -9,7 +9,7 @@ export function renderMiniAppHtml(): string {
 ${MINIAPP_AI_TRAP_HEAD}
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0d12">
-<title>MiLiOS Mini App v5.9.7</title>
+<title>MiLiOS Mini App v5.9.8</title>
 <script src="/tg-webapp.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -328,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .nb.on svg{animation:navIconPop var(--m3-spring-fast) both}
 .nb.admin-nb.on{background:var(--rose-s);color:var(--rose)}
 
-/* Unified Calm Panel Card & Account Filter (v5.9.7) */
+/* Unified Calm Panel Card & Account Filter (v5.9.8) */
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;border-radius:7px;background:var(--em-s);color:var(--em);
@@ -381,7 +381,7 @@ input:focus,textarea:focus{border-color:var(--em)}
 .btn-calm:active{background:var(--em-s);color:var(--em)}
 .btn-calm.danger{color:var(--rose);border-color:rgba(251,113,133,0.22);background:rgba(251,113,133,0.08)}
 
-/* Rich Diagnostic Telemetry Suite (v5.9.7) */
+/* Rich Diagnostic Telemetry Suite (v5.9.8) */
 .diag-hero{display:flex;align-items:center;gap:12px;width:100%}
 .place-card{
   flex:1;min-width:0;background:var(--s2);border:0.5px solid var(--bd);border-radius:15px;
@@ -475,7 +475,7 @@ input:focus,textarea:focus{border-color:var(--em)}
   .nb svg{width:21px;height:21px}
 }
 
-/* Live Relay Scanner & Dedicated Smart Placement (v5.9.7) */
+/* Live Relay Scanner & Dedicated Smart Placement (v5.9.8) */
 .scan-notice{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:14px;background:linear-gradient(155deg,rgba(14,165,233,.13),rgba(16,185,129,.08));border:1px solid rgba(56,189,248,.34);animation:bcPop .28s cubic-bezier(.22,1,.36,1)}
 .scan-notice.show{display:flex}
 .scan-notice.done{border-color:rgba(16,185,129,.45);background:linear-gradient(155deg,rgba(16,185,129,.14),rgba(15,23,42,.55))}
@@ -586,7 +586,7 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="logo"><img src="data:image/png;base64,${MILI_LOGO_PNG_B64}" alt="MiLi" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div>
         <span class="b-name">MiLiOS Deployer</span>
-        <span class="b-sub">v5.9.7 · EDGE DEPLOYER</span>
+        <span class="b-sub">v5.9.8 · EDGE DEPLOYER</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
@@ -1071,10 +1071,10 @@ input:focus,textarea:focus{border-color:var(--em)}
       <div class="card" id="botOtaCard">
         <div class="c-head">
           <div class="c-title"><svg style="color:var(--em)" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>آپدیت خودکار هسته ربات</span></div>
-          <span class="pill" id="botOtaBadge">v5.9.7</span>
+          <span class="pill" id="botOtaBadge">v5.9.8</span>
         </div>
         <div class="h-tiles">
-          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.7</span></div>
+          <div class="h-tile"><span class="h-tile-k">نسخه فعلی</span><span class="h-tile-v" id="botCurVer">v5.9.8</span></div>
           <div class="h-tile"><span class="h-tile-k">آخرین نسخه گیت‌هاب</span><span class="h-tile-v" style="color:var(--em)" id="botLatVer">--</span></div>
         </div>
         <div class="row2">
@@ -2542,7 +2542,7 @@ function quickTestPanel(idx){
   runAnimatedPing();
 }
 
-/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.7) */
+/* Live Country Relay Scanner, 1-Tap Panel Applier & Dedicated Smart Placement (v5.9.8) */
 let CUR_CC = 'DE';
 let REL_ACC_ID = '';
 let REL_PANEL_KEY = '';
