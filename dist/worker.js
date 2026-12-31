@@ -781,16 +781,22 @@ input:focus,textarea:focus{border-color:var(--em)}
 /* Adaptive Responsive Layout: Tablet (768px+) & Desktop / Wide Monitor (1080px+) */
 @media (min-width:768px){
   html,body{font-size:14px}
-  .app{max-width:940px;padding:18px 22px 96px;gap:14px}
+  .app{max-width:980px;padding:18px 22px 96px;gap:14px}
   .top{padding:11px 16px}
-  .card{padding:16px 18px;gap:13px}
-  #pane-deploy.on{display:grid;grid-template-columns:1fr 1.08fr;align-items:start;gap:14px}
-  #myPanelsList,#cfProjectsList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}
+  .card{padding:16px 18px;gap:13px;min-width:0}
+  .pane.on > .card,.ad-pane.on > .card{min-width:0;height:100%}
+  #pane-deploy.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px}
+  #pane-deploy.on > .card > .btn.full:last-child{margin-top:auto}
+  #myPanelsList,#cfProjectsList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px!important}
+  #myPanelsList > .p-card,#cfProjectsList > .p-card{height:100%;min-width:0}
+  .p-card .p-act-row{margin-top:auto}
   .svc-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  #adUserList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
-  #ad-tools.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
-  #ad-alerts.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+  #adUserList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px!important}
+  #adUserList > *{height:100%;min-width:0}
+  #ad-tools.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;grid-auto-flow:dense;gap:14px}
+  #ad-tools.on > .card > .btn.full:last-child{margin-top:auto}
+  #ad-alerts.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px}
   .bnav{
     left:50%;right:auto;bottom:14px;transform:translateX(-50%);
     width:min(540px,calc(100% - 32px));border-radius:999px;
@@ -801,12 +807,12 @@ input:focus,textarea:focus{border-color:var(--em)}
   .sheet{width:min(560px,100%);border-radius:24px;border:0.5px solid var(--bd-hi);max-height:84vh}
 }
 @media (min-width:1080px){
-  .app{max-width:1280px;padding:22px 118px 34px 28px;gap:16px}
-  #myPanelsList,#cfProjectsList{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-  #adUserList{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
-  #pane-tools.on{display:grid;grid-template-columns:1.35fr 1fr;align-items:start;gap:16px}
-  #pane-tools.on > .card:first-child{grid-row:span 2}
-  #ad-overview.on{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:16px}
+  .app{max-width:1280px;padding:22px 28px 34px;padding-inline-start:118px;gap:16px}
+  #myPanelsList,#cfProjectsList{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:stretch}
+  #adUserList{grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:stretch}
+  #pane-tools.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;grid-auto-flow:dense;gap:16px}
+  #pane-tools.on > .card > .btn.full:last-child{margin-top:auto}
+  #ad-overview.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:16px}
   #ad-overview.on > .card:first-child{grid-column:1 / -1}
   /* M3E Right-Side Navigation Rail for Wide Screens (RTL) */
   .bnav{
@@ -1614,13 +1620,16 @@ input:focus,textarea:focus{border-color:var(--em)}
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
   tg.ready();
-  tg.expand();
   try {
     const plat = String(tg.platform || '').toLowerCase();
-    const isDesktopLike = ['tdesktop','macos','web','weba','webk'].includes(plat) || window.innerWidth >= 768;
-    if (isDesktopLike && typeof tg.requestFullscreen === 'function') tg.requestFullscreen();
+    const isDesktopLike = ['tdesktop','macos','web','weba','webk'].includes(plat);
+    if (isDesktopLike) {
+      if (tg.isFullscreen && typeof tg.exitFullscreen === 'function') tg.exitFullscreen();
+    } else {
+      tg.expand();
+      if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+    }
   } catch {}
-  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
 }
 /* Fix Telegram WebView first-tap keyboard focus bug */
 document.addEventListener('focusin', (e) => {
