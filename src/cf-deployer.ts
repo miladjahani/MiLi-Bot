@@ -1078,16 +1078,32 @@ export async function selfUpdateMiLiBot(
   const sizeKb = Math.round((code.length / 1024) * 10) / 10;
 
   if (target === 'worker') {
-    let existingBindings: unknown[] = [];
+    let existingBindings: Array<Record<string, unknown>> = [];
+    let existingPlacement: Record<string, unknown> | undefined;
+    let existingCompatFlags: string[] | undefined;
     try {
-      const cur = await cfFetch<{ bindings?: unknown[] }>(`/accounts/${accountId}/workers/scripts/${cleanName}/settings`, apiToken);
-      if (cur.success && Array.isArray(cur.result?.bindings)) existingBindings = cur.result.bindings;
+      const cur = await cfFetch<{
+        bindings?: Array<Record<string, unknown>>;
+        placement?: Record<string, unknown>;
+        compatibility_flags?: string[];
+      }>(`/accounts/${accountId}/workers/scripts/${cleanName}/settings`, apiToken);
+      if (cur.success && cur.result) {
+        if (Array.isArray(cur.result.bindings)) existingBindings = cur.result.bindings;
+        if (cur.result.placement && typeof cur.result.placement === 'object') existingPlacement = cur.result.placement;
+        if (Array.isArray(cur.result.compatibility_flags) && cur.result.compatibility_flags.length > 0) {
+          existingCompatFlags = cur.result.compatibility_flags;
+        }
+      }
     } catch {}
+    const nonSecretBindings = existingBindings.filter((b) => String(b?.type || '') !== 'secret_text');
     const metadata: Record<string, unknown> = {
       main_module: 'worker.js',
       compatibility_date: '2025-02-01',
-      bindings: existingBindings
+      bindings: nonSecretBindings,
+      keep_bindings: ['secret_text']
     };
+    if (existingPlacement) metadata.placement = existingPlacement;
+    if (existingCompatFlags) metadata.compatibility_flags = existingCompatFlags;
     const form = new FormData();
     form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
     form.append('worker.js', new Blob([code], { type: 'application/javascript+module' }), 'worker.js');
