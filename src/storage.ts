@@ -53,7 +53,24 @@ const memErrorLogs: ErrorLogEntry[] = [];
 const memSettings = new Map<string, string>();
 let schemaReady = false;
 
+export function resolveBotD1(env: Env): D1Database | undefined {
+  if (env.DB && typeof env.DB.prepare === 'function') return env.DB;
+  for (const val of Object.values(env as unknown as Record<string, unknown>)) {
+    if (
+      val &&
+      typeof val === 'object' &&
+      typeof (val as { prepare?: unknown }).prepare === 'function' &&
+      typeof (val as { batch?: unknown }).batch === 'function'
+    ) {
+      env.DB = val as D1Database;
+      return env.DB;
+    }
+  }
+  return undefined;
+}
+
 export async function ensureBotSchema(env: Env): Promise<{ mode: 'd1' | 'kv' | 'memory'; ok: boolean }> {
+  resolveBotD1(env);
   if (env.DB) {
     if (schemaReady) return { mode: 'd1', ok: true };
     try {

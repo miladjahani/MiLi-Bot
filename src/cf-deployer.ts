@@ -351,7 +351,7 @@ export async function ensureAndSeedD1Atomic(
     dbId = createRes.result.uuid;
   }
 
-  const schemaSql = [
+  const schemaStatements = [
     `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -381,15 +381,33 @@ export async function ensureAndSeedD1Atomic(
       is_healthy INTEGER DEFAULT 1,
       updated_at INTEGER DEFAULT 0
     )`
-  ].join('; ');
+  ];
 
-  const schemaRes = await cfFetch(
-    `/accounts/${accountId}/d1/database/${dbId}/query`,
-    apiToken,
-    { method: 'POST', body: JSON.stringify({ sql: schemaSql }) }
-  );
-  if (!schemaRes.success) {
-    return { ok: false, dbId, dbName, seeded: 0, error: `خطا در ساخت جداول D1: ${cfErrMsg(schemaRes)}` };
+  let schemaOk = true;
+  let schemaErr = '';
+  for (const stmt of schemaStatements) {
+    let qRes = await cfFetch(
+      `/accounts/${accountId}/d1/database/${dbId}/query`,
+      apiToken,
+      { method: 'POST', body: JSON.stringify({ sql: stmt }) }
+    );
+    if (!qRes.success) {
+      await new Promise((r) => setTimeout(r, 800));
+      qRes = await cfFetch(
+        `/accounts/${accountId}/d1/database/${dbId}/query`,
+        apiToken,
+        { method: 'POST', body: JSON.stringify({ sql: stmt }) }
+      );
+    }
+    if (!qRes.success) {
+      schemaOk = false;
+      schemaErr = cfErrMsg(qRes);
+      break;
+    }
+  }
+  if (!schemaOk) {
+    // Database exists with a valid dbId; MiLi-Panel auto-initializes tables via ensureSchema(env) on first request.
+    return { ok: true, dbId, dbName, seeded: 0, error: `دیتابیس متصل شد (ساخت خودکار جداول در اولین اجرا: ${schemaErr})` };
   }
 
   let seeded = 0;
@@ -466,10 +484,14 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
     if (req.enableD1 !== false) {
       d1Name = `${bundle.projectName}-db`.slice(0, 56);
       const d1 = await ensureAndSeedD1Atomic(accountId, apiToken, d1Name, req.seedRelayPool !== false);
-      if (d1.ok) {
+      if (d1.dbId) {
         d1Id = d1.dbId;
         seededProxies = d1.seeded;
-        steps.push({ step: 'ساخت دیتابیس D1', status: 'ok', detail: `${d1Name} (${seededProxies} آدرس)` });
+        steps.push({
+          step: 'ساخت و اتصال دیتابیس D1',
+          status: 'ok',
+          detail: d1.error ? `${d1Name} (${d1.error})` : `${d1Name} (${seededProxies} آدرس)`
+        });
       } else {
         steps.push({ step: 'ساخت دیتابیس D1', status: 'warn', detail: `ادامه با حافظه موقت: ${d1.error}` });
       }
@@ -578,10 +600,13 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
         }
       };
       if (d1Id) prodConfig.d1_databases = { DB: { id: d1Id } };
-      await cfFetch(`/accounts/${accountId}/pages/projects/${bundle.projectName}`, apiToken, {
+      const patchRes = await cfFetch(`/accounts/${accountId}/pages/projects/${bundle.projectName}`, apiToken, {
         method: 'PATCH',
-        body: JSON.stringify({ deployment_configs: { production: prodConfig } })
+        body: JSON.stringify({ deployment_configs: { production: prodConfig, preview: prodConfig } })
       });
+      if (!patchRes.success) {
+        steps.push({ step: 'تنظیمات D1 و متغیرهای Pages', status: 'warn', detail: cfErrMsg(patchRes) });
+      }
 
       const form = new FormData();
       form.append('manifest', JSON.stringify({}));
@@ -605,7 +630,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
           prodConfig.env_vars = { ...(prodConfig.env_vars as Record<string, unknown>), WORKER_NAME: { type: 'plain_text', value: freshName } };
           await cfFetch(`/accounts/${accountId}/pages/projects/${freshName}`, apiToken, {
             method: 'PATCH',
-            body: JSON.stringify({ deployment_configs: { production: prodConfig } })
+            body: JSON.stringify({ deployment_configs: { production: prodConfig, preview: prodConfig } })
           });
           const retryForm = new FormData();
           retryForm.append('manifest', JSON.stringify({}));
@@ -683,6 +708,7 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
     // Smart ~15s edge propagation & SSL stabilization window before returning the link
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     let probeOk = false;
+    let probeStorage = '';
     let lastStatus = 0;
     const minTotalMs = 15_000;
     for (let round = 0; round < 5; round++) {
@@ -695,6 +721,10 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
         lastStatus = probe.status;
         if (probe.ok) {
           probeOk = true;
+          try {
+            const hj = (await probe.json()) as { storage?: string };
+            if (hj && typeof hj.storage === 'string') probeStorage = hj.storage;
+          } catch {}
           const remaining = minTotalMs - (Date.now() - deployStartedAt);
           if (remaining > 0) await sleep(Math.min(remaining, 8000));
           break;
@@ -707,10 +737,15 @@ export async function deployMiLiPanel(env: Env, req: DeployRequest): Promise<Dep
     const finalRemaining = minTotalMs - (Date.now() - deployStartedAt);
     if (finalRemaining > 500) await sleep(Math.min(finalRemaining, 6000));
 
+    const storageTag = probeStorage === 'd1'
+      ? 'D1 فعال'
+      : probeStorage === 'memory'
+      ? 'هشدار: حالت حافظه موقت (بدون D1)'
+      : 'آماده ورود';
     steps.push({
       step: 'تثبیت SSL و تست سلامت ۱۱۰۱',
-      status: probeOk ? 'ok' : 'warn',
-      detail: probeOk ? 'HTTP 200 OK (آماده ورود)' : (lastStatus ? `HTTP ${lastStatus} (در حال تکمیل انتشار)` : 'انتشار اولیه انجام شد')
+      status: probeOk && probeStorage !== 'memory' ? 'ok' : 'warn',
+      detail: probeOk ? `HTTP 200 OK (${storageTag})` : (lastStatus ? `HTTP ${lastStatus} (در حال تکمیل انتشار)` : 'انتشار اولیه انجام شد')
     });
 
     return {
@@ -769,22 +804,48 @@ export async function updateExistingPanel(
 
   let baseUrl = '';
   if (target === 'worker') {
-    // Preserve existing bindings from Worker settings!
-    const settingsRes = await cfFetch<{ bindings?: Array<Record<string, unknown>>; compatibility_date?: string }>(
+    // Preserve existing bindings, compatibility_flags & placement from Worker settings!
+    const settingsRes = await cfFetch<{
+      bindings?: Array<Record<string, unknown>>;
+      compatibility_date?: string;
+      compatibility_flags?: string[];
+      placement?: Record<string, unknown>;
+    }>(
       `/accounts/${accountId}/workers/scripts/${projectName}/settings`,
       apiToken
     );
+    const hasSettings = settingsRes.success && !!settingsRes.result;
     const existingBindings = Array.isArray(settingsRes.result?.bindings)
       ? settingsRes.result!.bindings.filter((b) => b.type !== 'secret_text')
       : [];
 
+    // Auto-repair missing D1 binding on Worker update so password & users persist
+    let d1Repaired = false;
+    if (hasSettings && !existingBindings.some((b) => b.type === 'd1')) {
+      const d1Name = `${projectName}-db`.slice(0, 56);
+      const d1 = await ensureAndSeedD1Atomic(accountId, apiToken, d1Name, true);
+      if (d1.dbId) {
+        existingBindings.push({ type: 'd1', name: 'DB', id: d1.dbId });
+        d1Repaired = true;
+        steps.push({ step: 'اتصال خودکار D1', status: 'ok', detail: `${d1Name} به Worker متصل شد` });
+      }
+    }
+
+    const compatFlags = Array.isArray(settingsRes.result?.compatibility_flags) && settingsRes.result!.compatibility_flags.length > 0
+      ? Array.from(new Set([...settingsRes.result!.compatibility_flags, 'nodejs_compat']))
+      : ['nodejs_compat'];
+
     const metadata: Record<string, unknown> = {
       main_module: 'worker.js',
       compatibility_date: settingsRes.result?.compatibility_date || '2025-02-01',
-      keep_bindings: ['secret_text', 'd1', 'kv_namespace', 'plain_text']
+      compatibility_flags: compatFlags,
+      keep_bindings: hasSettings ? ['secret_text'] : ['secret_text', 'd1', 'kv_namespace', 'plain_text']
     };
-    if (existingBindings.length > 0) {
+    if (hasSettings) {
       metadata.bindings = existingBindings;
+    }
+    if (settingsRes.result?.placement && typeof settingsRes.result.placement === 'object') {
+      metadata.placement = settingsRes.result.placement;
     }
 
     const form = new FormData();
@@ -801,8 +862,41 @@ export async function updateExistingPanel(
       return { ok: false, target, projectName, url: '', steps, error: msg };
     }
     baseUrl = `https://${projectName}.${cred.subdomain || 'workers'}.workers.dev`;
-    steps.push({ step: 'آپدیت Worker', status: 'ok', detail: 'بروزرسانی با حفظ کامل D1 و کاربران انجام شد' });
+    steps.push({
+      step: 'آپدیت Worker',
+      status: 'ok',
+      detail: d1Repaired ? 'بروزرسانی و تعمیر اتصال D1 با موفقیت انجام شد' : 'بروزرسانی با حفظ کامل D1 و کاربران انجام شد'
+    });
   } else {
+    // Auto-repair missing D1 binding on Pages project before deploying new _worker.js
+    try {
+      const projRes = await cfFetch<{
+        deployment_configs?: {
+          production?: { d1_databases?: Record<string, { id?: string }> };
+        };
+      }>(`/accounts/${accountId}/pages/projects/${projectName}`, apiToken);
+      const prodD1 = projRes.result?.deployment_configs?.production?.d1_databases;
+      const hasPagesD1 = !!prodD1 && Object.values(prodD1).some((v) => !!(v && v.id));
+      if (projRes.success && !hasPagesD1) {
+        const d1Name = `${projectName}-db`.slice(0, 56);
+        const d1 = await ensureAndSeedD1Atomic(accountId, apiToken, d1Name, true);
+        if (d1.dbId) {
+          const d1Patch = await cfFetch(`/accounts/${accountId}/pages/projects/${projectName}`, apiToken, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              deployment_configs: {
+                production: { d1_databases: { DB: { id: d1.dbId } } },
+                preview: { d1_databases: { DB: { id: d1.dbId } } }
+              }
+            })
+          });
+          if (d1Patch.success) {
+            steps.push({ step: 'اتصال خودکار D1 روی Pages', status: 'ok', detail: `${d1Name} به Pages متصل شد` });
+          }
+        }
+      }
+    } catch {}
+
     const form = new FormData();
     form.append('manifest', JSON.stringify({}));
     form.append('_worker.js', new Blob([bundle.code], { type: 'application/javascript+module' }), '_worker.js');
