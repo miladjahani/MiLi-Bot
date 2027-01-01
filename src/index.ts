@@ -29,6 +29,7 @@ import {
   getAdminUserCounts,
   listAdminUsersPaginated,
   resolveAdminAlert,
+  clearAdminAlerts,
   saveAdminSecuritySettings,
   updateAdminUser
 } from './admin-engine';
@@ -184,7 +185,7 @@ export default {
         return json({
           ok: true,
           service: 'mili-bot-edge',
-          version: '5.9.10',
+          version: '5.9.11',
           bot_configured: Boolean(tok && tok.length > 10),
           storage: storage.mode,
           regions: PROXY_REGIONS.length,
@@ -367,6 +368,12 @@ export default {
           return json({ ok: true });
         }
 
+        if (path === '/api/admin/alerts/clear' && request.method === 'POST') {
+          const body = (await request.json().catch(() => ({}))) as { mode?: string };
+          const removed = await clearAdminAlerts(env, body.mode === 'all' ? 'all' : 'resolved');
+          return json({ ok: true, removed });
+        }
+
         if (path === '/api/admin/errors/clear' && request.method === 'POST') {
           await clearAdminErrorLogs(env);
           return json({ ok: true });
@@ -394,7 +401,7 @@ export default {
           const savedProj = await getBotSetting(env, 'bot_cf_project');
           const savedTgt = (await getBotSetting(env, 'bot_cf_target')) || (url.hostname.endsWith('.pages.dev') ? 'pages' : 'worker');
           const guessedProj = savedProj || url.hostname.split('.')[0] || '';
-          let latest = '5.9.10';
+          let latest = '5.9.11';
           try {
             const pr = await fetch(`https://raw.githubusercontent.com/miladjahani/MiLi-Bot/main/package.json?t=${Date.now()}`, {
               headers: { 'Cache-Control': 'no-cache' }
@@ -406,9 +413,9 @@ export default {
           } catch {}
           return json({
             ok: true,
-            current: '5.9.10',
+            current: '5.9.11',
             latest,
-            updateAvailable: latest !== '5.9.10',
+            updateAvailable: latest !== '5.9.11',
             hasSavedToken: !!savedTok,
             projectName: guessedProj,
             deployTarget: savedTgt === 'worker' ? 'worker' : 'pages'
@@ -557,7 +564,7 @@ export default {
           const quota = await checkDailyDeployQuota(env, tgUserId, tgUser.isAdmin);
           return json({
             ok: true,
-            version: '5.9.10',
+            version: '5.9.11',
             user_id: tgUser.id,
             verified: tgUser.verified,
             is_admin: tgUser.isAdmin,
@@ -730,7 +737,7 @@ export default {
             ok: true,
             exported_at: new Date().toISOString(),
             service: 'MiLiOS-MiniApp',
-            version: '5.9.10',
+            version: '5.9.11',
             scope: 'user',
             user_id: tgUserId,
             panels,
@@ -1166,7 +1173,7 @@ export default {
 
       // 8. Clean neutral landing page on `/`
       return new Response(
-        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.10</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiLiOS Edge Service</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f1f5f9;font-family:system-ui,sans-serif}.card{max-width:420px;padding:28px;border-radius:22px;background:#12151d;border:0.5px solid rgba(255,255,255,.12);text-align:center}a{display:inline-block;margin:8px 6px 0;padding:10px 18px;border-radius:999px;background:#10b981;color:#042f2e;text-decoration:none;font-weight:700;font-size:14px}a.sec{background:#181c26;color:#f1f5f9;border:0.5px solid rgba(255,255,255,.18)}</style></head><body><div class="card"><h2>MiLiOS Cloud Deployer v5.9.11</h2><p style="color:#8492a6;font-size:14px">Serverless Telegram Bot &amp; Native Mini App.</p><a href="/webapp">Open Mini App</a><a class="sec" href="/setup">Activate (/setup)</a></div></body></html>`,
         { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
       );
     } catch (err) {

@@ -1,5 +1,5 @@
 import type { Env, SavedPanel } from './types';
-import { ensureBotSchema, getBotSetting, listMemoryBotUsers, setBotSetting } from './storage';
+import { ensureBotSchema, getBotSetting, listMemoryBotUsers, resolveBotD1, setBotSetting } from './storage';
 
 export type MetricKind = 'total' | 'api' | 'webhook' | 'cf_api' | 'deploy' | 'blocked' | 'error';
 
@@ -27,6 +27,8 @@ export interface AdminUserDetailed {
   joined_at: number;
   last_seen: number;
   is_blocked: number;
+  bot_blocked?: number;
+  alerts_count?: number;
   block_reason: string;
   is_vip: number;
   custom_deploy_limit: number;
@@ -61,6 +63,7 @@ const memUserFlags = new Map<
   string,
   {
     is_blocked: number;
+    bot_blocked?: number;
     block_reason: string;
     is_vip: number;
     custom_deploy_limit: number;
@@ -73,6 +76,7 @@ const memUserFlags = new Map<
 let adminSchemaReady = false;
 
 export async function ensureAdminSchema(env: Env): Promise<void> {
+  resolveBotD1(env);
   if (!env.DB || adminSchemaReady) return;
   try {
     await env.DB.batch([
@@ -114,7 +118,8 @@ export async function ensureAdminSchema(env: Env): Promise<void> {
       `ALTER TABLE bot_users ADD COLUMN custom_deploy_limit INTEGER DEFAULT 0`,
       `ALTER TABLE bot_users ADD COLUMN custom_token_limit INTEGER DEFAULT 0`,
       `ALTER TABLE bot_users ADD COLUMN warnings_count INTEGER DEFAULT 0`,
-      `ALTER TABLE bot_users ADD COLUMN notes TEXT DEFAULT ''`
+      `ALTER TABLE bot_users ADD COLUMN notes TEXT DEFAULT ''`,
+      `ALTER TABLE bot_users ADD COLUMN bot_blocked INTEGER DEFAULT 0`
     ];
     for (const sql of alterCols) {
       try {
@@ -468,6 +473,7 @@ export async function createAdminAlert(
 }
 
 export async function listAdminAlerts(env: Env, limit = 40): Promise<AdminAlertRow[]> {
+  resolveBotD1(env);
   if (env.DB) {
     try {
       await ensureAdminSchema(env);
@@ -484,6 +490,7 @@ export async function listAdminAlerts(env: Env, limit = 40): Promise<AdminAlertR
 }
 
 export async function resolveAdminAlert(env: Env, id: string): Promise<void> {
+  resolveBotD1(env);
   for (const a of memAlerts) {
     if (id === 'ALL' || a.id === id) a.resolved = 1;
   }
@@ -499,7 +506,57 @@ export async function resolveAdminAlert(env: Env, id: string): Promise<void> {
   }
 }
 
+export async function clearAdminAlerts(env: Env, mode: 'resolved' | 'all' = 'resolved'): Promise<number> {
+  resolveBotD1(env);
+  let removed = 0;
+  for (let i = memAlerts.length - 1; i >= 0; i--) {
+    if (mode === 'all' || memAlerts[i].resolved === 1) {
+      memAlerts.splice(i, 1);
+      removed++;
+    }
+  }
+  if (env.DB) {
+    try {
+      await ensureAdminSchema(env);
+      const res = mode === 'all'
+        ? await env.DB.prepare(`DELETE FROM admin_alerts`).run()
+        : await env.DB.prepare(`DELETE FROM admin_alerts WHERE resolved = 1`).run();
+      const ch = (res as unknown as { meta?: { changes?: number } })?.meta?.changes;
+      if (typeof ch === 'number') removed = ch;
+    } catch {}
+  }
+  return removed;
+}
+
+export async function markUserBotBlocked(env: Env, tgUserId: string, blocked: boolean): Promise<void> {
+  if (!tgUserId) return;
+  resolveBotD1(env);
+  const prev = memUserFlags.get(tgUserId) || {
+    is_blocked: 0,
+    bot_blocked: 0,
+    block_reason: '',
+    is_vip: 0,
+    custom_deploy_limit: 0,
+    custom_token_limit: 0,
+    warnings_count: 0,
+    notes: ''
+  };
+  prev.bot_blocked = blocked ? 1 : 0;
+  memUserFlags.set(tgUserId, prev);
+  resolveBotD1(env);
+  if (env.DB) {
+    try {
+      await ensureBotSchema(env);
+      await ensureAdminSchema(env);
+      await env.DB.prepare(`UPDATE bot_users SET bot_blocked = ? WHERE tg_user_id = ?`)
+        .bind(blocked ? 1 : 0, tgUserId)
+        .run();
+    } catch {}
+  }
+}
+
 export async function clearAdminErrorLogs(env: Env): Promise<void> {
+  resolveBotD1(env);
   if (env.DB) {
     try {
       await env.DB.prepare(`DELETE FROM error_logs`).run();
@@ -518,6 +575,8 @@ export interface AdminUsersPageResult {
 export async function getAdminUserCounts(
   env: Env
 ): Promise<{ total: number; blocked: number; vip: number }> {
+  resolveBotD1(env);
+  resolveBotD1(env);
   if (env.DB) {
     try {
       await ensureBotSchema(env);
@@ -525,7 +584,7 @@ export async function getAdminUserCounts(
       const row = await env.DB.prepare(
         `SELECT
            COUNT(*) AS total,
-           SUM(CASE WHEN COALESCE(is_blocked, 0) = 1 THEN 1 ELSE 0 END) AS blocked,
+           SUM(CASE WHEN COALESCE(is_blocked, 0) = 1 OR COALESCE(bot_blocked, 0) = 1 THEN 1 ELSE 0 END) AS blocked,
            SUM(CASE WHEN COALESCE(is_vip, 0) = 1 THEN 1 ELSE 0 END) AS vip
          FROM bot_users`
       ).first<{ total: number; blocked: number; vip: number }>();
@@ -541,7 +600,7 @@ export async function getAdminUserCounts(
   let vip = 0;
   for (const u of mem) {
     const f = memUserFlags.get(u.tg_user_id);
-    if (f?.is_blocked === 1) blocked++;
+    if (f?.is_blocked === 1 || f?.bot_blocked === 1) blocked++;
     if (f?.is_vip === 1) vip++;
   }
   return { total: mem.length, blocked, vip };
@@ -559,6 +618,7 @@ export async function listAdminUsersPaginated(
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
 
+  resolveBotD1(env);
   if (env.DB) {
     try {
       await ensureBotSchema(env);
@@ -576,12 +636,12 @@ export async function listAdminUsersPaginated(
       }
 
       if (filter === 'blocked') {
-        whereParts.push(`COALESCE(u.is_blocked, 0) = 1`);
+        whereParts.push(`(COALESCE(u.is_blocked, 0) = 1 OR COALESCE(u.bot_blocked, 0) = 1)`);
       } else if (filter === 'vip') {
         whereParts.push(`COALESCE(u.is_vip, 0) = 1`);
       } else if (filter === 'warned') {
         whereParts.push(
-          `(COALESCE(u.warnings_count, 0) > 0 OR (SELECT COUNT(DISTINCT th.token_hash) FROM user_token_history th WHERE th.tg_user_id = u.tg_user_id) >= 5)`
+          `(COALESCE(u.warnings_count, 0) > 0 OR EXISTS (SELECT 1 FROM admin_alerts aa WHERE aa.tg_user_id = u.tg_user_id) OR (SELECT COUNT(DISTINCT th.token_hash) FROM user_token_history th WHERE th.tg_user_id = u.tg_user_id) >= 5)`
         );
       }
 
@@ -604,6 +664,8 @@ export async function listAdminUsersPaginated(
            u.joined_at,
            COALESCE(u.last_seen, u.joined_at) AS last_seen,
            COALESCE(u.is_blocked, 0) AS is_blocked,
+           COALESCE(u.bot_blocked, 0) AS bot_blocked,
+           (SELECT COUNT(*) FROM admin_alerts aa WHERE aa.tg_user_id = u.tg_user_id) AS alerts_count,
            COALESCE(u.block_reason, '') AS block_reason,
            COALESCE(u.is_vip, 0) AS is_vip,
            COALESCE(u.custom_deploy_limit, 0) AS custom_deploy_limit,
@@ -644,6 +706,8 @@ export async function listAdminUsersPaginated(
       joined_at: u.joined_at,
       last_seen: u.last_seen || u.joined_at,
       is_blocked: f?.is_blocked || 0,
+      bot_blocked: f?.bot_blocked || 0,
+      alerts_count: memAlerts.filter((a) => a.tg_user_id === u.tg_user_id).length,
       block_reason: f?.block_reason || '',
       is_vip: f?.is_vip || 0,
       custom_deploy_limit: f?.custom_deploy_limit || 0,
@@ -666,9 +730,9 @@ export async function listAdminUsersPaginated(
         r.notes.toLowerCase().includes(q)
     );
   }
-  if (filter === 'blocked') rows = rows.filter((r) => r.is_blocked === 1);
+  if (filter === 'blocked') rows = rows.filter((r) => r.is_blocked === 1 || r.bot_blocked === 1);
   else if (filter === 'vip') rows = rows.filter((r) => r.is_vip === 1);
-  else if (filter === 'warned') rows = rows.filter((r) => r.warnings_count > 0 || r.distinct_tokens >= 5);
+  else if (filter === 'warned') rows = rows.filter((r) => r.warnings_count > 0 || (r.alerts_count || 0) > 0 || r.distinct_tokens >= 5);
   else if (filter === 'heavy') rows.sort((a, b) => (b.distinct_tokens + b.deploy_count) - (a.distinct_tokens + a.deploy_count));
   else rows.sort((a, b) => b.last_seen - a.last_seen);
 
@@ -695,6 +759,7 @@ export async function getAdminUserDetail(
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
 
+  resolveBotD1(env);
   if (env.DB) {
     try {
       await ensureBotSchema(env);
@@ -708,6 +773,8 @@ export async function getAdminUserDetail(
              u.joined_at,
              COALESCE(u.last_seen, u.joined_at) AS last_seen,
              COALESCE(u.is_blocked, 0) AS is_blocked,
+           COALESCE(u.bot_blocked, 0) AS bot_blocked,
+           (SELECT COUNT(*) FROM admin_alerts aa WHERE aa.tg_user_id = u.tg_user_id) AS alerts_count,
              COALESCE(u.block_reason, '') AS block_reason,
              COALESCE(u.is_vip, 0) AS is_vip,
              COALESCE(u.custom_deploy_limit, 0) AS custom_deploy_limit,

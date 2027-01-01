@@ -45,7 +45,7 @@ const healthJson = await healthRes.json();
 assert.equal(healthJson.ok, true);
 assert.equal(healthJson.bot_configured, true);
 assert.equal(healthJson.regions, 21);
-assert.equal(healthJson.version, '5.9.10');
+assert.equal(healthJson.version, '5.9.11');
 console.log('[PASS] /health OK:', JSON.stringify(healthJson));
 
 // 3b. Single-Page MiLiOS Mini App with Auto-Token generator & Update Panel
@@ -202,12 +202,24 @@ console.log('[PASS] v5.9.2 Unified Manage UI, Placement, Speed Test, 8-Service R
   console.log('[PASS] v5.9.9 Admin Webhook Inspector/Re-lock & Full Bot-MiniApp Sync verified');
 }
 
-// v5.9.10 D1 Auto-Repair & Pages Preview Binding Verification
+// v5.9.11 D1 Auto-Repair & Pages Preview Binding Verification
 {
   const depSrc = fs.readFileSync('src/cf-deployer.ts', 'utf8');
   const storSrc = fs.readFileSync('src/storage.ts', 'utf8');
   assert.ok(storSrc.includes('resolveBotD1'), 'Missing resolveBotD1 auto-detection in storage.ts');
   assert.ok(depSrc.includes('preview: prodConfig'), 'Missing Pages preview D1 binding in cf-deployer.ts');
   assert.ok(depSrc.includes('d1Repaired') && depSrc.includes('hasPagesD1'), 'Missing Worker/Pages auto-repair D1 on update');
-  console.log('[PASS] v5.9.10 D1 Auto-Detection, Pages Preview Binding & In-Place D1 Auto-Repair verified');
+  console.log('[PASS] v5.9.11 D1 Auto-Detection, Pages Preview Binding & In-Place D1 Auto-Repair verified');
+}
+
+// v5.9.11 Admin Blocked/Warned Filters & Non-Freezing Alerts Verification
+{
+  const admSrc = fs.readFileSync('src/admin-engine.ts', 'utf8');
+  const appSrc = fs.readFileSync('src/miniapp.ts', 'utf8');
+  const idxSrc = fs.readFileSync('src/index.ts', 'utf8');
+  assert.ok(admSrc.includes('bot_blocked') && admSrc.includes('markUserBotBlocked') && admSrc.includes('clearAdminAlerts'), 'Missing v5.9.11 bot_blocked/clearAdminAlerts in admin-engine.ts');
+  assert.ok(admSrc.includes('EXISTS (SELECT 1 FROM admin_alerts aa'), 'Missing admin_alerts join in warned filter');
+  assert.ok(idxSrc.includes('/api/admin/alerts/clear'), 'Missing /api/admin/alerts/clear endpoint');
+  assert.ok(appSrc.includes('AD_USERS_REQ_ID') && appSrc.includes('AD_ALERTS_CACHE') && appSrc.includes('clearResolvedAlerts'), 'Missing v5.9.11 race-free filter & non-freezing alerts UI');
+  console.log('[PASS] v5.9.11 Admin Blocked/Warned Filters & Non-Freezing Alerts verified');
 }
